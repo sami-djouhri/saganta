@@ -1,0 +1,237 @@
+
+@import '@fontsource-variable/inter';
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./schriften/jetbrains-mono-600.ttf') format('truetype');
+}
+
+/* Marken-Palette. `@theme` wird von Tailwind auch in importierten Dateien
+ * ausgewertet. Die Utilities (bg-accent-500, text-muted und die uebrigen)
+ * entstehen also hier, einmal fuer die ganze Suite. */
+@theme {
+  --color-accent-50: #fff8e1;
+  --color-accent-100: #ffefb8;
+  --color-accent-200: #ffe58a;
+  --color-accent-300: #ffe066;
+  --color-accent-400: #ffc533;
+  --color-accent-500: #ffb000;
+  --color-accent-600: #ff9500;
+  --color-accent-700: #ff7a00;
+  --color-accent-800: #b35500;
+  --color-accent-900: #7a3a00;
+  /* Dunkle Tinte fuer Text AUF Amber-Flaechen (Buttons), 10,6:1. */
+  --color-accent-ink: #140b00;
+  /* 50, 100, 800 und 900 sind derzeit unbenutzt und bleiben trotzdem: eine
+   * Marken-Skala mit Loechern zwingt beim naechsten Bedarf zum Nachschlagen
+   * oder Erfinden eines Zwischentons. Bei einer durchgehenden Skala ist das
+   * etwas anderes als bei einer verwaisten Einzelfarbe. */
+  /* Warmes Kupfer als zweiter Markenton, nur diese zwei Stufen sind in Gebrauch.
+   * Eine 50er und eine 950er Stufe standen hier ebenfalls und hatten null
+   * Verwendung, ebenso eine komplette sage-Skala. Das Salbei ist nicht
+   * verschwunden, es sitzt jetzt an der Stelle, an der es tatsaechlich wirkt:
+   * als --saganta-erfolg im dunklen Theme. Ein Farbwert ohne Konsument ist
+   * genau die Sorte Ballast, wegen der die Palette vorher achtfach driftete.
+   * Kupfer und Messing sind messbar zwei Toene (Delta E76 = 17,1), aber
+   * gleich hell (L* 62,0 gegen 61,8): wer nur Helligkeit unterscheiden kann,
+   * sieht denselben Ton. Sie duerfen deshalb nie allein eine Bedeutung
+   * tragen -- dafuer sind die vier Statusfarben da. */
+  --color-warm-500: #c8884a;
+  --color-warm-700: #7a4f24;
+  --color-erfolg: rgb(var(--saganta-erfolg));
+  --color-info: rgb(var(--saganta-info));
+  --color-warnung: rgb(var(--saganta-warnung));
+  --color-fehler: rgb(var(--saganta-fehler));
+  /* Akzent als TEXT und als Strich, themenabhaengig. Gegenstueck zur festen
+   * Skala oben: `text-akzent` ist in jedem Theme lesbar (5,6:1 bis 13,8:1 auf
+   * --surface, 4,9:1 bis 9,9:1 auf der getoenten Flaeche `bg-accent-500/15`).
+   * `akzent-stark` ist die Betonungs- und Hover-Stufe: sie geht in beiden
+   * Themes WEITER VOM GRUND WEG, im Hellen also dunkler, im Dunklen heller.
+   * Ein Hover, der die Helligkeit immer in dieselbe Richtung schiebt, ist in
+   * genau einem der beiden Themes ein Kontrastverlust. */
+  --color-akzent: rgb(var(--saganta-akzent));
+  --color-akzent-stark: rgb(var(--saganta-akzent-stark));
+  --color-kupfer: rgb(var(--saganta-kupfer));
+  /* Kategorien: `text-kat-3`, `bg-kat-3/15`, `border-kat-3/40`; vergeben ueber
+   * `kategorie()` aus @saganta/design-tokens/kategorie. */
+  --color-kat-1: rgb(var(--saganta-kat-1));
+  --color-kat-2: rgb(var(--saganta-kat-2));
+  --color-kat-3: rgb(var(--saganta-kat-3));
+  --color-kat-4: rgb(var(--saganta-kat-4));
+  --color-kat-5: rgb(var(--saganta-kat-5));
+  --color-kat-6: rgb(var(--saganta-kat-6));
+  --color-kat-7: rgb(var(--saganta-kat-7));
+  --color-kat-8: rgb(var(--saganta-kat-8));
+  /* Werte siehe `--dunkel-*` und die Auswahl in `:root` weiter unten. */
+  --color-surface: rgb(var(--saganta-surface));
+  --color-surface-2: rgb(var(--saganta-surface-2));
+  --color-text: rgb(var(--saganta-text));
+  --color-muted: rgb(var(--saganta-muted));
+  --color-border: rgb(var(--saganta-border));
+  --color-border-stark: rgb(var(--saganta-border-stark));
+  --font-sans:
+    'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* `--font-display` steht hier bewusst NICHT mehr, siehe `@utility
+   * font-display` unten: ein Theme-Wert erzeugt nur die Schriftfamilie, das
+   * Gewicht 600 der Titel braucht eine eigene Regel. */
+  /* Bewegungskurve der Suite. `--ease-*` ist ein Tailwind-v4-Namespace, die
+   * Klasse `ease-saganta` entsteht also unmittelbar hieraus. */
+  --ease-saganta: var(--saganta-ease);
+}
+
+@theme {
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+}
+
+@utility duration-fast {
+  transition-duration: var(--saganta-motion-fast);
+}
+@utility duration-base {
+  transition-duration: var(--saganta-motion-base);
+}
+@utility duration-slow {
+  transition-duration: var(--saganta-motion-slow);
+}
+
+@utility font-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@source "../../ui/src/**/*.svelte";
+
+:root {
+  --dunkel-surface: 10 9 7;
+  --dunkel-surface-2: 22 19 15;
+  --dunkel-text: 251 243 230;
+  --dunkel-muted: 194 182 162;
+  --dunkel-border: 42 37 29;
+  --dunkel-border-stark: 110 99 80;
+  --dunkel-focus: 255 176 0;
+  --dunkel-surface-hover: 32 28 22;
+  --dunkel-surface-sunken: 5 4 3;
+  --dunkel-text-dim: 148 138 120;
+  --dunkel-erfolg: 143 227 160;
+  --dunkel-info: 194 182 162;
+  --dunkel-warnung: 255 225 77;
+  --dunkel-fehler: 255 90 78;
+  --dunkel-akzent: 255 176 0;
+  --dunkel-akzent-stark: 255 224 102;
+  --dunkel-kupfer: 255 122 0;
+  --dunkel-kat-1: 122 162 255; /* blau */
+  --dunkel-kat-2: 224 149 107; /* kupfer */
+  --dunkel-kat-3: 79 209 197; /* tuerkis */
+  --dunkel-kat-4: 241 120 200; /* magenta */
+  --dunkel-kat-5: 181 199 106; /* salbei */
+  --dunkel-kat-6: 180 140 255; /* violett */
+  --dunkel-kat-7: 108 198 240; /* himmel */
+  --dunkel-kat-8: 255 143 163; /* rosa */
+  /* Licht als Verlauf: Gold, Amber, Orange. */
+  --verlauf: linear-gradient(90deg, #ffe066, #ffb000 45%, #ff7a00);
+  /* Nebel: zwei schwache Lichtflecken (Amber oben, Orange unten) und eine
+   * Vignette, als Bildliste ohne Grundfarbe, damit jede Flaeche ihn ueber
+   * ihre eigene Farbe legen kann. */
+  --nebel:
+    radial-gradient(ellipse 80% 40% at 50% -8%, rgb(255 176 0 / 0.15), transparent 70%),
+    radial-gradient(ellipse 70% 35% at 50% 110%, rgb(255 122 0 / 0.1), transparent 70%),
+    radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.45));
+}
+
+:root {
+  --saganta-surface: var(--dunkel-surface);
+  --saganta-surface-2: var(--dunkel-surface-2);
+  --saganta-text: var(--dunkel-text);
+  --saganta-muted: var(--dunkel-muted);
+  --saganta-border: var(--dunkel-border);
+  --saganta-border-stark: var(--dunkel-border-stark);
+  --saganta-focus: var(--dunkel-focus);
+  --saganta-erfolg: var(--dunkel-erfolg);
+  --saganta-info: var(--dunkel-info);
+  --saganta-warnung: var(--dunkel-warnung);
+  --saganta-fehler: var(--dunkel-fehler);
+  --saganta-akzent: var(--dunkel-akzent);
+  --saganta-akzent-stark: var(--dunkel-akzent-stark);
+  --saganta-kupfer: var(--dunkel-kupfer);
+  --saganta-kat-1: var(--dunkel-kat-1);
+  --saganta-kat-2: var(--dunkel-kat-2);
+  --saganta-kat-3: var(--dunkel-kat-3);
+  --saganta-kat-4: var(--dunkel-kat-4);
+  --saganta-kat-5: var(--dunkel-kat-5);
+  --saganta-kat-6: var(--dunkel-kat-6);
+  --saganta-kat-7: var(--dunkel-kat-7);
+  --saganta-kat-8: var(--dunkel-kat-8);
+  color-scheme: dark;
+}
+
+/* Motion-Tokens als CSS-Variablen. Sie sind die Quelle fuer `--ease-saganta`
+ * und die drei `duration-*`-Utilities oben. Die fruehere Notiz nannte hier
+ * index.ts als kanonisch, was nicht stimmte: jene Datei liest niemand. */
+:root {
+  --saganta-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --saganta-motion-fast: 120ms;
+  --saganta-motion-base: 200ms;
+  --saganta-motion-slow: 320ms;
+}
+
+html,
+body {
+  background: rgb(var(--saganta-surface));
+  color: rgb(var(--saganta-text));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Nebel wie in den Apps: zwei schwache Lichtflecken und eine Vignette, fest
+ * hinter dem Inhalt. Stehend; im Browser-Tab waere Bewegung ein Dauerlauf. */
+body {
+  background: var(--nebel), rgb(var(--saganta-surface));
+  background-attachment: fixed;
+}
+
+/* Leuchten nur am Hauptknopf, am gewaehlten Chip und an Akzentschrift;
+ * leuchtet alles, leuchtet nichts. */
+.bg-accent-500 {
+  background-image: var(--verlauf);
+  box-shadow: 0 0 20px -4px rgb(255 160 0 / 0.65);
+}
+.text-akzent {
+  text-shadow: 0 0 10px rgb(255 176 0 / 0.35);
+}
+
+/* Seitentitel wie in den Apps: Mono, Verlauf, leiser Schein. Nur h1, damit
+ * Kartentitel ruhig in Inter bleiben. */
+h1.font-display {
+  font-family: var(--font-mono);
+  background: var(--verlauf);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgb(255 160 0 / 0.35));
+}
+
+/* A11y: sichtbarer Fokus-Ring für Tastatur-Navigation. Nur :focus-visible → Maus-/
+ * Touch-Klicks lösen keinen Ring aus. Gilt suite-weit (jede App importiert diese
+ * Datei); folgt border-radius der Elemente und respektiert das aktive Theme. */
+:focus-visible {
+  outline: 2px solid rgb(var(--saganta-focus, 255 176 0));
+  outline-offset: 2px;
+}
+
+/* A11y: Bewegung respektieren. Deckt alle token-/Tailwind-Transitions ab. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

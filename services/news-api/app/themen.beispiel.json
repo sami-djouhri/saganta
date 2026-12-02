@@ -1,0 +1,40 @@
+{
+  "wohnort": "Musterstadt",
+  "themen": {
+    "allgemein": {
+      "name": "Allgemein",
+      "app": true,
+      "briefing": true
+    },
+    "politik": {
+      "name": "Politik",
+      "app": true,
+      "briefing": true
+    },
+    "technik": {
+      "name": "Technik",
+      "app": true,
+      "briefing": true
+    },
+    "wissenschaft": {
+      "name": "Wissenschaft",
+      "app": true,
+      "briefing": true
+    },
+    "lokal": {
+      "name": "Musterstadt und Umgebung",
+      "app": true,
+      "briefing": true
+    },
+    "nrw": {
+      "name": "Bundesland",
+      "app": false,
+      "briefing": false
+    },
+    "sport": {
+      "name": "Sport",
+      "app": false,
+      "briefing": false
+    }
+  }
+}

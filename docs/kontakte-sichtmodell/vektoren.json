@@ -1,0 +1,43 @@
+{
+ "_hinweis": "Pruefvektoren fuer das Sichtmodell der Kontakte (README.md daneben). Web, App und Dienst muessen sie oeffnen koennen. Zufall bzw. erfunden.",
+ "tagebuch": {
+  "passphrase": "korrekt pferd batterie heftklammer",
+  "pakete": {
+   "kdf": "PBKDF2-SHA256",
+   "kdf_iterationen": 1000,
+   "salz_passphrase": "vbq8/UPAk9cjC5iI88pkPg==",
+   "wrap_passphrase": "rQzO0SsRPqY2u7rYJOgOOf7Wmr08/m0MXW5g4k7v2oVjcTM278c+IWZzZ1rv9r8f",
+   "wrap_passphrase_iv": "CcydCK3A55x6xCqK"
+  },
+  "dek": "unW76cR1CJyK8w95AEP+fGV2OkI9rSm8KEMmjFgmhRI="
+ },
+ "kontakte": {
+  "kk_wrap": "2BeyhYsKjszk9TmheJtcPJduh5cQU5kMc4+5H3cXFdhyPlYtsxDSulg13AO5juVQ",
+  "kk_iv": "rbfvsgJdMF7C/Ejm",
+  "einwurf_pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa0CkgHdShdW1EGm/6YWp7Iu80FXyLQ4tkzQVq4K39MKkPrGFJpCu4x7ufbVJYrPlEHwlUS84oGTayk9m1EM+hQ==",
+  "einwurf_priv": "FfsKn/RR7EgMePGyLVxh3+0ARWsYvE/Yvjge9Q+I/+PQxB1oF3J4VJpTtfaDVnr5YD+0aJkITEcm4r8Pkx3GZoyqb06iWmYAjveypHLPhrHw2gDN94EzjZg3Buv0j96uX+jkWJSz7dGImxgfElPlv/T+voFpZasY65M2C8f+c+AlcId18j8kTxCwU7oxmYANyE6HO9ThqDsGWw==",
+  "einwurf_priv_iv": "fMjUXBdZg6FynNfN"
+ },
+ "kk": "df3Q4El5pckckKFfMHe3TkZ2oOSLovKBf3NOzrhjucI=",
+ "einwurf_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgia/tyQpdYBLKx/WIha5+03HkXhn5Z7Qfk+nWofQXyUyhRANCAARrQKSAd1KF1bUQab/phansi7zQVfItDi2TNBWrgrf0wqQ+sYUmkK7jHu59tUlis+UQfCVRLzigZNrKT2bUQz6F",
+ "klartext": {
+  "name": "Prüfperson Ärger-Öß",
+  "telefon": "+49 30 1234567",
+  "email": "pruef@example.invalid",
+  "adresse": "Musterweg 1, 12345 Erfundenstadt",
+  "gruppe": "Familie",
+  "notiz": "Zeile 1\nZeile 2",
+  "geburtstag": "1992-02-29",
+  "jahrestage": [
+   {
+    "bezeichnung": "Hochzeitstag",
+    "datum": "2020-06-20"
+   }
+  ],
+  "lat": 52.5,
+  "lon": 13.4,
+  "ort_genauigkeit": "strasse"
+ },
+ "chiffre_kk": "{\"v\":1,\"art\":\"kk\",\"iv\":\"Sbu+rlltjNFvGoBS\",\"c\":\"fkqZemnHNwsFpTbbnoLYbmszlfuEydZcoPQvgmhal9Sf0YMzyfbev9x3mbqk4cp1GYnTHZjZFer0GESjjzzw46ONEi059N8nGdASFly9Hde1RLcV9bM79NKmbhhdvYShNXpqsUouCZH+yeRP68QYuMCPe19mYYjAaYlZyXdeRRQ9JCKL7u6finNYf0Ws5Q9VxBjw6Vc/4mIjXepSDdsk96ySQeVONYEKclGllKfSSGVUlpJJAq8/xXB/yDkTLD9XI2rRbwOo8GBR7VZisY/JWlSocFqe4NiW5tDdMBABpELYY1GJvi1QxtRqeykNW7ZqC5KA2YvVDAykK8mcEnL9GVqdzThEDEy76nsS2PFohtGOcxfq1H98W/+Wh3PRemSFp57Y+1x21VjxWS4Y8XaSGA0oVLrzjFeVM+DPqYGhk5Km6lwMHp3Ltqk2s3HJ8k7akH0pcpx22g==\"}",
+ "chiffre_einwurf": "{\"v\":1,\"art\":\"einwurf\",\"epk\":\"BLX3DQ85PxcnJjUDxrjIqohtjZuszRPq+oSQ3C1W+Fus6l5zh4TFWqrULXLa6xJAmFHg/NqKoNbegMdsXRwdygI=\",\"iv\":\"Qox7Xz56v/JMnRRY\",\"c\":\"9j6ThwTNQ0PmZO6bGMCH8yh5UUMaHF2/mBOp2VOCZKbN+siC36/tHSd+LsfPRLp+aeParpnELxLwGAv9mlTSX+xAnnsL6VrbKPicbzExrVKAPvxYTLDWPSwD64rOHF+Qr7MfTa2uzWTiBsIX1vygqvtw7aWSpcJ3NebOCPZXRScLF0HEjuukJRaECRaRheERKFK9CdZzD/nZkaeSvJ3pGnqHSAUC0F3JVYfspRykhU9GL9569vmEiiBweh0XRof5b/K37zfutxDARpz3G+JsuSeya0O6zhATtS7Qa8fQrnUpjBx3mA/Cw23AtPxcKJKFGlWMgOdCP0HrTnM/ojXA0AhkAHi3QweOTzjeYbx3THmTjMaK0joXP1ZvoHUTD/lr/M/rJGJj1sQs3Iv9FJQtlSud8yl/Zl/d+2uTvrAyw/eA8bqyqytw39XiDhVbNXHICGe94/Yo1Q==\"}"
+}

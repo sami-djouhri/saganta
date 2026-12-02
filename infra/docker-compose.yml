@@ -1,0 +1,659 @@
+# Saganta: Hauptstack.
+#
+# Phase 1: LAN-only auf host. Edge-Nginx terminiert TLS für *.home.arpa,
+# alle App-Container hängen an cc-apps, BFF↔Auth-Proxy↔Backend an cc-core.
+# Bestehende Container `kalender`, `briefkasten`, `life-ops-api` müssen
+# bei `cc-core` joinen (siehe RUNBOOK §1).
+#
+# Härtung: Alle Services sind read_only, drop ALL caps, no-new-privileges,
+# user=10001. /tmp und /run als tmpfs.
+
+x-app-umgebung: &app-umgebung
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: 3000
+  AUTH_LOGIN_URLS: home.arpa=https://shell.home.arpa/login
+  NOTIZEN_API_BASE_URL: http://saganta-notizen-api:8000
+  # Projektliste mit Gliederung (Auswahl „Projekt" in Aufgaben, Notizen,
+  # Kalender; Rueckverweis in Kontakte). Aus demselben Grund hier im Anker
+  # statt je Dienst; ohne sie fehlt die Auswahl, die Apps bleiben bedienbar.
+  PROJECTDECK_API_BASE_URL: http://saganta-projectdeck-api:8000
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+    - /run:size=16m
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  user: "10001:10001"
+  restart: unless-stopped
+  # Kein extra_hosts mehr: tardis-web-1 (Edge) trägt cc-proxy-Netz-Aliase
+  # auth/shell/api.home.arpa → Apps lösen via Docker-DNS auf, driftfest
+  # (frühere hardcodierte 10.210.1.2 wurde beim ER605-Cut stale). Siehe
+  # tardis/docker-compose.yml networks.cc-proxy.aliases.
+
+services:
+  saganta-shell:
+    build:
+      context: ..
+      dockerfile: apps/shell/Dockerfile
+      args:
+        # Git-SHA für den In-App-Updater; vom Deploy gestempelt, sonst 'dev'.
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-shell
+    mem_limit: 256m
+    memswap_limit: 256m   # == mem_limit → Swap aus, sauberer OOM statt Host-Thrashing
+    env_file: ../apps/shell/.env
+    environment:
+      <<: *app-umgebung
+      # Native-App-Auslieferung: /downloads/<app>.{json,apk} aus dem gemounteten Volume.
+      DOWNLOADS_DIR: /app/downloads
+      KALENDER_BFF_BASE_URL: http://saganta-kalender-bff:8000
+    networks: [eingang-net, kern-net]
+    volumes:
+      - ./secrets/certs/saganta.crt:/certs/saganta.crt:ro
+      # Signierte APKs + Versions-Manifeste (befuellt von saganta-android/release.sh).
+      - ../downloads:/app/downloads:ro
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  saganta-shell-api:
+    build:
+      context: ../services/shell-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-shell-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../services/shell-api/.env
+    volumes:
+      - shell-data:/data
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  auth-proxy:
+    build:
+      context: ../services/auth-proxy
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-auth-proxy
+    mem_limit: 128m
+    memswap_limit: 128m
+    env_file: ../services/auth-proxy/.env
+    networks: [kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Saganta Kalender: eigene Sub-App (ersetzt das frühere Edge-Routing zum nativen kalender:8085).
+  # apps/kalender (SvelteKit) → services/kalender-bff (FastAPI Proxy + Auth-Bridge) → kalender:8085 (cc-core).
+  # Edge-Routing in tardis: calendar.home.arpa → saganta-kalender:3000 statt vorher kalender:8085.
+  saganta-kalender:
+    build:
+      context: ..
+      dockerfile: apps/kalender/Dockerfile
+      args:
+        # In-App-Updater: Git-SHA (Build-Arg), vom Deploy gestempelt.
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-kalender
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/kalender/.env
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  kalender-bff:
+    build:
+      context: ../services/kalender-bff
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-kalender-bff
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../services/kalender-bff/.env
+    environment:
+      LLM_GATEWAY_URL: https://192.0.2.10:8448
+    networks: [kern-net, app-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  news:
+    build:
+      context: ..
+      dockerfile: apps/news/Dockerfile
+      args:
+        # In-App-Updater: Git-SHA (Build-Arg), vom Deploy gestempelt.
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-news
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/news/.env
+    environment:
+      <<: *app-umgebung
+      NACHRICHTEN_API_BASE_URL: http://nachrichten:8000
+    networks: [eingang-net, kern-net]
+    volumes:
+      - ./secrets/certs/saganta.crt:/certs/saganta.crt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # news-api ist der erste Saganta-Backend mit ausgehendem Internet-Zugriff (RSS-Fetch).
+  # cc-core muss Egress erlauben, sonst füllt sich FeedSource.last_error (Deploy-Check im RUNBOOK).
+  news-api:
+    build:
+      context: ../services/news-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-news-api
+    mem_limit: 384m
+    memswap_limit: 384m
+    env_file: ../services/news-api/.env
+    environment:
+      - TTS_URL=${TTS_URL:-}
+      - LLM_MODEL=homelab-smart
+      - LLM_GATEWAY_URL=https://192.0.2.10:8448
+    volumes:
+      - news-data:/data
+    # cc-apps zusätzlich: Zugriff auf nativen kalender:8085 für die „Dein Tag"-Sektion.
+    networks: [kern-net, app-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem fitness (SPA+API).
+  # better-auth-Gate am Edge fitness.home.arpa. Die daheim-/fitness/-Route
+  # (Authelia) bleibt bis zum verifizierten Cutover als Fallback bestehen.
+  saganta-fitness:
+    build:
+      context: ..
+      dockerfile: apps/app-proxy/Dockerfile
+    container_name: saganta-fitness
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/app-proxy/fitness.env
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem mealprep (SPA+API).
+  # better-auth-Gate am Edge mealprep.saganta.de. daheim-/mealprep/-Route bleibt Fallback.
+  saganta-mealprep:
+    build:
+      context: ..
+      dockerfile: apps/app-proxy/Dockerfile
+    container_name: saganta-mealprep
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/app-proxy/mealprep.env
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem lager (SPA+API).
+  # better-auth-Gate am Edge lager.saganta.de. daheim-/lager/-Route bleibt Fallback.
+  saganta-lager:
+    build:
+      context: ..
+      dockerfile: apps/app-proxy/Dockerfile
+    container_name: saganta-lager
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/app-proxy/lager.env
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  saganta-einkaufsliste:
+    build:
+      context: ..
+      dockerfile: apps/app-proxy/Dockerfile
+    container_name: saganta-einkaufsliste
+    mem_limit: 256m
+    memswap_limit: 256m
+    # required: false, sonst bricht JEDES `docker compose` dieses Stapels,
+    # solange die Datei fehlt. Ohne sie antwortet nur dieser Dienst mit 500.
+    env_file:
+      - path: ../apps/app-proxy/einkaufsliste.env
+        required: false
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Post-Aggregations-BFF: mail-api (IMAP) + briefkasten (Briefe/Vertraege).
+  # Reine Aggregation, kein Schema-Merge. Edge post.saganta.de.
+  saganta-post:
+    build:
+      context: ..
+      dockerfile: apps/post/Dockerfile
+      args:
+        # In-App-Updater: Git-SHA (Build-Arg), vom Deploy gestempelt.
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-post
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/post/.env
+    environment:
+      <<: *app-umgebung
+      # Leer = E-Mail-Haelfte aus (`mailAktiv` in apps/post/src/lib/post-api.ts),
+      # Post ist dann eine Briefliste. Steht hier und nicht in der .env, weil
+      # `environment` die `env_file` schlaegt und der Schalter sichtbar sein soll.
+      # Reaktivieren: Zeile entfernen und das Profil an `mail-api` unten auch.
+      MAIL_API_BASE_URL: ""
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # --- Auth (better-auth): ersetzt Authelia/Zitadel-OIDC ---
+  # Rein intern: nur die BFFs sprechen server-to-server mit /api/auth/*.
+  # Kein Edge/Tunnel, der Browser erreicht den Login über shell (saganta.de/login).
+  # kern-net fuer die BFFs, `saganta-tresor-net` fuer die eigene Datenbank.
+  saganta-auth:
+    build:
+      context: ..
+      dockerfile: apps/auth-service/Dockerfile
+    container_name: saganta-auth
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/auth-service/.env
+    environment:
+      <<: *app-umgebung
+    networks: [kern-net, saganta-tresor-net]
+    depends_on:
+      saganta-auth-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  saganta-auth-db:
+    image: postgres:16-alpine
+    container_name: saganta-auth-db
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/auth-service/db.env
+    networks: [saganta-tresor-net]
+    volumes:
+      - saganta-auth-db-data:/var/lib/postgresql/data
+      - ./auth/migrationen:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saganta_auth -d saganta_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Saganta ProjectDeck: Portfolio-/Entscheidungszentrale für alle Projekte.
+  # apps/projectdeck (SvelteKit) → services/projectdeck-api (FastAPI, eigene DB) +
+  # aktive Kalender-Planung über den nativen kalender:8085 (cc-apps).
+  # Edge-Routing in tardis: projectdeck.home.arpa → saganta-projectdeck:3000.
+  projectdeck:
+    build:
+      context: ..
+      dockerfile: apps/projectdeck/Dockerfile
+      args:
+        # In-App-Updater: Git-SHA (Build-Arg), vom Deploy gestempelt.
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-projectdeck
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/projectdeck/.env
+    environment:
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  projectdeck-api:
+    build:
+      context: ../services/projectdeck-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-projectdeck-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../services/projectdeck-api/.env
+    environment:
+      SAGANTA_FREMDFELDER: ablehnen
+      LLM_BASE_URL: https://192.0.2.10:8448/v1
+      OHNE_NAECHSTE_AKTION: homelab-owner
+    volumes:
+      - projectdeck-data:/data
+    networks: [kern-net, app-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  # Saganta Notizen: Notizbuecher, Markdown-Notizen mit Anhaengen, Verknuepfungen
+  # zu Terminen/Aufgaben/Zielen/Projekten/Kontakten/Briefen, und teilbare Links.
+  #
+  # ZWEI Edge-Namen auf DIESEN einen Container: notizen.saganta.de (die App, hinter
+  # dem Login) und n.saganta.de (die oeffentliche Leseseite einer Freigabe). Der
+  # nginx im tardis schreibt bei n.saganta.de den Pfad intern auf /n/<merkmal>
+  # um; genau dieser Pfad ist in hooks.server.ts von der Anmeldepflicht ausgenommen.
+  #
+  # cc-apps ist noetig, weil die Verknuepfungs-Suche den nativen `briefkasten`
+  # erreichen muss: Kalender und ProjectDeck liegen in cc-core.
+  notizen:
+    build:
+      context: ..
+      dockerfile: apps/notizen/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-notizen
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/notizen/.env
+    environment:
+      <<: *app-umgebung
+      AUFGABEN_API_BASE_URL: http://saganta-aufgaben-api:8000
+    networks: [eingang-net, kern-net, app-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  notizen-api:
+    build:
+      context: ../services/notizen-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-notizen-api
+    mem_limit: 384m
+    memswap_limit: 384m
+    env_file: ../services/notizen-api/.env
+    volumes:
+      # Datenbank UND Anhaenge liegen hier. Der Ordner ist der einzige
+      # beschreibbare Ort, der Container laeuft sonst read_only.
+      - notizen-data:/data
+    networks: [kern-net, tagebuch-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  aufgaben:
+    build:
+      context: ..
+      dockerfile: apps/aufgaben/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-aufgaben
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/aufgaben/.env
+    environment:
+      <<: *app-umgebung
+      KALENDER_BFF_BASE_URL: http://saganta-kalender-bff:8000
+      AUFGABEN_API_BASE_URL: http://saganta-aufgaben-api:8000
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  kontakte:
+    build:
+      context: ..
+      dockerfile: apps/kontakte/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-kontakte
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file:
+      - path: ../apps/kontakte/.env
+        required: false
+    environment:
+      <<: *app-umgebung
+      # Interne Adressen, kein Geheimnis: versioniert wie bei aufgaben.
+      KONTAKTE_API_BASE_URL: http://saganta-kontakte-api:8000
+      KALENDER_BFF_BASE_URL: http://saganta-kalender-bff:8000
+    networks: [eingang-net, kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  tagebuch:
+    build:
+      context: ..
+      dockerfile: apps/tagebuch/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: saganta-tagebuch
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../apps/tagebuch/.env
+    environment:
+      # Das Tagebuch laeuft als einzige App ausschliesslich unter .home; die
+      # Anmeldeadresse dafuer kommt aus dem Anker wie bei allen anderen.
+      <<: *app-umgebung
+    networks: [eingang-net, kern-net, app-net, tagebuch-net]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  tagebuch-api:
+    build:
+      context: ../services/tagebuch-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-tagebuch-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../services/tagebuch-api/.env
+    volumes:
+      - tagebuch-data:/data
+    networks: [tagebuch-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  aufgaben-api:
+    build:
+      context: ../services/aufgaben-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-aufgaben-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file:
+      - path: ../services/aufgaben-api/.env
+        required: false
+    volumes:
+      - aufgaben-data:/data
+    networks: [kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  kontakte-api:
+    build:
+      context: ../services/kontakte-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-kontakte-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    # `required: false` aus demselben Grund wie bei aufgaben-api.
+    env_file:
+      - path: ../services/kontakte-api/.env
+        required: false
+    volumes:
+      - kontakte-data:/data
+    networks: [kern-net, tagebuch-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  assistent-api:
+    build:
+      context: ../services/assistent-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-assistent-api
+    mem_limit: 192m
+    memswap_limit: 192m
+    env_file:
+      - path: ../services/assistent-api/.env
+        required: false
+    environment:
+      LLM_MODEL: homelab-fast
+      LLM_GATEWAY_URL: https://192.0.2.10:8448
+    networks: [kern-net, app-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+  mail-api:
+    profiles: ["stillgelegt"]
+    build:
+      context: ../services/mail-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-mail-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    env_file: ../services/mail-api/.env
+    volumes:
+      - mail-data:/data
+    networks: [kern-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    <<: *hardening
+
+volumes:
+  shell-data:
+  aufgaben-data:
+  kontakte-data:
+  assets-data:
+  news-data:
+  mail-data:
+  projectdeck-data:
+  notizen-data:
+  tagebuch-data:
+  saganta-auth-db-data:
+
+networks:
+  eingang-net:
+    ipam:
+      config:
+        - subnet: 10.212.1.0/24
+  kern-net:
+    ipam:
+      config:
+        - subnet: 10.212.3.0/24
+  app-net:
+    ipam:
+      config:
+        - subnet: 10.212.2.0/24
+  tagebuch-net:
+    name: tagebuch-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.32.90.0/24
+  saganta-tresor-net:
+    name: saganta-tresor-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.32.91.0/24

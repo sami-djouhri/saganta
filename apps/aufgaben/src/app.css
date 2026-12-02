@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+@import '@saganta/design-tokens/theme.css';
+
+/* Versal-Beschriftung in Mono wie an einem Bedienfeld („ZUERST", „OHNE FRIST"). */
+.feldkopf {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(var(--saganta-akzent));
+}
+
+/* Tagesring: --p ist der Anteil erledigter (0 bis 100%). */
+.tagesring {
+  --p: 0%;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  border-radius: 9999px;
+  background: conic-gradient(rgb(var(--saganta-akzent)) var(--p), rgb(var(--saganta-surface-2)) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+}

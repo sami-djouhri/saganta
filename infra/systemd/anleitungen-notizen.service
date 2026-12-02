@@ -1,0 +1,15 @@
+[Unit]
+# Spiegelt interne Notiz ins gemeinsame Notizbuch „Anleitungen“
+# (scripts/anleitungen-in-notizen.py). Idempotent: nur geaenderte Dateien
+# schreiben eine Notiz neu, der vorige Stand bleibt unter „Staende“.
+Description=Anleitungen in die Notizen spiegeln
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/docker/saganta
+ExecStart=/usr/bin/python3 /home/user/docker/saganta/scripts/anleitungen-in-notizen.py --anwenden
+Nice=10
+StandardOutput=append:/home/user/interne Notiz
+StandardError=append:/home/user/interne Notiz
+
+# Bewusst ohne [Install], den Dienst startet der Timer.

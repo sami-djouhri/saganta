@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="de">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Aufgaben-Probe</title></head>
+  <body class="bg-surface text-text"><div id="app"></div>
+    <script>
+      if (new URLSearchParams(location.search).get('fokus'))
+        localStorage.setItem('saganta-aufgaben-fokus', JSON.stringify({ aufgabeId: 't3', titel: 'Paket zur Post bringen', laeuftSeitMs: Date.now() - 754000, bisherMs: 0 }));
+      else localStorage.removeItem('saganta-aufgaben-fokus');
+    </script><script type="module" src="./main.ts"></script></body>
+</html>
