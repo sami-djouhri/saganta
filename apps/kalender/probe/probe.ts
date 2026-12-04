@@ -136,6 +136,12 @@ if (komponente === 'monat') {
         t('c', 18, '18:00', '20:00', 'Probe Training'),
       ],
       projektNamen: { 'probe-webseite': 'Probe-Webseite' },
+      ist: [
+        { start: '2026-11-16T20:10', ende: '2026-11-16T21:40', minuten: 90, art: 'handy', quelle: 'handy', titel: 'Videoportal' },
+        { start: '2026-11-17T07:15', ende: '2026-11-17T07:35', minuten: 20, art: 'lernen', quelle: 'handy', titel: 'Sprachkurs', habit_id: 'h1', habit_name: 'Sprachen' },
+        { start: '2026-11-18T18:30', ende: '2026-11-18T19:50', minuten: 80, art: 'handy', quelle: 'handy', titel: 'Homelab' },
+        { start: '2026-11-18T23:20', ende: '2026-11-19T00:30', minuten: 70, art: 'spiel', quelle: 'handy', titel: 'Spiele' },
+      ],
       onSelectEvent: () => {}, onCreateAt: () => {},
       onMoveEvent: (_e: unknown, tg: number, m: number) => console.log('verschieben', tg, m),
       onResizeEvent: (_e: unknown, m: number) => console.log('dehnen', m),

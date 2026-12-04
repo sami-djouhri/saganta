@@ -108,7 +108,7 @@
   <div class="grid grid-cols-7 border-b border-border">
     {#each WEEKDAYS as wd, i (wd)}
       <div
-        class="px-2 py-2 text-center font-mono text-xs uppercase tracking-wider {i >= 5
+        class="px-2 py-2 text-center text-xs uppercase tracking-wide {i >= 5
           ? 'text-muted/60'
           : 'text-muted'}"
       >
@@ -145,7 +145,7 @@
           {idx % 7 === 6 ? 'border-r-0' : ''}
           {idx >= 35 ? 'border-b-0' : ''}
           {!inMonth ? 'opacity-45' : ''}
-          {weekend ? 'bg-black/10' : ''}
+          {isToday ? 'bg-accent-500/[0.07]' : weekend ? 'bg-black/10' : ''}
           {isSel ? 'ring-1 ring-inset ring-accent-500' : ''}"
       >
         <!-- Tagestyp als Leiste oben in der Zelle, auch am Handy sichtbar (wie in
@@ -159,7 +159,7 @@
         {/if}
         <div class="flex items-center justify-between">
           <span
-            class="grid h-6 min-w-6 place-items-center rounded-full px-1 font-mono text-xs
+            class="grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs tabular-nums
               {isToday
               ? 'bg-accent-500 font-semibold text-accent-ink'
               : weekend
@@ -168,14 +168,10 @@
           >
             {Number(day.slice(8, 10))}
           </span>
-          {#if dt}
-            <span
-              class="hidden items-center gap-1 rounded-full px-1.5 py-0.5 text-xs text-muted sm:inline-flex"
-            >
-              <span class="h-1.5 w-1.5 rounded-full" style="background-color:{DAYTYPE_DOT[dt]}"
-              ></span>
-              {DAYTYPE_LABEL[dt]}
-            </span>
+          <!-- Die Farbe traegt schon die Leiste oben; hier nur das Wort, und an
+               einem Feiertag gar keins, denn der Feiertag geht vor (Tagestyp-Rangfolge). -->
+          {#if dt && !holiday}
+            <span class="hidden px-1 text-xs text-muted sm:inline">{DAYTYPE_LABEL[dt]}</span>
           {/if}
         </div>
 

@@ -70,6 +70,8 @@
   let deckeFehler = $state<string | null>(null);
 
   let rueckweg = $state<Rueckweg | null>(null);
+  // Kopf-Menue „Mehr“: schliesst bei einem Klick daneben.
+  let kopfMenue = $state<HTMLDetailsElement | null>(null);
   let rueckwegUhr: ReturnType<typeof setTimeout> | undefined;
   function rueckwegAnbieten(r: Rueckweg | null): void {
     clearTimeout(rueckwegUhr);
@@ -386,6 +388,12 @@
   );
 </script>
 
+<svelte:document
+  onclick={(e) => {
+    if (kopfMenue?.open && !kopfMenue.contains(e.target as Node)) kopfMenue.open = false;
+  }}
+/>
+
 <section class="space-y-6">
   <!-- Kopf -->
   <header class="space-y-3">
@@ -411,24 +419,25 @@
             class="w-full rounded-lg border border-border-stark bg-surface px-3 py-2 text-sm text-text sm:w-44"
           />
         </form>
-        <!-- Orte (Zuhause, Arbeit) seit 2026-11-01: daraus entstehen die Wege. -->
-        <a
-          href="/orte"
-          class="rounded-lg border border-border-stark px-4 py-2 text-sm text-muted hover:text-text"
-          >Orte</a
-        >
-        <!-- Papierkorb seit 2026-11-21: Gelöschtes 30 Tage zurückholbar. -->
-        <a
-          href="/papierkorb"
-          class="rounded-lg border border-border-stark px-4 py-2 text-sm text-muted hover:text-text"
-          >Papierkorb</a
-        >
-        <!-- Urlaubskonto und Zeitkonto seit 2026-11-07. -->
-        <a
-          href="/konten"
-          class="rounded-lg border border-border-stark px-4 py-2 text-sm text-muted hover:text-text"
-          >Urlaub & Zeit</a
-        >
+        <!-- Seltene Ziele (Orte, Papierkorb, Urlaub & Zeit) in einem Menue statt drei
+             gleich lauter Knoepfe neben „+ Termin“; der Kopf bleibt ruhig. -->
+        <details class="relative" bind:this={kopfMenue}>
+          <summary
+            class="flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border-stark px-3 py-2 text-sm text-muted hover:text-text"
+            aria-label="Weitere Seiten"
+            >Mehr <Icon name="chevron-down" size={14} /></summary
+          >
+          <div
+            class="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-border-stark bg-surface py-1 shadow-lg"
+          >
+            <!-- Orte (Zuhause, Arbeit) seit 2026-11-01: daraus entstehen die Wege. -->
+            <a href="/orte" class="block px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-text">Orte</a>
+            <!-- Urlaubskonto und Zeitkonto seit 2026-11-07. -->
+            <a href="/konten" class="block px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-text">Urlaub & Zeit</a>
+            <!-- Papierkorb seit 2026-11-21: Gelöschtes 30 Tage zurückholbar. -->
+            <a href="/papierkorb" class="block px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-text">Papierkorb</a>
+          </div>
+        </details>
         <button
           type="button"
           onclick={() => openCreate(data.today)}
@@ -572,6 +581,7 @@
               onResizeEvent={terminDehnen}
               {konfliktIds}
               projektNamen={data.projektNamen}
+              ist={data.istBloecke}
             />
           </div>
         </div>

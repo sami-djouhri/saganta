@@ -1,3 +1,4 @@
+import type { IstBlock } from '$lib/istspur';
 import { env } from '$env/dynamic/private';
 import { fail } from '@sveltejs/kit';
 import {
@@ -89,6 +90,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   let tagesdecke: Tagesdecke | null = null;
   let zeitTimer: LaufenderTimer | null = null;
   let zeitBelege: string[] = [];
+  let istBloecke: IstBlock[] = [];
   let termineHeute: KalenderEvent[] = [];
   let zeitFehler: string | null = null;
   // Die Notizen je Termin-Kennung, und ob die Notizen-App überhaupt geantwortet
@@ -213,6 +215,19 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     if (konflikteRes.status === 'fulfilled' && Array.isArray(konflikteRes.value?.konflikte)) {
       konflikte = konflikteRes.value.konflikte;
     }
+    // Ist-Spur nur in der Woche und nur fuer Vergangenes; fail-soft, ein aelterer
+    // Dienst ohne `/api/zeit/ist` laesst das Raster aussehen wie bisher.
+    if (view === 'week' && aufgabenVon <= today) {
+      const istBis = aufgabenBis < today ? aufgabenBis : today;
+      try {
+        const antwort = await kalenderBffFetch<{ bloecke?: IstBlock[] }>(
+          baseUrl, `/api/zeit/ist?von=${aufgabenVon}&bis=${istBis}`, token, fetch,
+        );
+        istBloecke = Array.isArray(antwort?.bloecke) ? antwort.bloecke : [];
+      } catch {
+        istBloecke = [];
+      }
+    }
 
     if (upcomingRes.status === 'fulfilled') {
       upcoming = upcomingRes.value;
@@ -315,6 +330,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     projektNamen,
     zeitTimer,
     zeitBelege,
+    istBloecke,
     termineHeute,
     zeitFehler,
     tagesdecke,

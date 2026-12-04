@@ -6,6 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
   "prometheus-fastapi-instrumentator>=7.0,<8",
   "fastapi>=0.115",
+  # FastAPI 0.150+ (0.140 noch nicht) ruft in seiner Telemetrie _logs.get_logger mit einer Signatur,
+  # die opentelemetry-api 1.46 nicht mehr kennt: jede Anfrage endet in 500 (leitstand #25).
+  "opentelemetry-api<1.46",
   "uvicorn[standard]>=0.32",
   "httpx>=0.27",
   "pydantic-settings>=2.6",

@@ -93,3 +93,38 @@ async def statistik(me: Me = CurrentUser, week: str | None = Query(None, pattern
     """Wohin die Zeit geht: Woche gegen Vorwoche, geplant gegen getan."""
     r = await upstream("GET", "/api/zeit/statistik", params={"week": week} if week else None, timeout=30)
     return r.json()
+
+
+
+class HandyEintrag(BaseModel):
+    taetigkeit: str = Field(..., min_length=1, max_length=100)
+    start: str
+    ende: str
+    extern_id: str = Field(..., min_length=1, max_length=200)
+    art: str | None = Field(default=None, max_length=20)
+    titel: str | None = Field(default=None, max_length=300)
+    genau: bool = False
+
+
+class HandyStapel(BaseModel):
+    eintraege: list[HandyEintrag] = Field(default_factory=list, max_length=2000)
+    # Beides gesetzt: der Stapel ist der ganze Stand dieses Zeitraums (Dienst ersetzt).
+    fenster_von: str | None = None
+    fenster_bis: str | None = None
+
+
+@router.post("/api/zeit/handy")
+async def handy(data: HandyStapel, me: Me = CurrentUser) -> dict:
+    r = await upstream("POST", "/api/zeit/handy", json=data.model_dump(exclude_none=True), timeout=30)
+    return r.json()
+
+
+@router.get("/api/zeit/ist")
+async def ist(
+    von: date = Query(...),
+    bis: date = Query(...),
+    me: Me = CurrentUser,
+) -> dict:
+    """Gemessene Bloecke im Zeitraum, zugeschnitten wie die Bilanz."""
+    r = await upstream("GET", "/api/zeit/ist", params={"von": str(von), "bis": str(bis)})
+    return r.json()

@@ -126,6 +126,7 @@
   let erinnerung = $state('');
   let startW = $state('');
   let endeW = $state('');
+  let ganztaegig = $state(false);
   // Schluessel statt der Werte selbst: nach einem abgelehnten Speichern laedt die
   // Seite neu, und eine Abhaengigkeit an `editableCalendars` oder `quelle` haette
   // dabei alles Getippte ueberschrieben.
@@ -146,6 +147,7 @@
     erinnerung = quelle?.reminder_minutes == null ? '' : String(quelle.reminder_minutes);
     startW = startValue;
     endeW = endValue;
+    ganztaegig = quelle?.all_day ?? false;
     titelTreffer = [];
   }
   const dauerJetzt = $derived(dauerMinuten(startW, endeW));
@@ -207,6 +209,7 @@
     if (editableCalendars.some((c) => c.id === t.calendar_id)) kalender = t.calendar_id;
     if (t.projekt) projekt = t.projekt;
     if (t.reminder_minutes != null) erinnerung = String(t.reminder_minutes);
+    ganztaegig = !!t.all_day;
     if (t.dauer_min && !t.all_day) dauerSetzen(t.dauer_min);
     titelTreffer = [];
   }
@@ -368,7 +371,14 @@
         </label>
       </div>
 
+      <!-- Ganztaegig steht direkt unter der Zeit, die es ausser Kraft setzt; die
+           Dauer-Knoepfe haben dann nichts zu tun und treten zurueck. -->
       <div class="flex flex-wrap items-center gap-1.5">
+        <label class="mr-2 flex min-h-9 basis-full items-center gap-2 text-sm text-muted sm:min-h-8 sm:basis-auto">
+          <input type="checkbox" name="all_day" disabled={istVorkommen} bind:checked={ganztaegig} />
+          Ganztägig
+        </label>
+        {#if !ganztaegig}
         <span class="mr-1 text-xs uppercase tracking-wider text-muted">Dauer</span>
         {#each DAUER_KNOEPFE as m (m)}
           <button
@@ -383,8 +393,12 @@
         {#if dauerJetzt !== null && dauerJetzt > 0 && !(DAUER_KNOEPFE as readonly number[]).includes(dauerJetzt)}
           <span class="text-xs text-muted">jetzt {dauerText(dauerJetzt)}</span>
         {/if}
+        {:else}
+          <span class="text-xs text-muted">Uhrzeit wird ignoriert</span>
+        {/if}
       </div>
 
+      <div class="grid gap-3 sm:grid-cols-2">
       <label class="block space-y-1">
         <span class="text-xs uppercase tracking-wider text-muted">Erinnerung</span>
         <select
@@ -400,10 +414,22 @@
         </select>
       </label>
 
-      <label class="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" name="all_day" disabled={istVorkommen} checked={quelle?.all_day ?? false} />
-        Ganztägig (Uhrzeit wird ignoriert)
+      <label class="block space-y-1" title="Markierte Aktivitäten kannst du danach kurz bewerten.">
+        <span class="text-xs uppercase tracking-wider text-muted">Aktivität</span>
+        <select
+          name="activity_type"
+          disabled={istVorkommen}
+          class="w-full rounded-lg border border-border-stark bg-surface px-2 py-2 text-sm text-text outline-none focus:border-accent-400"
+        >
+          <option value="" selected={!quelle?.activity_type}>keine</option>
+          <option value="lernen" selected={quelle?.activity_type === 'lernen'}>Lernen</option>
+          <option value="sport" selected={quelle?.activity_type === 'sport'}>Sport</option>
+          <option value="lesen" selected={quelle?.activity_type === 'lesen'}>Lesen</option>
+          <option value="hobby" selected={quelle?.activity_type === 'hobby'}>Hobby</option>
+          <option value="sonstige" selected={quelle?.activity_type === 'sonstige'}>Sonstige</option>
+        </select>
       </label>
+      </div>
 
       {#if istVorkommen}
         <p class="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted">
@@ -447,22 +473,6 @@
         {/if}
       </div>
 
-      <label class="block space-y-1">
-        <span class="text-xs uppercase tracking-wider text-muted">Aktivität (für Feedback & Planung)</span>
-        <select
-          name="activity_type"
-          disabled={istVorkommen}
-          class="w-full rounded-lg border border-border-stark bg-surface px-2 py-2 text-sm text-text outline-none focus:border-accent-400"
-        >
-          <option value="" selected={!quelle?.activity_type}>kein (normaler Termin)</option>
-          <option value="lernen" selected={quelle?.activity_type === 'lernen'}>Lernen</option>
-          <option value="sport" selected={quelle?.activity_type === 'sport'}>Sport</option>
-          <option value="lesen" selected={quelle?.activity_type === 'lesen'}>Lesen</option>
-          <option value="hobby" selected={quelle?.activity_type === 'hobby'}>Hobby</option>
-          <option value="sonstige" selected={quelle?.activity_type === 'sonstige'}>Sonstige</option>
-        </select>
-        <span class="block text-xs text-muted">Markierte Aktivitäten kannst du danach kurz bewerten.</span>
-      </label>
 
       {#if formError}
         <p class="rounded-lg border border-warm-500/40 bg-warm-500/10 px-3 py-2 text-sm text-kupfer">

@@ -18,6 +18,7 @@
     minutesOfDay,
   } from '$lib/cal';
   import { dauerText } from '$lib/terminzeit';
+  import { istFarbe, istJeTag, type IstBlock } from '$lib/istspur';
 
   interface Props {
     days: string[]; // 7 Keys Mo–So
@@ -32,8 +33,13 @@
     konfliktIds?: Set<string>;
     /** Projektnamen je Slug für die Marke im Block. */
     projektNamen?: Record<string, string>;
+    ist?: IstBlock[];
   }
-  let { days, today, events, calMeta, nowMs, onSelectEvent, onCreateAt, onMoveEvent, onResizeEvent, konfliktIds = new Set(), projektNamen = {} }: Props = $props();
+  let { days, today, events, calMeta, nowMs, onSelectEvent, onCreateAt, onMoveEvent, onResizeEvent, konfliktIds = new Set(), projektNamen = {}, ist = [] }: Props = $props();
+
+  // Breite der Ist-Spur; die Termine rücken in Tagen mit Messung um sie nach links.
+  const IST_PX = 7;
+  const istTage = $derived(istJeTag(ist, days));
 
   // Ziehen mit Zeiger-Ereignissen statt HTML5-Drag: das gibt es auf dem
   // Telefon nicht. Maus: ab 6 px Bewegung. Finger: erst nach 400 ms Halten,
@@ -217,6 +223,13 @@
       endMin = Math.max(endMin, Math.ceil(e / 60) * 60);
     }
 
+    for (const liste of istJeTag(ist, days).values()) {
+      for (const st of liste) {
+        startMin = Math.min(startMin, Math.floor(st.von / 60) * 60);
+        endMin = Math.max(endMin, Math.ceil(st.bis / 60) * 60);
+      }
+    }
+
     startMin = Math.max(0, startMin);
     endMin = Math.min(24 * 60, Math.max(endMin, startMin + 60));
     const startHour = Math.floor(startMin / 60);
@@ -295,11 +308,11 @@
     {#each days as d (d)}
       {@const h = dayHead(d)}
       <div
-        class="flex items-center justify-center gap-1.5 border-r border-border/70 py-2 text-center last:border-r-0 {isWeekendCol(
-          d,
-        )
-          ? 'bg-black/10'
-          : ''}"
+        class="flex items-center justify-center gap-1.5 border-r border-border/70 py-2 text-center last:border-r-0 {d === today
+          ? 'bg-accent-500/[0.07]'
+          : isWeekendCol(d)
+            ? 'bg-black/10'
+            : ''}"
       >
         <span class="text-xs uppercase tracking-wide text-muted">{h.wd}</span>
         <span
@@ -365,8 +378,10 @@
 
     {#each days as d, col (d)}
       {@const cell = layout.byDay.get(d)}
+      {@const istHier = istTage.get(d) ?? []}
+      {@const rand = istHier.length ? IST_PX : 0}
       <div
-        class="relative border-r border-border/70 last:border-r-0 {isWeekendCol(d) ? 'bg-black/[0.07]' : ''}"
+        class="relative border-r border-border/70 last:border-r-0 {d === today ? 'bg-accent-500/[0.05]' : isWeekendCol(d) ? 'bg-black/[0.07]' : ''}"
         style="height:{layout.height}px"
       >
         <!-- Stunden-Linien + Klick-Flächen zum Anlegen -->
@@ -409,8 +424,8 @@
             onpointerup={() => hoch(b.ev)}
             onpointercancel={() => { clearTimeout(warte); start = null; zug = null; }}
             class="absolute flex flex-col justify-start overflow-hidden rounded-md border-l-2 px-1 py-0.5 text-left text-xs leading-tight shadow-sm hover:brightness-125"
-            style="top:{b.top}px; height:{Math.max(18, b.height + extra)}px; left:calc({(b.lane / b.lanes) *
-              100}% + 2px); width:calc({100 / b.lanes}% - 4px); background-color:{c}26; border-color:{c};{zug?.id === b.ev.id
+            style="top:{b.top}px; height:{Math.max(18, b.height + extra)}px; left:calc((100% - {rand}px) * {b.lane /
+              b.lanes} + 2px); width:calc((100% - {rand}px) / {b.lanes} - 4px); background-color:{c}26; border-color:{c};{zug?.id === b.ev.id
               ? ` transform:translate(${zug.dx}px, ${zug.dy}px); z-index:20; touch-action:none; cursor:grabbing;`
               : ziehbar(b.ev) ? ' cursor:grab;' : ''}"
             title="{fmtTime(b.ev.start_at ?? b.ev.start ?? '')} {b.ev.title}{konfliktIds.has(b.ev.id) ? ' (überschneidet sich)' : ''}"
@@ -425,7 +440,7 @@
               {/if}
             </div>
             {#if b.height > 28}
-              <div class="truncate text-muted">{fmtTime(b.ev.start_at ?? b.ev.start ?? '')}{#if dehnung?.id === b.ev.id}, {dauerText(dauerVon(b.ev) + auf15(dehnung.dy))}{/if}</div>
+              <div class="truncate tabular-nums text-muted">{fmtTime(b.ev.start_at ?? b.ev.start ?? '')}{#if b.height > 40 && dehnung?.id !== b.ev.id}–{fmtTime(b.ev.end_at ?? b.ev.end ?? '')}{/if}{#if dehnung?.id === b.ev.id}, {dauerText(dauerVon(b.ev) + auf15(dehnung.dy))}{/if}</div>
             {/if}
             {#if b.ev.projekt && b.height > 46}
               <div class="truncate text-muted">{projektNamen[b.ev.projekt] ?? b.ev.projekt}</div>
@@ -444,6 +459,18 @@
               ></span>
             {/if}
           </button>
+        {/each}
+
+        <!-- Ist-Spur: was gemessen wurde, rechts neben dem Geplanten. -->
+        {#each istHier as st, i (i)}
+          <div
+            class="absolute right-0 rounded-sm opacity-80"
+            style="top:{((st.von - layout.startHour * 60) / 60) * HOUR_H}px; height:{Math.max(
+              3,
+              ((st.bis - st.von) / 60) * HOUR_H,
+            )}px; width:{IST_PX - 2}px; background-color:{istFarbe(st)}"
+            title="{st.titel} · {dauerText(st.minuten)} (gemessen)"
+          ></div>
         {/each}
 
         <!-- Jetzt-Linie -->

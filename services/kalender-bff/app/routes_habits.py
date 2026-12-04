@@ -107,6 +107,28 @@ async def delete_habit(habit_id: str, me: Me = CurrentUser) -> None:
     await upstream("DELETE", f"/api/habits/{habit_id}")
 
 
+
+class QuelleIn(BaseModel):
+    dienst: str = Field(..., min_length=1, max_length=30)
+    kennung: str = Field(default="", max_length=100)
+
+
+@router.get("/api/habits/{habit_id}/quellen")
+async def habit_quellen(habit_id: str, me: Me = CurrentUser) -> list:
+    return (await upstream("GET", f"/api/habits/{habit_id}/quellen")).json()
+
+
+@router.post("/api/habits/{habit_id}/quellen", status_code=201)
+async def habit_quelle_anlegen(habit_id: str, data: QuelleIn, me: Me = CurrentUser) -> dict:
+    r = await upstream("POST", f"/api/habits/{habit_id}/quellen", json=data.model_dump())
+    return r.json()
+
+
+@router.delete("/api/habits/{habit_id}/quellen/{quelle_id}", status_code=204)
+async def habit_quelle_entfernen(habit_id: str, quelle_id: str, me: Me = CurrentUser) -> None:
+    await upstream("DELETE", f"/api/habits/{habit_id}/quellen/{quelle_id}")
+
+
 @router.get("/api/habits/sessions/today")
 async def sessions_today(me: Me = CurrentUser) -> list:
     r = await upstream("GET", "/api/habits/sessions/today")

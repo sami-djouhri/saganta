@@ -214,6 +214,12 @@ class NachbauHandler(BaseHTTPRequestHandler):
             if not self._pflicht(abfrage, ("von", "bis")):
                 return
             return self._senden(200, {"belege": [], "laeuft": None})
+        if zerlegt.path == "/api/zeit/ist":
+            if not self._pflicht(abfrage, ("von", "bis")):
+                return
+            return self._senden(200, {"bloecke": []})
+        if zerlegt.path.startswith("/api/habits/") and zerlegt.path.endswith("/quellen"):
+            return self._senden(200, [])
         if zerlegt.path == "/api/zeit/statistik":
             return self._senden(200, {"woche": abfrage.get("week"), "arten": [], "ziele": []})
         if zerlegt.path == "/api/planung/lernziele":
@@ -363,6 +369,35 @@ class BffRoutenTest(unittest.TestCase):
             json={"habit_id": "h1", "start": "2026-11-13T09:00", "ende": "2026-11-13T11:00"})
         self.assertEqual(antwort.status_code, 201, antwort.text)
         self.assertEqual(self._abfrage_an("/api/zeit/nachtragen")["habit_id"], "h1")
+
+    def test_handy_stapel_reicht_durch(self):
+        eintrag = {"taetigkeit": "com.duolingo", "start": "2026-12-04T09:00",
+                   "ende": "2026-12-04T09:20", "extern_id": "com.duolingo@1", "genau": True}
+        antwort = self.klient.post("/api/zeit/handy", headers=self.kopf,
+                                   json={"eintraege": [eintrag]})
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        self.assertEqual(self._abfrage_an("/api/zeit/handy")["eintraege"][0]["taetigkeit"],
+                         "com.duolingo")
+
+    def test_handy_eintrag_ohne_kennung_erreicht_den_kalender_nicht(self):
+        antwort = self.klient.post("/api/zeit/handy", headers=self.kopf, json={"eintraege": [
+            {"start": "2026-12-04T09:00", "ende": "2026-12-04T09:20", "extern_id": "x"}]})
+        self.assertEqual(antwort.status_code, 422)
+        self.assertEqual(GESEHEN, [])
+
+    def test_ist_bloecke_reichen_den_zeitraum_durch(self):
+        antwort = self.klient.get("/api/zeit/ist?von=2026-12-01&bis=2026-12-07", headers=self.kopf)
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        self.assertEqual(self._abfrage_an("/api/zeit/ist"), {"von": "2026-12-01", "bis": "2026-12-07"})
+
+    def test_quelle_an_gewohnheit_haengen_und_loesen(self):
+        antwort = self.klient.post("/api/habits/h1/quellen", headers=self.kopf,
+                                   json={"dienst": "handy", "kennung": "com.duolingo"})
+        self.assertEqual(antwort.status_code, 201, antwort.text)
+        self.assertEqual(self._abfrage_an("/api/habits/h1/quellen"),
+                         {"dienst": "handy", "kennung": "com.duolingo"})
+        antwort = self.klient.delete("/api/habits/h1/quellen/q1", headers=self.kopf)
+        self.assertEqual(antwort.status_code, 204)
 
     def test_erinnerungs_quittung_ohne_datum_ist_422(self):
         antwort = self.klient.post(
