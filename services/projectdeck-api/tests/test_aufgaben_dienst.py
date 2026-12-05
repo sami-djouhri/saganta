@@ -175,3 +175,52 @@ class TestAlteKennung(Grundlage):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNaechsteAufgabe(Grundlage):
+    """Owner 05.12.: die naechste Aktion entsteht aus den Aufgaben."""
+
+    def test_reihenfolge_prioritaet_frist_wartet(self):
+        aus = aufgaben_dienst.naechste_aus([
+            {"projekt": "p", "titel": "niedrig", "prioritaet": "niedrig"},
+            {"projekt": "p", "titel": "hoch spaet", "prioritaet": "hoch", "faellig": "2099-02-01"},
+            {"projekt": "p", "titel": "hoch frueh", "prioritaet": "hoch", "faellig": "2099-01-01"},
+            {"projekt": "p", "titel": "wartet", "prioritaet": "hoch", "wartet": True},
+            {"projekt": "p", "titel": "erledigt", "prioritaet": "hoch", "erledigt": True},
+            {"projekt": None, "titel": "ohne Projekt"},
+            {"projekt": "q", "titel": "nur wartend", "wartet": True},
+        ])
+        self.assertEqual(aus, {"p": "hoch frueh"})
+
+    def test_kachel_und_einzelabruf_tragen_sie_ohne_zu_speichern(self):
+        p = self.projekt(status="active")
+        client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "nebenbei", "prioritaet": "niedrig"})
+        client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "zuerst", "prioritaet": "hoch"})
+        kachel = next(x for x in client.get("/api/projects").json() if x["id"] == p["id"])
+        self.assertEqual((kachel["naechste_aufgabe"], kachel["next_action"]), ("zuerst", None))
+        einzeln = client.get(f"/api/projects/{p['id']}").json()
+        self.assertEqual((einzeln["naechste_aufgabe"], einzeln["next_action"]), ("zuerst", None))
+
+    def test_befund_nur_ohne_planbare_aufgabe(self):
+        p = self.projekt(status="active")
+
+        def befunde():
+            return {f["rule_id"] for f in client.get("/api/findings").json() if f["slug"] == p["slug"]}
+
+        self.assertIn("active_without_next_action", befunde())
+        a = client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "x"}).json()
+        self.assertNotIn("active_without_next_action", befunde())
+        self.dienst.aufgaben[a["id"]]["wartet"] = True
+        self.assertIn("active_without_next_action", befunde())
+
+    def test_ausfall_laesst_die_kachel_stehen(self):
+        p = self.projekt()
+        self.dienst.aus = True
+        kachel = next(x for x in client.get("/api/projects").json() if x["id"] == p["id"])
+        self.assertIsNone(kachel["naechste_aufgabe"])
+
+    def test_akte_traegt_sie_auch(self):
+        p = self.projekt(status="active")
+        client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "in der akte", "prioritaet": "hoch"})
+        akte = client.get(f"/api/projects/{p['id']}/akte").json()
+        self.assertEqual(akte["projekt"]["naechste_aufgabe"], "in der akte")

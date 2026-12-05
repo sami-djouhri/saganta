@@ -92,6 +92,40 @@ def offene_je_projekt(me: Me) -> dict[str, list[SimpleNamespace]] | None:
     return je
 
 
+_RANG = {"hoch": 0, "mittel": 1, "niedrig": 2}
+
+
+def naechste_aus(aufgaben: list[dict]) -> dict[str, str]:
+    """Slug -> Titel der wichtigsten offenen, nicht wartenden Aufgabe.
+
+    Reihenfolge: Prioritaet, dann die frueheste Frist, dann der Titel (stabil).
+    Nur das Zuhause zaehlt, nicht ``weitere_projekte``: sonst zeigte ein
+    Projekt als naechsten Schritt eine Aufgabe, die woanders bearbeitet wird.
+    Entscheid 05.12.: die naechste Aktion entsteht aus den Aufgaben, ein
+    Freitext im Projekt geht nur vor, wenn er gesetzt ist; von Hand gepflegt
+    veraltete sie laufend.
+    """
+    beste: dict[str, tuple] = {}
+    for a in aufgaben:
+        slug = a.get("projekt")
+        if not slug or a.get("erledigt") or a.get("wartet"):
+            continue
+        schluessel = (_RANG.get(a.get("prioritaet") or "mittel", 1), a.get("faellig") or "9999-12-31",
+                      a.get("titel") or "")
+        if slug not in beste or schluessel < beste[slug][0]:
+            beste[slug] = (schluessel, a.get("titel"))
+    return {slug: titel for slug, (_, titel) in beste.items() if titel}
+
+
+def naechste_je_projekt(me: Me, slugs: list[str] | None = None) -> dict[str, str]:
+    """Wie ``naechste_aus`` am Dienst; ohne Antwort leer (eine Anzeige, kein Urteil)."""
+    params = {"projekt": ",".join(slugs)} if slugs else None
+    try:
+        return naechste_aus(aufruf(me, "GET", "/api/aufgaben", params=params) or [])
+    except (AufgabenNichtErreichbar, httpx.HTTPStatusError):
+        return {}
+
+
 def zaehlung(me: Me) -> dict[str, dict[str, int]] | None:
     try:
         return aufruf(me, "GET", "/api/projekte/zaehlung") or {}

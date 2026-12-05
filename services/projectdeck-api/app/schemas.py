@@ -204,6 +204,7 @@ class ProjectOut(BaseModel):
     overdue_tasks: int = 0
     #: In den letzten sieben Tagen erledigt: lebt das Projekt oder liegt es?
     done_7d: int = 0
+    naechste_aufgabe: str | None = None
     eltern_ids: list[int] = []
     kinder_ids: list[int] = []
 

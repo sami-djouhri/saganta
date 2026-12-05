@@ -10,7 +10,13 @@ export interface IstBlock {
   titel?: string | null;
   habit_id?: string | null;
   habit_name?: string | null;
+  /** `handy` (zusammengefasste Bildschirmzeit) oder `taetigkeit` (Melder, Timer). */
+  spur?: string | null;
+  /** Bei `handy`: welche Apps darin lagen, groesste zuerst. */
+  anteile?: { titel: string; art: string; minuten: number; habit_name?: string | null }[] | null;
 }
+
+export type Spur = 'handy' | 'taetigkeit';
 
 export interface IstStreifen {
   von: number; // Minute des Tages
@@ -19,6 +25,38 @@ export interface IstStreifen {
   art: string;
   minuten: number;
   ziel: boolean;
+  spur: Spur;
+  /** Anteile als Text fuer den Tooltip, leer ausser beim Handy. */
+  detail: string;
+}
+
+export function spurVon(b: IstBlock): Spur {
+  if (b.spur === 'handy' || b.spur === 'taetigkeit') return b.spur;
+  return b.quelle === 'handy' ? 'handy' : 'taetigkeit';
+}
+
+/**
+ * Wo ein Streifen liegt, in Spurbreiten vom rechten Rand: Handy ganz außen,
+ * Tätigkeiten daneben. Zwei Spuren statt einer, weil YouTube am Handy während
+ * eines Spiels am Laptop kein Widerspruch ist und übereinander gezeichnet der
+ * eine den anderen verdeckte.
+ */
+export function spurLage(st: IstStreifen, tag: IstStreifen[]): { index: number; anzahl: number } {
+  const handy = tag.some((s) => s.spur === 'handy');
+  return { index: st.spur === 'handy' || !handy ? 0 : 1, anzahl: spurAnzahl(tag) };
+}
+
+/** Wie viele Spuren ein Tag braucht (0, 1 oder 2). */
+export function spurAnzahl(tag: IstStreifen[]): number {
+  return new Set(tag.map((s) => s.spur)).size;
+}
+
+function anteilText(b: IstBlock): string {
+  return (b.anteile ?? [])
+    .filter((a) => a.minuten > 0)
+    .slice(0, 4)
+    .map((a) => `${a.habit_name ?? a.titel} ${a.minuten} min`)
+    .join(', ');
 }
 
 function minute(text: string): number | null {
@@ -53,7 +91,10 @@ export function istJeTag(bloecke: IstBlock[], tage: string[]): Map<string, IstSt
       const ende = tag === bisTag ? e : 24 * 60;
       if (ende <= anfang || !gesucht.has(tag)) continue;
       const liste = aus.get(tag) ?? [];
-      liste.push({ von: anfang, bis: ende, titel: istTitel(b), art: b.art, minuten: b.minuten, ziel: !!b.habit_id });
+      liste.push({
+        von: anfang, bis: ende, titel: istTitel(b), art: b.art, minuten: b.minuten,
+        ziel: !!b.habit_id, spur: spurVon(b), detail: anteilText(b),
+      });
       aus.set(tag, liste);
     }
   }

@@ -65,7 +65,10 @@ for dienst in "${ZIELE[@]}"; do
   else
     lauf=("$venv/bin/python" -m pytest tests/ -q -p no:cacheprovider)
   fi
-  ausgabe="$(cd "$pfad" && ALLOW_INSECURE_SECRETS=1 \
+  arbeit="$venv/quelle"
+  mkdir -p "$arbeit"
+  ( cd "$pfad" && tar --exclude='./.env' --exclude='./.env.*' -cf - . ) | tar -xf - -C "$arbeit"
+  ausgabe="$(cd "$arbeit" && ALLOW_INSECURE_SECRETS=1 \
     JWT_SECRET=test-geheimnis-nur-fuer-den-testlauf "${lauf[@]}" 2>&1)"
   rc=$?
   gelaufen="$(printf '%s\n' "$ausgabe" | "$PY" -c '

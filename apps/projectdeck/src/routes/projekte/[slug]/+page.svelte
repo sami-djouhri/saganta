@@ -204,8 +204,8 @@
       <span class="rounded bg-surface-2 px-1.5 py-0.5">Priorität {PRIORITAET[p.prioritaet]?.toLowerCase() ?? p.prioritaet}</span>
       <span class="rounded bg-surface-2 px-1.5 py-0.5 font-mono">{p.slug}</span>
     </div>
-    {#if p.next_action}
-      <p class="mt-2 max-w-2xl text-sm text-muted">→ {p.next_action}</p>
+    {#if p.next_action || p.naechste_aufgabe}
+      <p class="mt-2 max-w-2xl text-sm text-muted" title={p.next_action ? undefined : "Aus der wichtigsten offenen Aufgabe"}>→ {p.next_action || p.naechste_aufgabe}</p>
     {/if}
     {#if kopfBudget}
       <button type="button" onclick={() => (tab = 'aufwand')} class="mt-1 inline-flex items-center gap-1 text-xs text-muted hover:text-text">

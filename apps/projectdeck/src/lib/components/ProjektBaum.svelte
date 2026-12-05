@@ -36,8 +36,8 @@
             <ProjektBaumZeile knoten={kind} tiefe={0} />
           {/each}
         </ul>
-      {:else if p.next_action}
-        <p class="border-t border-border px-4 py-2 text-xs text-muted line-clamp-2">→ {p.next_action}</p>
+      {:else if p.next_action || p.naechste_aufgabe}
+        <p class="border-t border-border px-4 py-2 text-xs text-muted line-clamp-2" title={p.next_action ? undefined : "Aus der wichtigsten offenen Aufgabe"}>→ {p.next_action || p.naechste_aufgabe}</p>
       {/if}
     </section>
   {/each}

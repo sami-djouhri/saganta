@@ -55,7 +55,7 @@
 <section class="space-y-2" aria-label="Offene Aufgaben im Projekt">
   <div class="flex items-baseline justify-between gap-2">
     <h4 class="text-xs uppercase tracking-wider text-muted">Projekt-Zeit · offene Aufgaben</h4>
-    <a href={projektUrl(slug, $page.url.host)} class="text-xs text-accent hover:underline">{name ?? slug} öffnen</a>
+    <a href={projektUrl(slug, $page.url.host)} class="text-xs text-akzent hover:underline">{name ?? slug} öffnen</a>
   </div>
   {#if zustand === 'laedt'}
     <p class="text-sm text-muted">Lädt …</p>
@@ -71,12 +71,12 @@
             type="button"
             disabled={hakt !== null}
             onclick={() => abhaken(a)}
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-white/5 hover:text-accent disabled:opacity-50"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-white/5 hover:text-akzent-stark disabled:opacity-50"
             aria-label="„{a.titel}“ erledigt"
             ><Icon name={hakt === a.id ? 'refresh-cw' : 'square'} size={17} /></button
           >
           <span class="min-w-0 flex-1 break-words">{a.titel}</span>
-          {#if a.prioritaet === 'hoch'}<span class="shrink-0 text-xs font-semibold text-accent">hoch</span>{/if}
+          {#if a.prioritaet === 'hoch'}<span class="shrink-0 text-xs font-semibold text-akzent">hoch</span>{/if}
           {#if a.faellig}
             <span class="shrink-0 text-xs {a.ueberfaellig ? 'font-semibold text-fehler' : 'text-muted'}">{datum(a.faellig)}</span>
           {/if}

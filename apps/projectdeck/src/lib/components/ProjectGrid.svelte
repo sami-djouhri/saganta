@@ -59,8 +59,8 @@
             <span class="rounded bg-surface px-1.5 py-0.5" title="In den letzten sieben Tagen erledigt">{p.done_7d} erledigt/7 T</span>
           {/if}
         </div>
-        {#if p.next_action}
-          <p class="line-clamp-2 text-xs text-muted">→ {p.next_action}</p>
+        {#if p.next_action || p.naechste_aufgabe}
+          <p class="line-clamp-2 text-xs text-muted" title={p.next_action ? undefined : "Aus der wichtigsten offenen Aufgabe"}>→ {p.next_action || p.naechste_aufgabe}</p>
         {/if}
         <!-- Fusszeile nur, wenn sie etwas zu sagen hat. Sie stand vorher immer
              da und war bei den meisten Projekten leer: `mt-auto` schob sie nach

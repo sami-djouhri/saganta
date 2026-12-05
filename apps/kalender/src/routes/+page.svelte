@@ -11,6 +11,8 @@
   import AktivitaetsFeedback from '$lib/AktivitaetsFeedback.svelte';
   import Gewohnheiten from '$lib/Gewohnheiten.svelte';
   import JetztDran from '$lib/JetztDran.svelte';
+  import Rueckfragen from '$lib/Rueckfragen.svelte';
+  import { notizKennung } from '$lib/terminkennung';
   import MonthGrid from '$lib/MonthGrid.svelte';
   import WeekGrid from '$lib/WeekGrid.svelte';
   import ProjektzeitWoche from '$lib/ProjektzeitWoche.svelte';
@@ -171,7 +173,7 @@
     form && typeof form === 'object' && 'notizFehler' in form ? String(form.notizFehler) : null,
   );
   const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
-  const notizenZumTermin = $derived(editing ? (data.notizenNach[editing.id] ?? []) : []);
+  const notizenZumTermin = $derived(editing ? (data.notizenNach[notizKennung(editing)] ?? []) : []);
 
   // ── Feierabend heute ──
   interface FeierabendRes {
@@ -665,6 +667,8 @@
 
       <!-- Zeit von Hand (seit 2026-11-08): laufender Timer und was gerade dran
            ist. Ganz oben, weil ein laufender Timer sonst unbemerkt weiterzählt. -->
+      <Rueckfragen fragen={data.rueckfragen} heute={data.today} />
+
       <JetztDran
         timer={data.zeitTimer}
         belege={data.zeitBelege}
@@ -687,7 +691,7 @@
         onTagWechsel={deckeTagWechsel}
       />
       {#if deckeFehler}
-        <p class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
+        <p class="rounded-lg border border-fehler/40 bg-fehler/10 px-3 py-2 text-xs text-fehler">
           {deckeFehler}
         </p>
       {/if}
@@ -948,7 +952,7 @@
       kalenderName={calMeta.get(k.calendar_id ?? '')?.name ?? ''}
       farbe={eventColor(k, calMeta)}
       projektName={k.projekt ? (data.projektNamen?.[k.projekt] ?? k.projekt) : null}
-      notizen={data.notizenNach[k.id] ?? []}
+      notizen={data.notizenNach[notizKennung(k)] ?? []}
       {notizenBasis}
       notizenStumm={data.notizenStumm}
       {notizFehler}

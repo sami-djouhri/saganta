@@ -20,6 +20,8 @@ export interface Project {
   minimum_weekly_minutes: number | null;
   maximum_weekly_minutes: number | null;
   next_action: string | null;
+  /** Wichtigste offene, nicht wartende Aufgabe (Dienst, nie gespeichert). */
+  naechste_aufgabe?: string | null;
   deadline_date: string | null;
   deadline_type: string | null;
   deadline_confidence: number | null;

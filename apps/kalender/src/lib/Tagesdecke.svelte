@@ -359,7 +359,7 @@
         <li
           bind:this={elemente[index]}
           class="flex items-stretch gap-2 rounded-lg border bg-surface/60 transition-shadow
-                 {gezogen ? 'border-accent shadow-lg' : 'border-border'}
+                 {gezogen ? 'border-accent-500 shadow-lg' : 'border-border'}
                  {verworfen ? 'opacity-45' : ''}"
           style="min-height: {blockHoehe(block.minuten)}px"
         >
@@ -415,7 +415,7 @@
         style="height: {ENTFERNEN_HOEHE}px"
         class="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 border-t-2 border-dashed px-3 text-sm backdrop-blur transition-colors
                {ueberEntfernen
-          ? 'border-danger bg-danger/20 text-danger'
+          ? 'border-fehler bg-fehler/20 text-fehler'
           : 'border-border bg-surface/90 text-muted'}"
       >
         <Icon name="x" size={15} />

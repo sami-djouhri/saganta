@@ -4,6 +4,7 @@
   import { Icon, LeerZustand, NotizenBlock, eingerueckt, projektUrl, type BaumZeile } from '@saganta/ui';
   import { page } from '$app/stores';
   import type { NotizKurz } from '@saganta/notizen-anschluss';
+  import { notizKennung } from '$lib/terminkennung';
   import type { KalenderEvent, Konflikt, KonfliktVorschlag, KonfliktWeg } from '$lib/kalender-bff';
   import { startOf, endOf, fmtTime } from '$lib/cal';
   import { DAUER_KNOEPFE, ERINNERUNGEN, dauerMinuten, dauerText, endeNachDauer, endeWandertMit } from '$lib/terminzeit';
@@ -620,7 +621,7 @@
         <div class="rounded-2xl border border-border bg-surface-2 p-6 shadow-2xl">
           <NotizenBlock
             typ="termin"
-            ref={editing.id}
+            ref={notizKennung(editing)}
             label={editing.title}
             {notizen}
             {notizenBasis}

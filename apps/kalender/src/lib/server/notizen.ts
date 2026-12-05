@@ -39,6 +39,6 @@ export function notizAnschluss(locals: App.Locals, fetcher: typeof fetch): Ansch
  * falsch, aber unsichtbar, und zwar ohne Fehlermeldung. Dann braucht es einen
  * Umzugsschritt und nicht nur eine neue Zeile.
  */
-export function terminKennung(termin: KalenderEvent): string {
-  return termin.id;
+export function terminKennung(termin: KalenderEvent & { vorkommen_id?: string }): string {
+  return termin.vorkommen_id ?? termin.id;
 }

@@ -1,3 +1,4 @@
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -81,6 +82,8 @@ async def upcoming(
     """Aggregierte Sicht: nächste N Tage, sortiert nach Startzeit."""
     now = datetime.now(timezone.utc)
     until = now + timedelta(days=days)
+    heute_berlin = now.astimezone(ZoneInfo("Europe/Berlin")).date()
+    bis_berlin = heute_berlin + timedelta(days=days)
     async with authed_kalender_client() as client:
         try:
             r = await client.get(
@@ -90,8 +93,8 @@ async def upcoming(
                     # mit gesetztem Fenster expandiert er wiederkehrende Termine und
                     # filtert den Zeitraum; ohne würde er ALLE Basis-Events roh
                     # liefern (inkl. Vergangenheit, Serien nur einmal).
-                    "start": now.date().isoformat(),
-                    "end": until.date().isoformat() + "T23:59:59",
+                    "start": heute_berlin.isoformat(),
+                    "end": bis_berlin.isoformat() + "T23:59:59",
                 },
             )
         except httpx.HTTPError as e:

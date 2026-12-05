@@ -1,4 +1,7 @@
 import type { IstBlock } from '$lib/istspur';
+import type { Rueckfrage } from '$lib/rueckfragen';
+import { einzelKennung } from '$lib/terminkennung';
+import { monthGridDays } from '$lib/cal';
 import { env } from '$env/dynamic/private';
 import { fail } from '@sveltejs/kit';
 import {
@@ -58,21 +61,9 @@ interface CaptureSuggestion {
   vorschlaege?: { date: string; start_time: string; end_time: string; abschnitt: string }[];
 }
 
-// Grob den Grid-Bereich eines Monats abdecken (± eine Woche für Rand-Wochen).
 function monthRange(month: string): { start: string; end: string } {
-  // `m` hatte bereits einen Rückfallwert, `y` nicht: beim Zerlegen kann beides
-  // `undefined` sein. Praktisch nicht erreichbar (das Muster ist vorher geprüft),
-  // aber die halbe Absicherung war irreführender als gar keine.
-  const [y, m] = month.split('-').map(Number);
-  const jahr = y ?? new Date().getUTCFullYear();
-  const first = new Date(Date.UTC(jahr, (m ?? 1) - 1, 1));
-  const last = new Date(Date.UTC(jahr, m ?? 1, 0));
-  const s = new Date(first);
-  s.setUTCDate(first.getUTCDate() - 7);
-  const e = new Date(last);
-  e.setUTCDate(last.getUTCDate() + 7);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
-  return { start: fmt(s), end: fmt(e) };
+  const tage = monthGridDays(month);
+  return { start: tage[0]!, end: tage[tage.length - 1]! };
 }
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {
@@ -91,6 +82,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   let zeitTimer: LaufenderTimer | null = null;
   let zeitBelege: string[] = [];
   let istBloecke: IstBlock[] = [];
+  let rueckfragen: Rueckfrage[] = [];
   let termineHeute: KalenderEvent[] = [];
   let zeitFehler: string | null = null;
   // Die Notizen je Termin-Kennung, und ob die Notizen-App überhaupt geantwortet
@@ -229,8 +221,16 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
       }
     }
 
+    try {
+      const antwort = await kalenderBffFetch<{ fragen?: Rueckfrage[] }>(baseUrl, '/api/zeit/rueckfragen', token, fetch);
+      rueckfragen = Array.isArray(antwort?.fragen) ? antwort.fragen : [];
+    } catch {
+      rueckfragen = [];
+    }
+
     if (upcomingRes.status === 'fulfilled') {
       upcoming = upcomingRes.value;
+      if (upcoming && Array.isArray(upcoming.items)) upcoming = { ...upcoming, items: upcoming.items.map(einzelKennung) };
     } else {
       failures.bff = String(upcomingRes.reason);
     }
@@ -288,7 +288,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
       zeitFehler = 'Timer und Haken sind gerade nicht erreichbar.';
     }
     if (heuteRes.status === 'fulfilled' && Array.isArray(heuteRes.value?.items)) {
-      termineHeute = heuteRes.value.items;
+      termineHeute = heuteRes.value.items.map(einzelKennung);
     }
 
     // ── Notizen zu den angezeigten Terminen ──
@@ -331,6 +331,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     zeitTimer,
     zeitBelege,
     istBloecke,
+    rueckfragen,
     termineHeute,
     zeitFehler,
     tagesdecke,
@@ -738,6 +739,29 @@ export const actions: Actions = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ titel, start, ende, bezug_typ: bezugTyp, bezug_id: bezugId }),
+      });
+      return { zeitOk: true };
+    } catch (err) {
+      return fail(502, { error: String(err) });
+    }
+  },
+
+  rueckfrage: async ({ locals, fetch, request }) => {
+    const ctx = bffCtx(locals);
+    if (!ctx) return fail(401, { error: 'nicht angemeldet' });
+    const fd = await request.formData();
+    const sitzung = String(fd.get('session_id') ?? '');
+    const antwort = String(fd.get('antwort') ?? '');
+    const minuten = Number(fd.get('minuten') ?? 0);
+    if (!/^[\w-]{1,36}$/.test(sitzung)) return fail(400, { error: 'Sitzung fehlt.' });
+    if (!['ja', 'teils', 'nein', 'unklar'].includes(antwort)) return fail(400, { error: 'Antwort unbekannt.' });
+    const rumpf: Record<string, unknown> = { antwort };
+    if (antwort === 'teils' && minuten > 0) rumpf.minuten = Math.round(minuten);
+    try {
+      await kalenderBffFetch(ctx.base, `/api/zeit/rueckfragen/${sitzung}`, ctx.token, fetch, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rumpf),
       });
       return { zeitOk: true };
     } catch (err) {

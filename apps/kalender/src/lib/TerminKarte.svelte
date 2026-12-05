@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notizKennung } from '$lib/terminkennung';
   import { enhance } from '$app/forms';
   import { Icon, NotizenBlock } from '@saganta/ui';
   import type { NotizKurz } from '@saganta/notizen-anschluss';
@@ -135,14 +136,14 @@
           <button
             type="button"
             onclick={() => (istVorkommen ? (loeschenOffen = !loeschenOffen) : loeschen('serie'))}
-            class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-accent hover:bg-white/5"
+            class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-kupfer hover:bg-white/5"
             ><Icon name="trash-2" size={15} /> Löschen</button
           >
           <span class="flex-1"></span>
           <button
             type="button"
             onclick={onBearbeiten}
-            class="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg hover:opacity-90"
+            class="flex items-center gap-1.5 rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-400"
             ><Icon name="pen" size={15} /> Bearbeiten</button
           >
         </div>
@@ -160,7 +161,7 @@
       <div class="rounded-2xl border border-border bg-surface-2 p-6 shadow-2xl">
         <NotizenBlock
           typ="termin"
-          ref={ev.id}
+          ref={notizKennung(ev)}
           label={ev.title}
           {notizen}
           {notizenBasis}

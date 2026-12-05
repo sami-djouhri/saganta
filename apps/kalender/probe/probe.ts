@@ -21,6 +21,8 @@ import EventModal from '../src/lib/EventModal.svelte';
 import WeekGrid from '../src/lib/WeekGrid.svelte';
 import ZeitStatistik from '../src/lib/ZeitStatistik.svelte';
 import JetztDran from '../src/lib/JetztDran.svelte';
+import AgendaList from '../src/lib/AgendaList.svelte';
+import TerminKarte from '../src/lib/TerminKarte.svelte';
 import { projektBaum } from '@saganta/ui';
 import fixtures from './decke-fixtures.json';
 import './probe.css';
@@ -145,6 +147,44 @@ if (komponente === 'monat') {
       onSelectEvent: () => {}, onCreateAt: () => {},
       onMoveEvent: (_e: unknown, tg: number, m: number) => console.log('verschieben', tg, m),
       onResizeEvent: (_e: unknown, m: number) => console.log('dehnen', m),
+    } as never,
+  });
+} else if (komponente === 'agenda') {
+  kopf.textContent = 'Agenda, erfundene Daten';
+  const t = (id: string, d: number, von: string | null, bis: string | null, titel: string, extra = {}) => ({
+    id, calendar_id: 'system-termine-0000', title: titel,
+    start: von ? `2026-11-${d}T${von}:00` : `2026-11-${d}T00:00:00`,
+    end: bis ? `2026-11-${d}T${bis}:00` : `2026-11-${d + 1}T00:00:00`, all_day: !von, ...extra,
+  });
+  mount(AgendaList, {
+    target: halter,
+    props: {
+      items: [
+        { id: 'dt', calendar_id: 'daytype-arbeit-0000-0000-000000000000', title: 'arbeit',
+          start: '2026-11-18T07:00:00', end: '2026-11-18T16:00:00', all_day: false },
+        t('a', 18, '08:30', '09:00', 'Probe Frühbesprechung'),
+        t('b', 18, '12:00', '13:00', 'Mittag mit Probekollegen', { location: 'Kantine Beispielstraße' }),
+        t('c', 18, '18:00', '20:00', 'Probe Training', { projekt: 'probe-webseite' }),
+        t('d', 19, null, null, 'Probe Ganztag'),
+        t('e', 19, '17:00', '18:30', 'Probe Unterricht', { is_recurring_instance: true, id: 'e::2026-11-19' }),
+        t('f', 21, '10:00', '23:00', 'Ein sehr langer Probetitel, der in keiner Zeile Platz findet und umbrechen muss'),
+      ],
+      selectedCalendar: '', calMeta: new Map(), nowMs: Date.parse('2026-11-18T10:00:00'),
+      onEdit: () => {}, projektNamen: { 'probe-webseite': 'Probe-Webseite' },
+    } as never,
+  });
+} else if (komponente === 'karte') {
+  kopf.textContent = 'Terminkarte, erfundene Daten';
+  mount(TerminKarte, {
+    target: halter,
+    props: {
+      ev: { id: 'k::2026-11-19', title: 'Probe Unterricht', start: '2026-11-19T17:00:00', end: '2026-11-19T18:30:00',
+        calendar_id: 'system-termine-0000', location: 'Musikschule, Beispielweg 3', recurrence_rule: 'FREQ=WEEKLY;BYDAY=TH',
+        activity_type: 'hobby', reminder_minutes: 30, description: 'Noten für das Probestück mitbringen.',
+        is_recurring_instance: true } as never,
+      heute: '2026-11-18', kalenderName: 'Termine', farbe: '#7c8cff',
+      notizen: [], notizenBasis: 'https://notizen.home.arpa',
+      onSchnellgriff: () => {}, onBearbeiten: () => {}, onLoeschen: () => {}, onClose: () => {},
     } as never,
   });
 } else if (komponente === 'gewohnheiten') {

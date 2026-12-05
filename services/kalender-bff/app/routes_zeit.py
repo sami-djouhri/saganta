@@ -128,3 +128,21 @@ async def ist(
     """Gemessene Bloecke im Zeitraum, zugeschnitten wie die Bilanz."""
     r = await upstream("GET", "/api/zeit/ist", params={"von": str(von), "bis": str(bis)})
     return r.json()
+
+
+
+class Rueckantwort(BaseModel):
+    antwort: str = Field(..., pattern=r"^(ja|teils|nein|unklar)$")
+    minuten: int | None = Field(default=None, ge=1, le=24 * 60)
+
+
+@router.get("/api/zeit/rueckfragen")
+async def rueckfragen(me: Me = CurrentUser) -> dict:
+    r = await upstream("GET", "/api/zeit/rueckfragen", timeout=30)
+    return r.json()
+
+
+@router.post("/api/zeit/rueckfragen/{session_id}")
+async def rueckfrage_beantworten(session_id: str, data: Rueckantwort, me: Me = CurrentUser) -> dict:
+    r = await upstream("POST", f"/api/zeit/rueckfragen/{session_id}", json=data.model_dump(exclude_none=True))
+    return r.json()

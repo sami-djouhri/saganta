@@ -214,6 +214,8 @@ class NachbauHandler(BaseHTTPRequestHandler):
             if not self._pflicht(abfrage, ("von", "bis")):
                 return
             return self._senden(200, {"belege": [], "laeuft": None})
+        if zerlegt.path == "/api/zeit/rueckfragen":
+            return self._senden(200, {"fragen": []})
         if zerlegt.path == "/api/zeit/ist":
             if not self._pflicht(abfrage, ("von", "bis")):
                 return
@@ -389,6 +391,20 @@ class BffRoutenTest(unittest.TestCase):
         antwort = self.klient.get("/api/zeit/ist?von=2026-12-01&bis=2026-12-07", headers=self.kopf)
         self.assertEqual(antwort.status_code, 200, antwort.text)
         self.assertEqual(self._abfrage_an("/api/zeit/ist"), {"von": "2026-12-01", "bis": "2026-12-07"})
+
+    def test_rueckfragen_reichen_durch(self):
+        antwort = self.klient.get("/api/zeit/rueckfragen", headers=self.kopf)
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        self.assertEqual(antwort.json(), {"fragen": []})
+        antwort = self.klient.post("/api/zeit/rueckfragen/s1", headers=self.kopf,
+                                   json={"antwort": "teils", "minuten": 20})
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        self.assertEqual(self._abfrage_an("/api/zeit/rueckfragen/s1"), {"antwort": "teils", "minuten": 20})
+
+    def test_unbekannte_rueckantwort_erreicht_den_kalender_nicht(self):
+        antwort = self.klient.post("/api/zeit/rueckfragen/s1", headers=self.kopf, json={"antwort": "vielleicht"})
+        self.assertEqual(antwort.status_code, 422)
+        self.assertEqual(GESEHEN, [])
 
     def test_quelle_an_gewohnheit_haengen_und_loesen(self):
         antwort = self.klient.post("/api/habits/h1/quellen", headers=self.kopf,

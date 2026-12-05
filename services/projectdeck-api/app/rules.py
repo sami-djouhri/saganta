@@ -60,6 +60,7 @@ def evaluate_project(
     if (
         p.status == ProjectStatus.ACTIVE
         and not (p.next_action and p.next_action.strip())
+        and (aufgaben_unbekannt or not has_schedulable_tasks(p, aufgaben))
         and not hat_kinder
         and p.slug not in settings.ohne_naechste_aktion
     ):

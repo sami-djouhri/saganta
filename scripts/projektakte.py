@@ -3,7 +3,8 @@
 
     python3 scripts/projektakte.py garten          # Slug
     python3 scripts/projektakte.py "spiele dash"    # Name, unscharf
-    python3 scripts/projektakte.py --liste          # Gliederung aller Projekte
+    python3 scripts/projektakte.py --liste          # Gliederung ohne Archiv
+    python3 scripts/projektakte.py --liste --alle   # auch archivierte und stillgelegte
 
 Liest dieselbe Route wie Web und App (`GET /api/projects/{id}/akte`) ueber
 den Dienst-Token aus `dienst-token.py`; es gibt keine eigene Sicht. Gedacht
@@ -47,7 +48,12 @@ def finde(projekte: list[dict], frage: str) -> dict:
     raise SystemExit(f"Projekt '{frage}' nicht eindeutig. Kandidaten: {vorschlag}")
 
 
-def gliederung(projekte: list[dict]) -> None:
+RUHEND = {"archived", "shutdown"}
+
+
+def gliederung(projekte: list[dict], alle: bool = False) -> None:
+    if not alle:
+        projekte = [p for p in projekte if p.get("status") not in RUHEND]
     nach_id = {p["id"]: p for p in projekte}
 
     def zeile(p: dict, tiefe: int, pfad: set[int]) -> None:
@@ -74,6 +80,8 @@ def akte_zeigen(a: dict) -> None:
         print("  steht unter: " + ", ".join(e["name"] for e in a["eltern"]))
     if p.get("next_action"):
         print(f"  naechste Aktion: {p['next_action']}")
+    elif p.get("naechste_aufgabe"):
+        print(f"  naechste Aktion (aus den Aufgaben): {p['naechste_aufgabe']}")
     if p.get("description"):
         print(f"  {p['description']}")
     namen = {s: v["name"] for s, v in a["projekte"].items()}
@@ -131,12 +139,13 @@ def akte_zeigen(a: dict) -> None:
 def main() -> int:
     zerleger = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     zerleger.add_argument("projekt", nargs="?", help="Slug oder Name (unscharf)")
-    zerleger.add_argument("--liste", action="store_true", help="Gliederung aller Projekte")
+    zerleger.add_argument("--liste", action="store_true", help="Gliederung ohne Archiv")
+    zerleger.add_argument("--alle", action="store_true", help="mit --liste: auch archivierte und stillgelegte")
     args = zerleger.parse_args()
     deck = _deck()
     projekte = deck.projekte()
     if args.liste or not args.projekt:
-        gliederung(projekte)
+        gliederung(projekte, args.alle)
         return 0
     p = finde(projekte, args.projekt)
     akte_zeigen(deck._ruf("GET", f"/api/projects/{p['id']}/akte"))

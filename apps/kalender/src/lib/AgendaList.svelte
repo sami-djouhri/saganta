@@ -1,7 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { Icon, LeerZustand, projektUrl } from '@saganta/ui';
-  import { page } from '$app/stores';
+  import { Icon, LeerZustand } from '@saganta/ui';
   import ProjektMarke from './ProjektMarke.svelte';
   import type { KalenderEvent } from '$lib/kalender-bff';
   import {
@@ -12,11 +11,15 @@
     dayTypeKeyOf,
     DAYTYPE_LABEL,
     endNote,
+    endOf,
     eventColor,
+    fmtTime,
+    isMultiDay,
     isPast,
     timeCol,
     uniqueBy,
     istAufgabe,
+    startOf,
   } from '$lib/cal';
 
   interface Props {
@@ -66,12 +69,6 @@
     return /^daytype-/.test(cid) || /^system-geburtstage/.test(cid) || istAufgabe(ev);
   }
 
-  function isEditable(ev: KalenderEvent): boolean {
-    // Bearbeiten wirkt bei einer Serie auf die ganze Reihe, bis das im Editor
-    // deutlich gesagt wird, bleibt es bei Instanzen aus.
-    return !istVerwaltet(ev) && !ev.is_recurring_instance;
-  }
-
   /**
    * Löschen ist auch bei Serien-Instanzen erlaubt, seit es dafür die feinen
    * Wege gibt.
@@ -90,6 +87,18 @@
     return Boolean(ev.is_recurring_instance || ev.recurrence_rule);
   }
 
+  /**
+   * Zeitspalte in zwei Zeilen: Beginn gross, Ende klein darunter. Vorher stand
+   * „08:30–09:00" in einer 4,5 rem breiten Spalte und brach am Strich um.
+   */
+  function zeitZeilen(ev: KalenderEvent): [string, string] {
+    if (ev.all_day) return ['ganztags', ''];
+    const s = fmtTime(startOf(ev));
+    if (isMultiDay(ev)) return [s, 'mehrtägig'];
+    const e = endOf(ev) ? fmtTime(endOf(ev)) : '';
+    return [s, e && e !== s ? e : ''];
+  }
+
   /** Der Tag, um den es geht: aus der Instanz-ID, sonst aus dem Start. */
   function vorkommenTag(ev: KalenderEvent): string {
     const id = String(ev.id ?? '');
@@ -103,7 +112,7 @@
 {:else}
   <ol class="space-y-5">
     {#each grouped as [day, evs] (day)}
-      <li class="grid gap-3 sm:grid-cols-[8rem_1fr]">
+      <li class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <h3 class="flex items-start gap-2 pt-1 font-mono text-sm uppercase tracking-wider text-muted sm:flex-col sm:gap-1">
           <span class="text-text">{dayLabel(day, nowMs)}</span>
           {#if dayTypeByDay.get(day)}
@@ -115,47 +124,49 @@
         <ul class="space-y-1.5">
           {#each uniqueBy(evs, (e) => e.id) as ev (ev.id)}
             {@const color = eventColor(ev, calMeta)}
+            {@const [zeitOben, zeitUnten] = zeitZeilen(ev)}
             <li
-              class="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/60 px-3 py-2.5 transition-colors hover:border-border/80 {isPast(
+              class="group flex items-start gap-2 rounded-lg border border-border bg-surface-2/60 transition-colors hover:border-border-stark {isPast(
                 ev,
                 nowMs,
               )
                 ? 'opacity-50'
                 : ''}"
             >
-              <span
-                class="mt-0.5 w-[4.5rem] shrink-0 font-mono text-xs text-muted"
-              >{timeCol(ev)}</span>
-              <span class="mt-1 h-2 w-2 shrink-0 rounded-full" style="background-color:{color}"></span>
-              <div class="min-w-0 flex-1">
-                <div class="truncate font-medium">{ev.title}</div>
-                {#if ev.location}
-                  <div class="truncate text-xs text-muted">📍 {ev.location}</div>
-                {/if}
-                {#if endNote(ev)}
-                  <div class="truncate text-xs text-muted">{endNote(ev)}</div>
-                {/if}
-                {#if ev.projekt}
-                  <div class="mt-1">
-                    <ProjektMarke
-                      slug={ev.projekt}
-                      name={projektNamen[ev.projekt]}
-                      href={projektUrl(ev.projekt, $page.url.host)}
-                    />
-                  </div>
-                {/if}
-              </div>
-              {#if isEditable(ev) || istLoeschbar(ev)}
-                <div class="flex shrink-0 items-center gap-2 text-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                  {#if isEditable(ev)}
-                    <button
-                      type="button"
-                      onclick={() => onEdit(ev)}
-                      class="text-muted hover:text-akzent-stark"
-                      title="Bearbeiten"
-                      aria-label="Termin bearbeiten"><Icon name="pen" size={16} /></button
-                    >
+              <!-- Die ganze Zeile oeffnet die Terminkarte, wie in Woche und Monat.
+                   Vorher ging das nur ueber einen Stift, der erst beim Ueberfahren
+                   erschien: am Handy gab es aus der Agenda keinen Weg zum Termin. -->
+              <button
+                type="button"
+                onclick={() => onEdit(ev)}
+                class="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-3 py-2.5 text-left"
+              >
+                <span class="w-16 shrink-0 font-mono leading-tight">
+                  <span class="block text-xs text-text">{zeitOben}</span>
+                  {#if zeitUnten}<span class="block text-[0.7rem] text-muted">{zeitUnten}</span>{/if}
+                </span>
+                <span class="mt-1 h-2 w-2 shrink-0 rounded-full" style="background-color:{color}"></span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-1.5 font-medium">
+                    <span class="truncate">{ev.title}</span>
+                    {#if istSerie(ev)}<span class="shrink-0 text-muted" title="Wiederkehrend"><Icon name="refresh-cw" size={12} /></span>{/if}
+                  </span>
+                  {#if ev.location}
+                    <span class="block truncate text-xs text-muted">📍 {ev.location}</span>
                   {/if}
+                  {#if endNote(ev)}
+                    <span class="block truncate text-xs text-muted">{endNote(ev)}</span>
+                  {/if}
+                  {#if ev.projekt}
+                    <!-- Ohne Link: ein Link im Knopf ist ungueltig, zum Projekt geht es ueber die Karte. -->
+                    <span class="mt-1 block"><ProjektMarke slug={ev.projekt} name={projektNamen[ev.projekt]} /></span>
+                  {/if}
+                </span>
+              </button>
+              {#if istLoeschbar(ev)}
+                <!-- Nur mit Zeiger: am Handy laege ein unsichtbarer Loeschknopf unter
+                     dem Finger. Dort loescht man in der Terminkarte. -->
+                <div class="hidden shrink-0 items-center gap-2 self-center pr-3 text-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:hover)]:flex">
                   {#if istLoeschbar(ev) && !istSerie(ev)}
                     <form method="POST" action="?/eventDelete" use:enhance>
                       <input type="hidden" name="id" value={ev.id} />
