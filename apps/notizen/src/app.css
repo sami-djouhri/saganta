@@ -1,0 +1,196 @@
+@import 'tailwindcss';
+@import '@saganta/design-tokens/theme.css';
+
+/* --- Bauteile der Konsole ------------------------------------------------ */
+
+/* Fortschrittsring: --p ist der Anteil erledigter (0 bis 100%). */
+.ring-stand {
+  --p: 0%;
+  --gr: 1.5rem;
+  width: var(--gr);
+  height: var(--gr);
+  flex: none;
+  border-radius: 9999px;
+  background: conic-gradient(rgb(var(--saganta-akzent)) var(--p), rgb(255 255 255 / 0.10) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  filter: drop-shadow(0 0 5px rgb(255 176 0 / 0.35));
+}
+.ring-stand.voll {
+  background: rgb(var(--saganta-erfolg));
+  filter: drop-shadow(0 0 6px rgb(124 240 168 / 0.5));
+}
+/* Haken im vollen Ring: eigenes Element, weil die Maske den Ring aushoehlt. */
+.ring-haken {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.ring-haken > .ring-stand { position: absolute; inset: 0; }
+
+/* Abschnittsband: angeheftet leuchtet, die uebrigen sind ruhig. */
+.band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.625rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: rgb(var(--saganta-surface-2));
+  color: rgb(var(--saganta-akzent));
+}
+.band .zahl { letter-spacing: 0; color: rgb(var(--saganta-muted)); }
+.band.leuchtend {
+  background: var(--verlauf);
+  color: #000;
+  font-weight: 700;
+  box-shadow: 0 0 16px rgb(255 160 0 / 0.35);
+}
+.band.leuchtend .zahl { color: #000; }
+
+/* Kachel „Alle N zeigen“: hebt sich ab, ohne eine zweite Flaeche zu sein. */
+.mehr-kachel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgb(var(--saganta-akzent-stark));
+  background: rgb(255 176 0 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 176 0 / 0.25);
+}
+.mehr-kachel:hover { background: rgb(255 176 0 / 0.14); }
+
+/* Eingabe- und Kopffelder mit leuchtender Innenkante. */
+.konsole-feld {
+  border-radius: 0.75rem;
+  background: rgb(var(--saganta-surface-2));
+  box-shadow: inset 0 0 0 1px rgb(255 176 0 / 0.35), 0 0 20px rgb(255 176 0 / 0.08);
+}
+.konsole-feld:focus-within { box-shadow: inset 0 0 0 1px rgb(255 176 0 / 0.7), 0 0 24px rgb(255 176 0 / 0.16); }
+
+/* Gewaehlte Zeile: Licht von links, wie in der Werkbank-Liste. */
+.zeile-gewaehlt {
+  background: linear-gradient(90deg, rgb(255 176 0 / 0.20), rgb(255 176 0 / 0.03));
+  box-shadow: inset 0 0 0 1px rgb(255 176 0 / 0.35);
+}
+
+/* Gerendertes Markdown. Die Klassen stehen hier statt an den erzeugten Knoten,
+   weil der Renderer (lib/markdown.ts) bewusst nur DOM-Elemente baut und keine
+   Gestaltung kennt, er soll auch dann richtig bleiben, wenn sich das Aussehen
+   aendert. */
+.markdown {
+  line-height: 1.65;
+  /* Lesebreite: bei 1400 px lief ein Absatz sonst ueber rund 120 Zeichen. */
+  max-width: 68ch;
+}
+.markdown > * + * {
+  margin-top: 0.85em;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  /* Amber-Runde: Ueberschriften im Akzent und in der Monoschrift wie in der App. */
+  font-family: var(--font-mono);
+  color: rgb(var(--saganta-akzent));
+  text-shadow: 0 0 14px rgb(255 176 0 / 0.30);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin-top: 1.6em;
+}
+.markdown h2 {
+  margin-top: 1.8em;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown h1 {
+  font-size: 1.6rem;
+}
+.markdown h2 {
+  font-size: 1.3rem;
+}
+.markdown h3 {
+  font-size: 1.1rem;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 1.4em;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li + li {
+  margin-top: 0.3em;
+}
+.markdown a {
+  /* `accent-300` stand hier fest und war im hellen Theme mit 1,67:1 praktisch
+     unsichtbar: ein Link in gerendertem Markdown verschwand im Papier. Das
+     themenabhaengige `akzent` liegt in jedem Theme ueber 4,5:1. */
+  color: var(--color-akzent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Verweis auf eine andere Notiz: ohne Unterstrich, mit gepunkteter Linie,
+   damit er sich von Links nach draussen unterscheidet. Fehlt das Ziel, ist er
+   gedaempft und gestrichelt, wie in Obsidian. */
+.markdown a.verweis {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.markdown a.verweis[data-fehlt] {
+  color: var(--color-muted);
+  text-decoration-style: dashed;
+}
+.markdown code {
+  background: var(--color-surface-2);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+.markdown pre {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--color-border);
+  padding-left: 1rem;
+  color: var(--color-muted);
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+.markdown table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--color-border);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+.markdown th {
+  background: var(--color-surface-2);
+}
+.markdown input[type='checkbox'] {
+  margin-right: 0.4em;
+}
