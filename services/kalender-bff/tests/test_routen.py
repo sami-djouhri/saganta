@@ -120,6 +120,11 @@ class NachbauHandler(BaseHTTPRequestHandler):
                     {"id": "t2", "calendar_id": "system-termine", "title": "Fest",
                      "start": "2027-01-04T00:00:00", "end": "2027-01-05T00:00:00",
                      "all_day": True},
+                    {"id": "g1", "calendar_id": "system-geburtstage-0000-0000-000000000000",
+                     "title": "Erika Muster (40)", "start": "2027-01-06T00:00:00",
+                     "end": "2027-01-07T00:00:00", "all_day": True},
+                    {"id": "p1", "calendar_id": "system-termine", "title": "IHK-Prüfung Teil 1",
+                     "start": "2027-01-07T09:00:00", "end": "2027-01-07T12:00:00"},
                 ])
             return self._senden(200, [{"id": "e1", "title": "Termin",
                                        "start_at": "2026-08-25T09:00:00"}])
@@ -373,6 +378,16 @@ class BffRoutenTest(unittest.TestCase):
             json={"habit_id": "h1", "start": "2026-11-13T09:00", "ende": "2026-11-13T11:00"})
         self.assertEqual(antwort.status_code, 201, antwort.text)
         self.assertEqual(self._abfrage_an("/api/zeit/nachtragen")["habit_id"], "h1")
+
+    def test_einplanen_reicht_durch(self):
+        antwort = self.klient.post(
+            "/api/zeit/einplanen", headers=self.kopf,
+            json={"habit_id": "h1", "start": "2026-12-10T17:00", "ende": "2026-12-10T17:45"})
+        self.assertEqual(antwort.status_code, 201, antwort.text)
+        self.assertEqual(self._abfrage_an("/api/zeit/einplanen"),
+                         {"habit_id": "h1", "start": "2026-12-10T17:00", "ende": "2026-12-10T17:45"})
+        self.assertEqual(self.klient.post("/api/zeit/einplanen", headers=self.kopf,
+                                          json={"habit_id": "h1"}).status_code, 422)
 
     def test_handy_stapel_reicht_durch(self):
         eintrag = {"taetigkeit": "com.duolingo", "start": "2026-12-04T09:00",
@@ -1112,6 +1127,13 @@ class BffRoutenTest(unittest.TestCase):
         self.assertEqual(tage["2027-01-05"]["termine"], 1)
         # Der Tagestyp kommt unveraendert vom Dienst, nicht aus den Terminen.
         self.assertEqual(tage["2027-01-04"]["type"], "frei")
+        # Geburtstag: eigene Marke, kein Termin. Pruefung: Termin mit Titel.
+        self.assertEqual(tage["2027-01-06"]["geburtstage"], ["Erika Muster (40)"])
+        self.assertEqual(tage["2027-01-06"]["termine"], 0)
+        self.assertEqual(tage["2027-01-07"]["pruefung"], "IHK-Prüfung Teil 1")
+        self.assertEqual(tage["2027-01-07"]["termine"], 1)
+        self.assertIsNone(tage["2027-01-04"]["pruefung"])
+        self.assertEqual(tage["2027-01-04"]["geburtstage"], [])
 
     def test_jahr_schaltjahr_und_grenzen(self):
         antwort = self.klient.get("/api/jahr?jahr=2028", headers=self.kopf)

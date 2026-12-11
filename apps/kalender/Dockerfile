@@ -26,7 +26,8 @@ RUN useradd -u 10001 -m -d /home/appuser appuser
 WORKDIR /app
 COPY --from=build /repo/apps/kalender/build /app/build
 COPY --from=build /repo/apps/kalender/package.json /app/package.json
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+ && chmod -R a+rX /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 USER appuser
 EXPOSE 3000

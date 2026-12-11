@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
@@ -26,6 +26,7 @@ from .models import (
     Verknuepfung,
 )
 from .schemas import (
+    ZaehlerAus,
     AnhangAus,
     NotizAn,
     NotizAus,
@@ -85,6 +86,7 @@ def _filter_bedingungen(
     hat: list[str],
     verknuepft: str | None,
     archivierte: bool,
+    geaendert_ab: datetime | None = None,
 ) -> list:
     """Alle Filter der Liste als SQL-Bedingungen.
 
@@ -98,6 +100,11 @@ def _filter_bedingungen(
     wo: list = [Notiz.owner_sub == me.sub]
     if not archivierte:
         wo.append(Notiz.archiviert.is_(False))
+    if geaendert_ab is not None:
+        # „Heute“ der Oberflaeche: der Tagesbeginn kommt vom Aufrufer (seine
+        # Zeitzone), gespeichert ist naives UTC (util.jetzt).
+        wo.append(Notiz.geaendert_am >= geaendert_ab.astimezone(UTC).replace(tzinfo=None)
+                  if geaendert_ab.tzinfo else Notiz.geaendert_am >= geaendert_ab)
     if ohne_notizbuch:
         wo.append(Notiz.notizbuch_id.is_(None))
     elif notizbuch_id is not None:
@@ -151,6 +158,75 @@ def _reihenfolge(sortierung: str):
     return (Notiz.angeheftet.desc(), Notiz.geaendert_am.desc())
 
 
+def _ids_mit_offener_aufgabe(db: Session, me: Me, ids: list[int]) -> set[int] | None:
+    """Welche dieser Notizen haengen an mindestens einer offenen Aufgabe.
+
+    ``None`` heisst: der Aufgaben-Dienst hat nicht geantwortet, der Stand ist
+    unbekannt (dann zaehlt und filtert niemand „Offen“, statt still 0 zu zeigen).
+    """
+    if not ids:
+        return set()
+    refs: dict[int, list[str]] = {}
+    for notiz_id, ref in db.execute(
+        select(Verknuepfung.notiz_id, Verknuepfung.ref).where(
+            Verknuepfung.owner_sub == me.sub,
+            Verknuepfung.notiz_id.in_(ids),
+            Verknuepfung.typ == "aufgabe",
+        )
+    ).all():
+        refs.setdefault(notiz_id, []).append(ref)
+    stand = stand_fuer({r for rs in refs.values() for r in rs})
+    if stand is None:
+        return None
+    return {nid for nid, rs in refs.items() if any(stand.get(r) == "offen" for r in rs)}
+
+
+def _gefilterte_anfrage(db: Session, me: Me, wo: list, q: str | None, *, notizbuch_id, ohne_notizbuch, archivierte):
+    """Die Notizen zum Filter ohne Deckel: mit Suchwort ueber die Volltextsuche
+    (Rang und Ausschnitte kommen mit), sonst direkt."""
+    if q:
+        treffer = suchen(db, me.sub, q, notizbuch_id=None if ohne_notizbuch else notizbuch_id,
+                         archivierte=archivierte, limit=500)
+        if not treffer:
+            return select(Notiz).where(Notiz.id.in_([])), {}, {}
+        rang = {nid: i for i, (nid, _) in enumerate(treffer)}
+        return select(Notiz).where(*wo, Notiz.id.in_(rang.keys())), rang, dict(treffer)
+    return select(Notiz).where(*wo), None, {}
+
+
+@router.get("/zaehler", response_model=ZaehlerAus)
+def zaehler(
+    q: str | None = None,
+    notizbuch_id: int | None = None,
+    ohne_notizbuch: bool = False,
+    tag: str | None = None,
+    hat: str | None = None,
+    verknuepft: str | None = None,
+    archivierte: bool = False,
+    heute_ab: datetime | None = Query(default=None, description="Tagesbeginn des Aufrufers fuer den Zaehler „Heute“"),
+    me: Me = Depends(verify_jwt),
+    db: Session = Depends(get_db),
+) -> ZaehlerAus:
+    """Alle, Offen, Angeheftet, Heute zum selben Filter wie die Liste, ueber
+    den ganzen Bestand (Aufgabe b8f4adb0: bis dahin zaehlte die Oberflaeche nur
+    die geladenen 500)."""
+    wo = _filter_bedingungen(me, notizbuch_id=notizbuch_id, ohne_notizbuch=ohne_notizbuch, tags=_liste_aus(tag),
+                             hat=_liste_aus(hat), verknuepft=verknuepft, archivierte=archivierte)
+    anfrage, _, _ = _gefilterte_anfrage(db, me, wo, q, notizbuch_id=notizbuch_id,
+                                        ohne_notizbuch=ohne_notizbuch, archivierte=archivierte)
+    zeilen = db.execute(anfrage.with_only_columns(Notiz.id, Notiz.angeheftet, Notiz.geaendert_am)).all()
+    ab = None
+    if heute_ab is not None:
+        ab = heute_ab.astimezone(UTC).replace(tzinfo=None) if heute_ab.tzinfo else heute_ab
+    offene = _ids_mit_offener_aufgabe(db, me, [z.id for z in zeilen])
+    return ZaehlerAus(
+        alle=len(zeilen),
+        angeheftet=sum(1 for z in zeilen if z.angeheftet),
+        heute=None if ab is None else sum(1 for z in zeilen if z.geaendert_am >= ab),
+        offen=None if offene is None else len(offene),
+    )
+
+
 @router.get("", response_model=list[NotizKurzAus])
 def liste(
     q: str | None = Query(default=None, description="Volltextsuche ueber Titel, Text und Tags"),
@@ -173,6 +249,8 @@ def liste(
         ),
     ),
     archivierte: bool = False,
+    geaendert_ab: datetime | None = Query(default=None, description="Nur seit diesem Zeitpunkt geaenderte (Knopf „Heute“)"),
+    nur_offen: bool = Query(default=False, description="Nur Notizen mit mindestens einer offenen Aufgabe (Knopf „Offen“)"),
     limit: int = Query(default=100, ge=1, le=500),
     me: Me = Depends(verify_jwt),
     db: Session = Depends(get_db),
@@ -187,32 +265,26 @@ def liste(
         hat=_liste_aus(hat),
         verknuepft=verknuepft,
         archivierte=archivierte,
+        geaendert_ab=geaendert_ab,
     )
-    if q:
-        # Die Volltextsuche liefert nach Relevanz; die Filter greifen danach.
-        # Deshalb mit weitem Deckel suchen, sonst schnitte er Treffer ab, die
-        # der Filter behalten haette.
-        treffer = suchen(
-            db,
-            me.sub,
-            q,
-            notizbuch_id=None if ohne_notizbuch else notizbuch_id,
-            archivierte=archivierte,
-            limit=max(limit, 500),
-        )
-        if not treffer:
+    # Die Volltextsuche liefert nach Relevanz; die Filter greifen danach.
+    # Deshalb mit weitem Deckel suchen, sonst schnitte er Treffer ab, die
+    # der Filter behalten haette.
+    anfrage, rang, ausschnitte = _gefilterte_anfrage(db, me, wo, q, notizbuch_id=notizbuch_id,
+                                                     ohne_notizbuch=ohne_notizbuch, archivierte=archivierte)
+    if nur_offen:
+        # „Offen“ haengt am Aufgaben-Dienst, nicht an einer Spalte: erst die
+        # Kennungen aller Treffer, dann der Stand, dann der Deckel. Unbekannter
+        # Stand ergibt eine leere Liste, der Zaehler sagt dazu ``offen: null``.
+        offene = _ids_mit_offener_aufgabe(db, me, list(db.scalars(anfrage.with_only_columns(Notiz.id)).all()))
+        if not offene:
             return []
-        rang = {nid: i for i, (nid, _) in enumerate(treffer)}
-        ausschnitte = dict(treffer)
-        anfrage = select(Notiz).where(*wo, Notiz.id.in_(rang.keys()))
-        if sortierung:
-            notizen = list(db.scalars(anfrage.order_by(*_reihenfolge(sortierung)).limit(limit)).all())
-        else:
-            notizen = sorted(db.scalars(anfrage).all(), key=lambda n: rang[n.id])[:limit]
-        return notizen_kurz(db, notizen, ausschnitte)
-
-    anfrage = select(Notiz).where(*wo).order_by(*_reihenfolge(sortierung or "geaendert")).limit(limit)
-    return notizen_kurz(db, list(db.scalars(anfrage).all()))
+        anfrage = anfrage.where(Notiz.id.in_(offene))
+    if rang is not None and not sortierung:
+        notizen = sorted(db.scalars(anfrage).all(), key=lambda n: rang[n.id])[:limit]
+    else:
+        notizen = list(db.scalars(anfrage.order_by(*_reihenfolge(sortierung or "geaendert")).limit(limit)).all())
+    return notizen_kurz(db, notizen, ausschnitte or None)
 
 
 @router.get("/tags", response_model=list[str])

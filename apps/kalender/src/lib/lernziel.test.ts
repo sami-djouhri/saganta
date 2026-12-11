@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anteil, neuesZiel, terminText, terminZuruecknehmen, zielAendern } from './lernziel';
+import { anteil, lernstandText, neuesZiel, terminText, terminZuruecknehmen, zielAendern } from './lernziel';
 
 function formular(felder: Record<string, string>): FormData {
   const fd = new FormData();
@@ -74,5 +74,24 @@ describe('terminZuruecknehmen', () => {
     expect(terminZuruecknehmen(fd({}))).toHaveProperty('fehler');
     expect(terminZuruecknehmen(fd({ wochen_stunden: '0' }))).toHaveProperty('fehler');
     expect(terminZuruecknehmen(fd({ wochen_stunden: '2', erinnerung_wochen: '0' }))).toHaveProperty('fehler');
+  });
+});
+
+describe('lernstandText', () => {
+  const stand = { quelle: 'lernstufe', kurse: ['comptia-aplus'], reife_prozent: 40, bestehensgrenze: 70,
+    rest_minuten: 600, grund: 'vorschlag', stand: null, bedarf_vorschlag_stunden: 30 };
+  it('nennt Reife, Grenze und den Rest in Stunden', () => {
+    expect(lernstandText(stand)).toBe('Lernstufe sieht dich bei 40 % (Grenze 70): etwa 10 h fehlen noch.');
+  });
+  it('rundet den Rest auf halbe Stunden', () => {
+    expect(lernstandText({ ...stand, rest_minuten: 450 })).toContain('7,5 h');
+  });
+  it('ohne Messwerte keine Zahl', () => {
+    expect(lernstandText({ ...stand, rest_minuten: null, grund: 'keine_messwerte' })).toContain('zu wenig Messwerte');
+  });
+  it('ueber der Grenze', () => {
+    expect(lernstandText({ ...stand, reife_prozent: 80, rest_minuten: null, grund: 'bestanden' })).toBe(
+      'Lernstufe sieht dich bei 80 % (Grenze 70): über der Grenze.',
+    );
   });
 });

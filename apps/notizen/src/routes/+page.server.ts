@@ -15,6 +15,7 @@ import { ausDeck, projektBaum, teilbaumSlugs, type BaumZeile } from '@saganta/ui
 import { istSlug, notizenDesProjekts } from '$lib/projektfilter';
 import { HAT_FILTER, OHNE_BUCH, SORTIERUNGEN, type HatFilter } from '$lib/filter';
 import { ladeDeckProjekte } from '$lib/server/projekte';
+import { tagesbeginn, zaehlerFrage, type Zaehler } from '$lib/zaehler';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, fetch }) => {
@@ -35,6 +36,9 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
   const projektRoh = url.searchParams.get('projekt')?.trim() ?? '';
   const projekt = istSlug(projektRoh) ? projektRoh : '';
   const nurDieses = url.searchParams.get('nur') === '1';
+  const nurOffen = url.searchParams.get('offen') === '1';
+  const nurHeute = url.searchParams.get('heute') === '1';
+  const heuteAb = tagesbeginn();
 
   const frage = new URLSearchParams();
   if (suche) frage.set('q', suche);
@@ -44,6 +48,8 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
   if (hat.length) frage.set('hat', hat.join(','));
   if (sortierung) frage.set('sortierung', sortierung);
   if (archivierte) frage.set('archivierte', 'true');
+  if (nurOffen) frage.set('nur_offen', 'true');
+  if (nurHeute) frage.set('geaendert_ab', heuteAb);
   // Bis 500 auf einmal: die Liste gruppiert in der Seite (lib/gruppen.ts), und
   // die Ringe der Notizbuecher brauchen den Bestand, nicht die ersten 100.
   frage.set('limit', '500');
@@ -91,11 +97,17 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
     );
   };
 
-  const [notizen, notizbuecher, tags, privatKandidaten] = await Promise.all([
+  // Zähler über den ganzen Bestand; beim Projektfilter zählt die Seite weiter
+  // selbst (der Dienst kennt den Projekt-Teilbaum nicht), ebenso bei Ausfall.
+  const ladeZaehler = async (): Promise<Zaehler | null> =>
+    projekt ? null : api<Zaehler>(user, `/api/notizen/zaehler?${zaehlerFrage(frage, heuteAb)}`, fetch).catch(() => null);
+
+  const [notizen, notizbuecher, tags, privatKandidaten, zaehler] = await Promise.all([
     ladeNotizen(),
     api<Notizbuch[]>(user, '/api/notizbuecher', fetch).catch(() => [] as Notizbuch[]),
     api<string[]>(user, '/api/notizen/tags', fetch).catch(() => [] as string[]),
     ladePrivate(),
+    ladeZaehler(),
   ]);
 
   // Auswahl: laufende Projekte eingerueckt; das gewaehlte bleibt sichtbar,
@@ -115,6 +127,9 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
     hat,
     sortierung,
     archivierte,
+    nurOffen,
+    nurHeute,
+    zaehler,
     projekt,
     projektName,
     nurDieses,

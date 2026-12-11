@@ -270,17 +270,6 @@ export const SAGANTA_APPS: SagantaApp[] = [
     signatur: 'repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 16px)',
     tags: ['productivity'],
   },
-  {
-    id: 'walle',
-    name: 'Wall-E',
-    description: 'Suchziele, Funde und Preise für Hardware, eBay-Beobachtungsliste.',
-    sub: 'walle',
-    nurHeim: true,
-    icon: 'target',
-    // Kurze Zacken in festem Takt, wie die Ausschlaege einer Preiskurve.
-    signatur: 'repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px, currentColor 5px 11px, transparent 11px 14px)',
-    tags: ['productivity'],
-  },
 ];
 
 /**

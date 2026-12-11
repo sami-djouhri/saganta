@@ -16,7 +16,7 @@ IMAGE="${IMAGE:-saganta-news-api}"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "Image '$IMAGE' fehlt. Erst bauen:"
-  echo "  cd ../../infra && docker compose -f docker-compose.yml -f docker-compose.override.lan.yml build news-api"
+  echo "  cd ../../infra && python3 interne Notiz compose news-api" -f docker-compose.yml -f docker-compose.override.lan.yml
   exit 1
 fi
 

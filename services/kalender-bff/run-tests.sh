@@ -6,7 +6,7 @@ IMAGE="${IMAGE:-saganta-kalender-bff}"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "Image '$IMAGE' fehlt. Erst bauen:"
-  echo "  cd ../../infra && docker compose -f docker-compose.yml -f docker-compose.override.lan.yml build kalender-bff"
+  echo "  cd ../../infra && python3 interne Notiz compose kalender-bff" -f docker-compose.yml -f docker-compose.override.lan.yml
   exit 1
 fi
 

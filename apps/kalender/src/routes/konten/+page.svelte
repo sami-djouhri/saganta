@@ -3,6 +3,8 @@
   import { FehlerZustand, ursacheVon } from '@saganta/ui';
   import type { ActionData, PageData } from './$types';
   import type { Eintrag } from './+page.server';
+  import { DAYTYPE_TINT, monthLabel } from '$lib/cal';
+  import { jahrMonate, monatsRaster } from '$lib/jahr';
 
   interface Props {
     data: PageData;
@@ -34,6 +36,8 @@
   }
 
   const heute = new Date().toISOString().slice(0, 10);
+  const WOCHENTAGE = ['M', 'D', 'M', 'D', 'F', 'S', 'S'];
+  const urlaubstage = $derived(new Set(data.bilanz?.tage ?? []));
   let art = $state<Eintrag['art']>('arbeit');
   const b = $derived(data.bilanz);
   const k = $derived(data.konto);
@@ -90,6 +94,34 @@
           {/if}
         {/if}
       </dl>
+      <!-- Jahresraster der Urlaubstage (Owner 06.12.), Monatsname fuehrt in die Monatsansicht. -->
+      <div class="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Urlaubstage {data.jahr}">
+        {#each jahrMonate(data.jahr) as monat (monat)}
+          <section class="rounded-lg border border-border bg-surface-2/40 p-1.5">
+            <a href="/?view=month&month={monat}" class="mb-1 block px-0.5 text-xs font-medium hover:text-akzent"
+              >{monthLabel(monat).replace(/\s\d{4}$/, '')}</a
+            >
+            <div class="grid grid-cols-7 gap-px text-center">
+              {#each WOCHENTAGE as w, i (i)}
+                <span class="text-[9px] text-muted" aria-hidden="true">{w}</span>
+              {/each}
+              {#each monatsRaster(monat) as tag, i (tag ?? `leer-${i}`)}
+                {#if tag}
+                  <span
+                    title={urlaubstage.has(tag) ? `Urlaub ${datum(tag)}` : undefined}
+                    style={urlaubstage.has(tag) ? `background-color:${DAYTYPE_TINT.urlaub}` : ''}
+                    class="grid aspect-square place-items-center rounded text-[10px] tabular-nums
+                      {tag === heute ? 'bg-accent-500 font-semibold text-accent-ink' : urlaubstage.has(tag) ? 'text-text font-medium' : i % 7 >= 5 ? 'text-muted/60' : 'text-muted'}"
+                    >{Number(tag.slice(8, 10))}</span
+                  >
+                {:else}
+                  <span aria-hidden="true"></span>
+                {/if}
+              {/each}
+            </div>
+          </section>
+        {/each}
+      </div>
       <form method="POST" action="?/anspruch" use:enhance class="flex flex-wrap items-end gap-2">
         <label class="flex flex-col gap-1 text-sm">
           <span class="text-muted">Anspruch im Jahr (Tage)</span>

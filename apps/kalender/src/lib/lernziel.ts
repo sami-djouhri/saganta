@@ -16,10 +16,36 @@ export interface Lernziel {
   kette?: number;
   /** Was dieser Gewohnheit pro Woche frei bleibt. */
   kapazitaet_stunden_woche?: number | null;
+  pensum_geplant_stunden_woche?: number;
+  /** Einschaetzung der Lernplattform ueber die Habit-Quelle, oder null. */
+  lernstand?: Lernstand | null;
   habit_id: string | null;
   erinnerung: boolean;
   erledigt: boolean;
   ergebnis: 'bestanden' | 'nicht_bestanden' | null;
+}
+
+export interface Lernstand {
+  quelle: string;
+  kurse: string[];
+  reife_prozent: number | null;
+  bestehensgrenze: number | null;
+  rest_minuten: number | null;
+  grund: string | null;
+  stand: string | null;
+  /** gelernt + geschaetzter Rest, als neuer Bedarf; null ohne Messwerte. */
+  bedarf_vorschlag_stunden: number | null;
+}
+
+/** „Lernstufe sieht dich bei 40 % (Grenze 70): etwa 10 h fehlen noch.“ */
+export function lernstandText(l: Lernstand): string {
+  const reife = l.reife_prozent == null ? null : `${Math.round(l.reife_prozent)} %`;
+  const grenze = l.bestehensgrenze == null ? '' : ` (Grenze ${Math.round(l.bestehensgrenze)})`;
+  const kopf = reife ? `Lernstufe sieht dich bei ${reife}${grenze}` : 'Lernstufe meldet sich';
+  if (l.grund === 'bestanden') return `${kopf}: über der Grenze.`;
+  if (l.rest_minuten == null) return `${kopf}: noch zu wenig Messwerte für eine Schätzung.`;
+  const stunden = Math.round((l.rest_minuten / 60) * 2) / 2;
+  return `${kopf}: etwa ${String(stunden).replace('.', ',')} h fehlen noch.`;
 }
 
 export const ERINNERUNGEN: Record<string, string> = {

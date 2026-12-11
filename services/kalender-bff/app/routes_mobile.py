@@ -427,6 +427,10 @@ async def account_delete(data: KontoLoeschen, me: Me = CurrentUser) -> dict:
 #: jeder Arbeitstag ein Tag „mit Termin".
 _TAGESTYP_PRAEFIX = "daytype-"
 _FEIERTAG_KALENDER = "daytype-feiertag-0000-0000-000000000000"
+#: Aus den Kontakten erzeugt (`birthday_utils.py`), je Jahr ein ganztaegiger Termin.
+_GEBURTSTAGE_PRAEFIX = "system-geburtstage"
+#: Wie `blockartVon` in der App: Pruefungen erkennt man am Titel.
+_PRUEFUNG_PRAEFIXE = ("Prüfung", "IHK-Prüfung")
 
 
 def _tage_eines_termins(ev: dict, jahr: int) -> list[str]:
@@ -453,7 +457,8 @@ def _tage_eines_termins(ev: dict, jahr: int) -> list[str]:
 
 @router.get("/api/jahr")
 async def jahr_uebersicht(me: Me = CurrentUser, jahr: int = Query(..., ge=2000, le=2100)) -> dict:
-    """Ein Jahr auf einen Blick fuer die App: Tagestyp, Feiertag und Terminzahl je Tag.
+    """Ein Jahr auf einen Blick fuer die App: Tagestyp, Feiertag, Terminzahl,
+    Geburtstage und Pruefung je Tag (die beiden letzten seit 2026-12-09).
 
     Der Tagestyp kommt fertig vom nativen Dienst (`/api/day-type/bereich`),
     hier wird er nicht aus den Terminen abgeleitet: eine zweite Ableitung waere
@@ -473,16 +478,27 @@ async def jahr_uebersicht(me: Me = CurrentUser, jahr: int = Query(..., ge=2000, 
     )
     zahl: dict[str, int] = {}
     feiertag: dict[str, str] = {}
+    geburtstage: dict[str, list[str]] = {}
+    pruefung: dict[str, str] = {}
     for ev in (termine.json() if termine.content else []) or []:
         kalender = str(ev.get("calendar_id") or "")
+        titel = str(ev.get("title") or "")
         if kalender == _FEIERTAG_KALENDER:
             for tag in _tage_eines_termins(ev, jahr):
-                feiertag[tag] = str(ev.get("title") or "Feiertag")
+                feiertag[tag] = titel or "Feiertag"
             continue
         if kalender.startswith(_TAGESTYP_PRAEFIX):
             continue
+        # Geburtstage haben eine eigene Marke und zaehlen nicht als Termin:
+        # sonst trug jeder Geburtstag im Jahr denselben Punkt wie ein Arzttermin.
+        if kalender.startswith(_GEBURTSTAGE_PRAEFIX):
+            for tag in _tage_eines_termins(ev, jahr):
+                geburtstage.setdefault(tag, []).append(titel or "Geburtstag")
+            continue
         for tag in _tage_eines_termins(ev, jahr):
             zahl[tag] = zahl.get(tag, 0) + 1
+            if titel.startswith(_PRUEFUNG_PRAEFIXE):
+                pruefung.setdefault(tag, titel)
     return {
         "jahr": jahr,
         "tage": [
@@ -491,6 +507,8 @@ async def jahr_uebersicht(me: Me = CurrentUser, jahr: int = Query(..., ge=2000, 
                 "type": t["type"],
                 "termine": zahl.get(t["date"], 0),
                 "feiertag": feiertag.get(t["date"]),
+                "geburtstage": geburtstage.get(t["date"], []),
+                "pruefung": pruefung.get(t["date"]),
             }
             for t in (typen.json() if typen.content else [])
         ],

@@ -38,7 +38,7 @@ COPY --from=build /repo/apps/shell/package.json /app/package.json
 # .br/.gz-Varianten bekommen (die sind 644); nur ein Abruf ohne Kompression
 # trifft die Rohdatei. `a+rX` statt `a+rx`: das grosse X setzt das x-Bit nur
 # bei Verzeichnissen, Dateien bleiben ohne Ausfuehrrecht.
-RUN chmod -R a+rX /app/build
+RUN chmod -R a+rX /app
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 USER appuser

@@ -49,7 +49,9 @@ for dienst in "${ZIELE[@]}"; do
     # Der Compose-Service-Key ist nicht immer der Verzeichnisname.
     schluessel="$(docker inspect "saganta-$dienst" \
       --format '{{index .Config.Labels "com.docker.compose.service"}}' 2>/dev/null)"
-    docker compose "${COMPOSE[@]}" build "${schluessel:-$dienst}" >/dev/null 2>&1 \
+    # Bau auf app-offload (113 C1b); `compose` baut und laedt nur, startet nichts.
+    python3 interne Notiz compose "${schluessel:-$dienst}" --dir "$WURZEL/infra" \
+        -f docker-compose.yml -f docker-compose.override.lan.yml >/dev/null 2>&1 \
       || { echo "   Bau fehlgeschlagen"; BERICHT+=("$dienst  --  Bau fehlgeschlagen"); GESAMT_FEHLER=1; continue; }
   fi
 

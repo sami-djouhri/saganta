@@ -68,7 +68,7 @@ fi
 
 echo "== 4/4 Start"
 cd "$WURZEL/infra"
-docker compose -f docker-compose.yml -f docker-compose.override.lan.yml up -d --build --force-recreate assistent-api
+python3 interne Notiz bau -f docker-compose.yml -f docker-compose.override.lan.yml --force-recreate assistent-api
 for _ in $(seq 1 20); do
   stand="$(docker inspect --format '{{.State.Health.Status}}' saganta-assistent-api 2>/dev/null || true)"
   [ "$stand" = healthy ] && break

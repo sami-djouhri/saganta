@@ -90,16 +90,16 @@ setzen() {
 
 Naechster Schritt:
 
-  cd /home/user/docker/lager    && docker compose up -d --build
-  cd /home/user/docker/mealprep && docker compose up -d --build
-  cd /home/user/docker/fitness  && docker compose up -d --build
+  cd /home/user/docker/lager    && python3 interne Notiz bau
+  cd /home/user/docker/mealprep && python3 interne Notiz bau
+  cd /home/user/docker/fitness  && python3 interne Notiz bau
 
   # ⚠️ Nur zwischen 09:00 und 20:00, und day-type/today plus /tomorrow vorher
   # und nachher vergleichen. Daran haengt das 05:35-Weckfenster.
-  cd /home/user/docker/kalender && docker compose up -d --build
-  cd /home/user/docker/saganta/infra && docker compose \
+  cd /home/user/docker/kalender && python3 interne Notiz bau
+  cd /home/user/docker/saganta/infra && python3 interne Notiz bau \
     -f docker-compose.yml -f docker-compose.override.lan.yml \
-    up -d --build --force-recreate saganta-shell
+    --force-recreate saganta-shell
 
 Danach darf in den Protokollen keine Ableitungs-Warnung mehr stehen:
   docker logs lager --since 5m 2>&1 | grep DEFAULT_OWNER_SUB

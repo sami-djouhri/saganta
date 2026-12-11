@@ -142,6 +142,17 @@ class NotizPatch(BaseModel):
     neuer_stand: bool = False
 
 
+class ZaehlerAus(BaseModel):
+    """Die vier Zaehler der Liste zum selben Filter, ueber den ganzen Bestand.
+    ``offen`` ist ``null``, wenn der Aufgaben-Dienst nicht antwortet, ``heute``
+    ohne ``heute_ab``."""
+
+    alle: int
+    offen: int | None
+    angeheftet: int
+    heute: int | None
+
+
 class NotizKurzAus(BaseModel):
     """Listendarstellung, ohne den vollen Text, dafuer mit Ausschnitt."""
 

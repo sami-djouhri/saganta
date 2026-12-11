@@ -89,12 +89,12 @@ setzen() {
 
 Naechster Schritt, verhaltensneutral (ENFORCE steht ueberall auf 0):
 
-  cd /home/user/docker/lager    && docker compose up -d --build
-  cd /home/user/docker/mealprep && docker compose up -d --build
-  cd /home/user/docker/fitness  && docker compose up -d --build
-  cd /home/user/docker/saganta/infra && docker compose \
+  cd /home/user/docker/lager    && python3 interne Notiz bau
+  cd /home/user/docker/mealprep && python3 interne Notiz bau
+  cd /home/user/docker/fitness  && python3 interne Notiz bau
+  cd /home/user/docker/saganta/infra && python3 interne Notiz bau \
     -f docker-compose.yml -f docker-compose.override.lan.yml \
-    up -d --build --force-recreate saganta-lager saganta-mealprep saganta-fitness
+    --force-recreate saganta-lager saganta-mealprep saganta-fitness
 
   (--force-recreate ist Pflicht: COPY-Images. Ohne das meldet compose
    "Running" und der alte Code bleibt live.)

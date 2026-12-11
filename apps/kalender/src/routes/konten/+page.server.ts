@@ -19,6 +19,8 @@ export interface Bilanz {
   anspruch: number | null;
   rest_nach_plan: number | null;
   uebertrag: Uebertrag | null;
+  /** Urlaubstage des Jahres (ISO), vom Dienst. */
+  tage?: string[];
 }
 
 export interface Eintrag {

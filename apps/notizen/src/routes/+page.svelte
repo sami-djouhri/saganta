@@ -13,6 +13,7 @@
   import { tresor } from '$lib/sicht/tresor.svelte';
   import type { Notizbuch } from '$lib/types';
   import { zielAdresse } from '$lib/verknuepfungen';
+  import { zaehlerAusListe } from '$lib/zaehler';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -94,7 +95,7 @@
   );
   function ohneFilter(): string {
     const ziel = new URL($page.url);
-    for (const feld of ['buch', 'tag', 'hat', 'sort', 'projekt', 'nur', 'archiv']) ziel.searchParams.delete(feld);
+    for (const feld of ['buch', 'tag', 'hat', 'sort', 'projekt', 'nur', 'archiv', 'offen', 'heute']) ziel.searchParams.delete(feld);
     return `${ziel.pathname}${ziel.search}` || '/';
   }
   function sortieren(wert: string) {
@@ -119,14 +120,18 @@
   }
 
   let gruppiert = $derived(!data.suche && !data.sortierung);
-  let nurOffen = $state(false);
+  let nurOffen = $derived(data.nurOffen);
+  let nurHeute = $derived(data.nurHeute);
   // Am Handy stehen Tags, Hat und Sortierung hinter einem Knopf, sonst begann
   // die Liste erst nach rund 700 px.
   let filterOffen = $state(false);
-  let nurHeute = $state(false);
   const istHeute = (n: { geaendert_am: string }) => alsDatum(n.geaendert_am).toDateString() === new Date().toDateString();
+  // Beim Projektfilter schneidet die Seite selbst, Offen und Heute dann über
+  // die geladenen Notizen (der Dienst kennt den Teilbaum nicht).
   let angezeigt = $derived(
-    notizen.filter((n) => (!nurOffen || (n.aufgaben_offen ?? 0) > 0) && (!nurHeute || istHeute(n))),
+    data.projekt
+      ? notizen.filter((n) => (!nurOffen || (n.aufgaben_offen ?? 0) > 0) && (!nurHeute || istHeute(n)))
+      : notizen,
   );
   let gruppen = $derived(
     gruppiert
@@ -138,12 +143,8 @@
   let ganz = $state<Record<string, boolean>>({});
   const istOffen = (g: Gruppe) => aufgeklappt[g.schluessel] ?? g.offen;
 
-  let zaehler = $derived({
-    alle: notizen.length,
-    offen: notizen.filter((n) => (n.aufgaben_offen ?? 0) > 0).length,
-    angeheftet: notizen.filter((n) => n.angeheftet).length,
-    heute: notizen.filter(istHeute).length,
-  });
+  // Vom Dienst über den ganzen Bestand; ohne Antwort oder beim Projektfilter die geladenen.
+  let zaehler = $derived(data.zaehler ?? zaehlerAusListe(notizen, istHeute));
 
   // Ring je Notizbuch: Anteil erledigter Aufgaben im ganzen Buch. Den Stand
   // liefert der Dienst mit der Notizbuch-Liste, damit er auch stimmt, wenn nur
@@ -234,24 +235,23 @@
     <span class="font-mono text-xs text-muted">{angezeigt.length}</span>
   </div>
 
-  <!-- Zähler-Leiste: Offen und Heute filtern hier in der Seite, Angeheftet über den Dienst. -->
+  <!-- Zähler-Leiste: alle vier zählt und filtert der Dienst (seit 2026-12-08). -->
   <div class="grid grid-cols-4 gap-2 font-mono text-xs uppercase tracking-wide">
     <a
       href={ohneFilter()}
-      onclick={() => ((nurOffen = false), (nurHeute = false))}
       class="rounded-lg bg-surface-2 px-2 py-2 text-center {!filterAktiv && !nurOffen && !nurHeute ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}"
     >
       <b class="block text-base normal-case tracking-normal {!filterAktiv && !nurOffen && !nurHeute ? 'text-akzent-stark' : 'text-text'}">{zaehler.alle}</b>Alle
     </a>
-    <button type="button" onclick={() => (nurOffen = !nurOffen)} aria-pressed={nurOffen} class="rounded-lg bg-surface-2 px-2 py-2 text-center {nurOffen ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}">
-      <b class="block text-base normal-case tracking-normal {nurOffen ? 'text-akzent-stark' : 'text-text'}">{zaehler.offen}</b>Offen
-    </button>
+    <a href={filterAdresse('offen', nurOffen ? null : '1')} aria-current={nurOffen ? 'true' : undefined} title={zaehler.offen === null ? 'Aufgaben-Dienst antwortet nicht' : undefined} class="rounded-lg bg-surface-2 px-2 py-2 text-center {nurOffen ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}">
+      <b class="block text-base normal-case tracking-normal {nurOffen ? 'text-akzent-stark' : 'text-text'}">{zaehler.offen ?? '–'}</b>Offen
+    </a>
     <a href={filterAdresse('hat', inListe(data.hat, 'angeheftet'))} class="rounded-lg bg-surface-2 px-2 py-2 text-center {data.hat.includes('angeheftet') ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}">
       <b class="block text-base normal-case tracking-normal {data.hat.includes('angeheftet') ? 'text-akzent-stark' : 'text-text'}">{zaehler.angeheftet}</b><span class="max-sm:hidden">Angeheftet</span><span class="sm:hidden">Angeh.</span>
     </a>
-    <button type="button" onclick={() => (nurHeute = !nurHeute)} aria-pressed={nurHeute} class="rounded-lg bg-surface-2 px-2 py-2 text-center {nurHeute ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}">
-      <b class="block text-base normal-case tracking-normal {nurHeute ? 'text-akzent-stark' : 'text-text'}">{zaehler.heute}</b>Heute
-    </button>
+    <a href={filterAdresse('heute', nurHeute ? null : '1')} aria-current={nurHeute ? 'true' : undefined} class="rounded-lg bg-surface-2 px-2 py-2 text-center {nurHeute ? 'text-akzent ring-1 ring-akzent' : 'text-muted'}">
+      <b class="block text-base normal-case tracking-normal {nurHeute ? 'text-akzent-stark' : 'text-text'}">{zaehler.heute ?? '–'}</b>Heute
+    </a>
   </div>
 
   <div class="flex flex-col gap-6 lg:flex-row">
@@ -620,10 +620,10 @@
       {/if}
 
       {#if angezeigt.length === 0}
-        {#if nurOffen && notizen.length}
-          <LeerZustand text="Keine Notiz mit offener Aufgabe." icon="square-check" knopf={{ label: 'Alle zeigen', onclick: () => (nurOffen = false) }} />
-        {:else if nurHeute && notizen.length}
-          <LeerZustand text="Heute wurde keine Notiz geändert." icon="clock" knopf={{ label: 'Alle zeigen', onclick: () => (nurHeute = false) }} />
+        {#if nurOffen}
+          <LeerZustand text="Keine Notiz mit offener Aufgabe." icon="square-check" knopf={{ label: 'Alle zeigen', href: filterAdresse('offen', null) }} />
+        {:else if nurHeute}
+          <LeerZustand text="Heute wurde keine Notiz geändert." icon="clock" knopf={{ label: 'Alle zeigen', href: filterAdresse('heute', null) }} />
         {:else if data.suche}
           <LeerZustand text={`Keine Notiz enthält „${data.suche}".`} icon="search" knopf={{ label: 'Suche zurücksetzen', href: filterAdresse('q', null) }} />
         {:else if data.projekt}

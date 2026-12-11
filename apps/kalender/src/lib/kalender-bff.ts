@@ -47,11 +47,13 @@ export interface Konflikt {
 
 /** Ein Handgriff aus `konflikt_loesen.wege`: Ziel ausdrücklich benannt, Text fertig für den Knopf. */
 export interface KonfliktWeg {
-  aktion: 'verschieben' | 'kuerzen' | 'aussetzen' | 'loeschen';
+  aktion: 'verschieben' | 'kuerzen' | 'aussetzen' | 'loeschen' | 'verpasst';
   ziel: { art: string; id: string; titel: string };
   start?: string;
   ende?: string;
   text: string;
+  wahrscheinlichkeit?: number;
+  grund?: string;
 }
 
 export interface KonfliktVorschlag {

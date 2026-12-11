@@ -28,6 +28,7 @@ COPY --from=build /repo/apps/projectdeck/build /app/build
 COPY --from=build /repo/apps/projectdeck/package.json /app/package.json
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+RUN chmod -R a+rX /app
 USER appuser
 EXPOSE 3000
 CMD ["node", "build"]

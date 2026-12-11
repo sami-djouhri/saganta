@@ -78,6 +78,19 @@ async def nachtragen(data: Nachtrag, me: Me = CurrentUser) -> dict:
     return r.json()
 
 
+class Einplanen(BaseModel):
+    habit_id: str = Field(..., min_length=1, max_length=36)
+    start: str
+    ende: str
+
+
+@router.post("/api/zeit/einplanen", status_code=201)
+async def einplanen(data: Einplanen, me: Me = CurrentUser) -> dict:
+    """Gewohnheit in eine freie Luecke legen (App „Luecke nutzen“, seit 2026-12-09)."""
+    r = await upstream("POST", "/api/zeit/einplanen", json=data.model_dump())
+    return r.json()
+
+
 @router.get("/api/zeit/belege")
 async def belege(
     von: date = Query(...),

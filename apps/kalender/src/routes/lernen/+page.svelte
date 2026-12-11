@@ -2,7 +2,7 @@
   import { enhance } from '$app/forms';
   import { FehlerZustand, LeerZustand, ursacheVon } from '@saganta/ui';
   import GewohnheitenListe from '$lib/GewohnheitenListe.svelte';
-  import { anteil, ERINNERUNGEN, terminText, type Lernziel } from '$lib/lernziel';
+  import { anteil, ERINNERUNGEN, lernstandText, terminText, type Lernziel } from '$lib/lernziel';
   import type { ActionData, PageData } from './$types';
 
   interface Props {
@@ -51,8 +51,28 @@
       </span>
       <span class="font-mono text-xs tabular-nums text-muted">
         {zahl(z.gelernt_stunden)} von {zahl(z.stunden_bedarf)} h · {zahl(z.pensum_stunden_woche)} h pro Woche
+        {#if z.pensum_geplant_stunden_woche != null && z.pensum_geplant_stunden_woche !== z.pensum_stunden_woche}
+          · geplant {zahl(z.pensum_geplant_stunden_woche)} h
+        {/if}
         {#if gewohnheit(z.habit_id)}· {gewohnheit(z.habit_id)}{/if}
       </span>
+      {#if z.lernstand}
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <span>{lernstandText(z.lernstand)}</span>
+          {#if z.lernstand.bedarf_vorschlag_stunden != null && z.lernstand.bedarf_vorschlag_stunden !== z.stunden_bedarf}
+            <!-- Uebernahme nur per Knopf (Owner 2026-12-07): setzt den Bedarf auf gelernt + Rest. -->
+            <form method="POST" action="?/zielAendern" use:enhance>
+              <input type="hidden" name="id" value={z.id} />
+              <input type="hidden" name="stunden_bedarf" value={zahl(z.lernstand.bedarf_vorschlag_stunden)} />
+              <!-- Der Knopf liegt in der summary: ohne stopPropagation klappte der Eintrag mit jedem Klick um. -->
+              <button type="submit" onclick={(e) => e.stopPropagation()}
+                class="rounded border border-border-stark px-2 py-0.5 text-xs text-muted hover:text-text">
+                Bedarf {zahl(z.lernstand.bedarf_vorschlag_stunden)} h übernehmen
+              </button>
+            </form>
+          {/if}
+        </span>
+      {/if}
       {#if z.termin_offen && z.erinnerung}
         <span class="text-xs text-muted">Der Kalender erinnert, den Termin zu erfragen, bis das Datum eingetragen ist.</span>
       {/if}

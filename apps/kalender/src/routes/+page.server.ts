@@ -1009,7 +1009,7 @@ export const actions: Actions = {
     }
   },
 
-  /** Einen Weg ausfuehren: verschieben, kuerzen, aussetzen, loeschen. */
+  /** Einen Weg ausfuehren: verschieben, kuerzen, aussetzen, loeschen, verpasst. */
   konfliktLoesen: async ({ locals, fetch, request }) => {
     const ctx = bffCtx(locals);
     if (!ctx) return fail(401, { error: 'nicht angemeldet' });
@@ -1020,7 +1020,7 @@ export const actions: Actions = {
     const start = String(fd.get('start') ?? '');
     const ende = String(fd.get('ende') ?? '');
     if (!['termin', 'sitzung'].includes(art) || !id) return fail(400, { error: 'Ziel fehlt.' });
-    if (!['verschieben', 'kuerzen', 'aussetzen', 'loeschen'].includes(aktion)) {
+    if (!['verschieben', 'kuerzen', 'aussetzen', 'loeschen', 'verpasst'].includes(aktion)) {
       return fail(400, { error: `unbekannte Aktion: ${aktion}` });
     }
     const rumpf: Record<string, string> = { art, id, aktion };
