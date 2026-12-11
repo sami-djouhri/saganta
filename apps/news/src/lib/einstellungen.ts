@@ -128,7 +128,7 @@ export function kategorien(quellen: readonly Quelle[]): string[] {
 const FEED_TYPEN = ['rss', 'youtube', 'mastodon'] as const;
 
 /** Formular „Quelle anlegen“ als POST-Rumpf. Nur RSS, YouTube und Mastodon:
- *  die übrigen Arten (hn, newsletter, marktwatch) haben eigene Abholer. */
+ *  die übrigen Arten (hn, newsletter, marktdienst) haben eigene Abholer. */
 export function neueQuelleAus(form: Formular): { rumpf: Record<string, unknown> } | { fehler: string } {
   const name = String(form.get('name') ?? '').trim();
   const url = String(form.get('url') ?? '').trim();
@@ -153,7 +153,7 @@ export function neueQuelleAus(form: Formular): { rumpf: Record<string, unknown> 
 }
 
 /** Änderung an einer Quelle. Name und Adresse bleiben bewusst draußen: die
- *  Artikel hängen am Namen, und Herb, Gartiko und der PARTEI-Bot filtern
+ *  Artikel hängen am Namen, und Gartiko und der PARTEI-Bot filtern
  *  danach; eine Umbenennung trennte den Bestand still von der Quelle. */
 export function quelleAenderungAus(form: Formular): { id: number; rumpf: Record<string, unknown> } | { fehler: string } {
   const id = Number(form.get('id'));

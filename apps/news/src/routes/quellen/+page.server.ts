@@ -4,7 +4,7 @@ import { neueQuelleAus, quelleAenderungAus, quellenOrdnen, type Quelle } from '$
 import type { Actions, PageServerLoad } from './$types';
 
 // Quellen der Engine, nur für Konten in LESER_ADMIN_SUBS (die Engine prüft
-// das selbst und antwortet sonst 403). Dieselben Feeds lesen auch Herb,
+// das selbst und antwortet sonst 403). Dieselben Feeds lesen auch
 // Gartiko und der PARTEI-Bot; eine Änderung hier gilt für alle.
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {

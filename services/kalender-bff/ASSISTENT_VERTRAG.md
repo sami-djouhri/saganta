@@ -149,6 +149,6 @@ Stellschrauben, alle nötig:
   ganzen Rest für den Cache neu gemacht (Test `test_kontext_aendert_sich_mit_der_uhrzeit_nur_in_der_letzten_zeile`).
 
 Ergebnis: erste Frage 44 s, weitere 19 bis 27 s (vorher in der Regel Abbruch).
-⚠️ Der Wirt hat **einen** Slot und wird mit marktwatch geteilt; läuft dort
+⚠️ Der Wirt hat **einen** Slot und wird mit marktdienst geteilt; läuft dort
 gerade etwas, wartet der Chat dahinter.
 

@@ -132,7 +132,7 @@ raeumt einen ab.
 |---|---|---|
 | notizen | Paket | samt FTS5-Index (haelt den Klartext!) und Anhangdateien |
 | tagebuch | Paket | Chiffrat und verpackte Schluessel |
-| assets | Paket | Bilder liegen bei `marktwatch`, nicht hier |
+| assets | Paket | Bilder liegen bei `marktdienst`, nicht hier |
 | projectdeck | Paket | 7 Kindtabellen per CASCADE, Spalte heisst `owner` |
 | news | Paket | Briefing-Profil zuerst, dazu die Sprachausgaben als Dateien |
 | shell | Paket | Einstellungen, Koerperdaten, zuletzt der Antrag selbst |

@@ -51,7 +51,7 @@
         : ''}.
     </p>
     <p class="text-sm text-muted">
-      Dieselben Quellen lesen Herb, Gartiko und der PARTEI-Bot: eine abgeschaltete Quelle fehlt
+      Dieselben Quellen lesen Gartiko und der PARTEI-Bot: eine abgeschaltete Quelle fehlt
       auch dort. Name und Adresse lassen sich deshalb hier nicht ändern, die Artikel hängen am
       Namen.
     </p>

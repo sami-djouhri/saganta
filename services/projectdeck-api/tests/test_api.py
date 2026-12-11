@@ -48,10 +48,10 @@ class TestProjectLifecycle(unittest.TestCase):
         dj = r.json()
         self.assertEqual(dj["slug"], "djouhri-de")
 
-        # marktwatch als Private Product Candidate
+        # marktdienst als Private Product Candidate
         client.post(
             "/api/projects",
-            json={"name": "Marktwatch", "type": "product_candidate", "visibility": "private"},
+            json={"name": "Marktdienst", "type": "product_candidate", "visibility": "private"},
         )
         # edel-pralinen als Client mit Hard Deadline
         ed = client.post(
