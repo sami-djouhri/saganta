@@ -7,6 +7,7 @@ import {
   kontaktSchluesselOeffnen,
   kontaktTresorAnlegen,
   kontaktVerschluesseln,
+  chiffreOeffnen,
   klartextAus,
   tagebuchOeffnen,
   type KontaktKlartext,
@@ -26,6 +27,8 @@ const v = JSON.parse(
   chiffre_einwurf: string;
 };
 
+const LEER = { telefone: [], emails: [], adressen: [], links: [], beziehungen: [] };
+
 async function geoeffnet() {
   const dek = await tagebuchOeffnen(v.tagebuch.pakete, v.tagebuch.passphrase);
   return kontaktSchluesselOeffnen(dek, v.kontakte);
@@ -34,8 +37,11 @@ async function geoeffnet() {
 describe('Prüfvektoren', () => {
   it('öffnet die Kette von der Passphrase bis zum Kontakt, beide Arten', async () => {
     const s = await geoeffnet();
-    expect(await kontaktOeffnen(v.chiffre_kk, s)).toEqual(v.klartext);
-    expect(await kontaktOeffnen(v.chiffre_einwurf, s)).toEqual(v.klartext);
+    // Die Vektoren sind vor den Listen geschrieben (Feldstand 1): ein alter Kontakt
+    // geht auf und bekommt leere Listen.
+    const erwartet = { ...v.klartext, ...LEER };
+    expect(await kontaktOeffnen(v.chiffre_kk, s)).toEqual(erwartet);
+    expect(await kontaktOeffnen(v.chiffre_einwurf, s)).toEqual(erwartet);
   });
 
   it('meldet eine falsche Passphrase als solche', async () => {
@@ -60,7 +66,18 @@ describe('Rundlauf', () => {
   it('ein Kontakt mit fehlenden oder kaputten Feldern bleibt lesbar', () => {
     expect(klartextAus({ name: 5, lat: 'x', jahrestage: [{ bezeichnung: 1 }] })).toEqual({
       name: '', telefon: null, email: null, adresse: null, gruppe: null, notiz: null,
-      geburtstag: null, jahrestage: [], lat: null, lon: null, ort_genauigkeit: null,
+      geburtstag: null, jahrestage: [], lat: null, lon: null, ort_genauigkeit: null, ...LEER,
     });
+  });
+
+  it('Felder einer neueren App gehen beim Speichern nicht verloren', async () => {
+    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const { schluessel } = await kontaktTresorAnlegen(dek);
+    const klar = klartextAus({ name: 'Eva', firma: 'Werk', telefone: [{ art: 'mobil', wert: '0151' }, { art: 'quatsch', wert: '030' }] });
+    expect(klar.rest).toEqual({ firma: 'Werk' });
+    expect(klar.telefone).toEqual([{ art: 'mobil', wert: '0151' }, { art: 'sonst', wert: '030' }]);
+    const roh = await chiffreOeffnen<Record<string, unknown>>(await kontaktVerschluesseln(klar, schluessel), schluessel);
+    expect(roh.firma).toBe('Werk');
+    expect('rest' in roh).toBe(false);
   });
 });

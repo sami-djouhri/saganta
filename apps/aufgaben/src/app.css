@@ -4,7 +4,7 @@
 /* Versal-Beschriftung in Mono wie an einem Bedienfeld („ZUERST", „OHNE FRIST"). */
 .feldkopf {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem; /* 12 px, unterste Hausstufe */
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -14,8 +14,8 @@
 /* Tagesring: --p ist der Anteil erledigter (0 bis 100%). */
 .tagesring {
   --p: 0%;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   flex: none;
   border-radius: 9999px;
   background: conic-gradient(rgb(var(--saganta-akzent)) var(--p), rgb(var(--saganta-surface-2)) 0);

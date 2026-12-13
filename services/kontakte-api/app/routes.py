@@ -6,20 +6,25 @@ from datetime import date, datetime, timedelta
 import httpx
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete, func, or_, select
+import base64
+import binascii
+import secrets
+
+from sqlalchemy import String, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from saganta_dienst.suchmuster import ESCAPE, enthaelt
 
-from . import abgleich, kalender, orte, sicht
+from . import abgleich, kalender, mehrfach, orte, sicht
 from .auth import Me, verify_jwt
 from .config import settings
 from .db import get_db
-from .krypto import chiffre_pruefen
+from .krypto import chiffre_pruefen, einwerfen
 from .models import Kontakt, jetzt
 from .schemas import (
     Anstehend,
+    Bild,
     Fundtermin,
     KLARTEXT_FELDER,
     KontaktAenderung,
@@ -56,6 +61,19 @@ def _verschluesselt_setzen(db: Session, me: Me, k: Kontakt, chiffre: str) -> Non
                             "Kein Kontakt-Tresor: erst entsperren, dann verschluesselt speichern.")
     k.chiffre = chiffre_pruefen(chiffre)
     sicht.klartext_leeren(k)
+
+
+def _stand_pruefen(k: Kontakt, stand: int | None) -> None:
+    """Ein Client mit aelterem Stand der Felder ueberschreibt kein neueres Chiffrat.
+
+    Der Dienst sieht nicht hinein; ein Client, der die Listen nicht kennt,
+    haette sie beim Entschluesseln verworfen und verschluesselte jetzt ohne sie.
+    """
+    stand = stand or 1
+    if (k.felder_stand or 1) > stand:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Der Kontakt hat Felder, die diese App nicht kennt; bitte die App aktualisieren.")
+    k.felder_stand = max(stand, k.felder_stand or 1)
 
 
 def _json_felder(daten: dict) -> dict:
@@ -136,6 +154,8 @@ def liste(
             func.coalesce(Kontakt.telefon, "").like(muster, escape=ESCAPE),
             func.lower(func.coalesce(Kontakt.adresse, "")).like(muster, escape=ESCAPE),
             func.lower(func.coalesce(Kontakt.gruppe, "")).like(muster, escape=ESCAPE),
+            *(func.lower(func.coalesce(cast(spalte, String), "")).like(muster, escape=ESCAPE)
+              for spalte in (Kontakt.telefone, Kontakt.emails, Kontakt.adressen)),
         ))
     kontakte = db.scalars(q.order_by(func.lower(Kontakt.name))).all()
     return KontaktListe(
@@ -164,11 +184,13 @@ def anlegen(
     tresor = sicht.tresor_von(db, me.sub)
     if daten.chiffre is not None:
         k = Kontakt(owner_sub=me.sub, name="", herkunft=daten.herkunft, termine=felder["termine"],
-                    spiegel=felder["spiegel"])
+                    spiegel=felder["spiegel"], felder_stand=daten.felder_stand or 1)
         _verschluesselt_setzen(db, me, k, daten.chiffre)
     else:
         k = Kontakt(owner_sub=me.sub, **{f: w for f, w in felder.items()
-                                         if f not in ("lat", "lon", "chiffre", "spiegel")})
+                                         if f not in ("lat", "lon", "chiffre", "spiegel", "felder_stand")})
+        k.felder_stand = daten.felder_stand or 1
+        mehrfach.angleichen(k, {f: felder[f] for f in daten.model_fields_set if f in felder})
         if tresor is not None:
             # Klartext von einem aelteren Client: sofort versiegeln. Die
             # Adresssuche entfaellt, die Adresse soll den Dienst nicht beschaeftigen.
@@ -216,6 +238,7 @@ def aendern(
     if "chiffre" in gesetzt:
         if gesetzt["chiffre"] is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "chiffre laesst sich nicht leeren")
+        _stand_pruefen(k, gesetzt.get("felder_stand"))
         _verschluesselt_setzen(db, me, k, gesetzt["chiffre"])
         k.spiegel = gesetzt.get("spiegel", k.spiegel)
         if "termine" in gesetzt:
@@ -230,15 +253,81 @@ def aendern(
                             "Der Kontakt ist verschluesselt; bitte die App aktualisieren.")
     if "name" in gesetzt and not gesetzt["name"]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Name darf nicht leer sein")
-    adresse_neu = "adresse" in gesetzt and gesetzt["adresse"] != k.adresse
+    adresse_vorher = k.adresse
     for feld, wert in gesetzt.items():
-        if feld not in ("lat", "lon"):
+        if feld not in ("lat", "lon", "felder_stand"):
             setattr(k, feld, wert)
-    _ort_setzen(k, gesetzt, adresse_neu)
+    if "felder_stand" in gesetzt:
+        k.felder_stand = max(gesetzt["felder_stand"] or 1, k.felder_stand or 1)
+    mehrfach.angleichen(k, gesetzt)
+    _ort_setzen(k, gesetzt, adresse_neu=k.adresse != adresse_vorher)
     db.commit()
     db.refresh(k)
     if _KALENDER_FELDER & gesetzt.keys():
         abgleich.abgleichen(db, me)
+    return k
+
+
+#: Groesse eines offenen Profilbilds nach dem Dekodieren. Die Geraete schicken
+#: eine Kante von 256 px, das sind als JPEG um 20 KB.
+_BILD_MAX_BYTES = 280_000
+
+
+def _bild_pruefen(b64: str) -> str:
+    try:
+        roh = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Bild ist kein Base64") from exc
+    if len(roh) > _BILD_MAX_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Bild zu gross")
+    if not (roh.startswith(b"\xff\xd8\xff") or roh.startswith(b"\x89PNG\r\n\x1a\n")):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "nur JPEG oder PNG")
+    return b64
+
+
+@router.get("/kontakte/{kontakt_id}/bild", response_model=Bild)
+def bild_lesen(kontakt_id: str, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)) -> Bild:
+    """Das Profilbild: offen als ``bild`` oder verschluesselt als ``chiffre``."""
+    k = _eigener(db, me, kontakt_id)
+    if not k.bild:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Kein Bild")
+    if sicht.bild_ist_chiffre(k.bild):
+        return Bild(chiffre=k.bild)
+    return Bild(bild=k.bild)
+
+
+@router.put("/kontakte/{kontakt_id}/bild", response_model=KontaktAus)
+def bild_setzen(
+    kontakt_id: str, daten: Bild, me: Me = Depends(verify_jwt), db: Session = Depends(get_db),
+) -> Kontakt:
+    """Ein Bild setzen. Wie beim Kontakt: mit Tresor liegt nichts offen.
+
+    Ein offenes Bild an einem Konto mit Tresor wird sofort versiegelt; ein
+    Chiffrat ohne Tresor waere unlesbar und wird abgelehnt.
+    """
+    k = _eigener(db, me, kontakt_id)
+    tresor = sicht.tresor_von(db, me.sub)
+    if daten.chiffre is not None:
+        if tresor is None:
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                "Kein Kontakt-Tresor: erst entsperren, dann verschluesselt speichern.")
+        k.bild = chiffre_pruefen(daten.chiffre, max_laenge=600_000)
+    else:
+        b64 = _bild_pruefen(daten.bild or "")
+        k.bild = einwerfen(tresor.einwurf_pub, {sicht.BILD_FELD: b64}) if tresor is not None else b64
+    k.bild_stand = secrets.token_hex(6)
+    db.commit()
+    db.refresh(k)
+    return k
+
+
+@router.delete("/kontakte/{kontakt_id}/bild", response_model=KontaktAus)
+def bild_loeschen(kontakt_id: str, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)) -> Kontakt:
+    k = _eigener(db, me, kontakt_id)
+    k.bild = None
+    k.bild_stand = None
+    db.commit()
+    db.refresh(k)
     return k
 
 
@@ -364,6 +453,28 @@ def kontakte_am_termin(ref: str, me: Me = Depends(verify_jwt), db: Session = Dep
         if any(isinstance(t, dict) and t.get("ref") == ref for t in k.termine or []):
             privat = k.chiffre is not None
             ergebnis.append(KontaktVerweis(id=k.id, privat=privat, name="" if privat else k.name))
+    return ergebnis
+
+
+@router.get("/verweise/termine", response_model=dict[str, list[KontaktVerweis]])
+def kontakte_an_terminen(me: Me = Depends(verify_jwt), db: Session = Depends(get_db)) -> dict[str, list[KontaktVerweis]]:
+    """Alle Terminverweise des Kontos in einem Aufruf, fuer die Wochenansicht.
+
+    Nur Termine, an denen wirklich ein Kontakt haengt: die meisten Termine
+    haben keinen, und der Kalender soll fuer sie nichts anzeigen und nichts
+    fragen. Ein Aufruf je Ansicht statt einer je Termin. Den Abgleich mit den
+    sichtbaren Terminen macht der Kalender, weil nur er weiss, ob ein Termin
+    eine Serie ist (Kennung ``basis::datum``).
+    """
+    ergebnis: dict[str, list[KontaktVerweis]] = {}
+    for k in db.scalars(select(Kontakt).where(
+        Kontakt.owner_sub == me.sub, Kontakt.geloescht_am.is_(None), Kontakt.termine.is_not(None),
+    ).order_by(Kontakt.id)):
+        privat = k.chiffre is not None
+        verweis = KontaktVerweis(id=k.id, privat=privat, name="" if privat else k.name)
+        refs = {t.get("ref") for t in k.termine or [] if isinstance(t, dict)}
+        for ref in sorted(r for r in refs if isinstance(r, str) and r):
+            ergebnis.setdefault(ref, []).append(verweis)
     return ergebnis
 
 

@@ -94,6 +94,7 @@ _NACHZUZIEHEN: dict[str, list[tuple[str, str]]] = {
         ("chiffre", "TEXT"),
         ("herkunft", "VARCHAR(60)"),
         ("lebensdauer", "VARCHAR(20) NOT NULL DEFAULT 'dauerhaft'"),
+        ("anlege_schluessel", "VARCHAR(64)"),
     ],
     "anhaenge": [("chiffriert", "BOOLEAN NOT NULL DEFAULT 0"), ("meta_chiffre", "TEXT")],
     "notiz_staende": [("chiffre", "TEXT")],
@@ -111,6 +112,12 @@ def _spalten_nachziehen() -> None:
             for name, ddl in spalten:
                 if name not in da:
                     conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN {name} {ddl}"))
+        # create_all legt den Index nur mit einer neuen Tabelle an. NULL zaehlt
+        # in SQLite nicht als gleich, Notizen ohne Schluessel stoeren also nicht.
+        if "notizen" in tabellen:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_notizen_anlege_schluessel"
+                " ON notizen (owner_sub, anlege_schluessel)"))
 
 
 def init_db() -> None:

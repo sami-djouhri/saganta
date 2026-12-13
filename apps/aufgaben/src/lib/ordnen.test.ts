@@ -16,6 +16,7 @@ import {
   pool,
   projekteAus,
   nameAusSlug,
+  liegtSeit,
   tagePlus,
   tagesGruppen,
   tagesLast,
@@ -215,6 +216,19 @@ describe('tagesLast', () => {
       a({ id: 'erledigt', due_date: HEUTE, estimated_minutes: 90, completed: true }),
     ];
     expect(tagesLast(alle, HEUTE)).toEqual({ minuten: 75, ohneDauer: 1 });
+  });
+});
+
+describe('liegtSeit', () => {
+  it('zaehlt Tage ab dem Anlagedatum, auch ueber die Zeitumstellung', () => {
+    expect(liegtSeit('2026-11-05T15:06:00.123+00:00', '2026-12-12')).toBe(37);
+    expect(liegtSeit('2026-10-20T23:30:00', '2026-10-27')).toBe(7);
+    expect(liegtSeit('2026-12-12T08:00:00', '2026-12-12')).toBe(0);
+  });
+
+  it('ohne Anlagedatum null', () => {
+    expect(liegtSeit(null, '2026-12-12')).toBeNull();
+    expect(liegtSeit(undefined, '2026-12-12')).toBeNull();
   });
 });
 

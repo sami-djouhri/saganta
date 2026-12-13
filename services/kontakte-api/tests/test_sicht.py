@@ -277,6 +277,33 @@ def test_verweise_am_termin_nennen_keinen_privaten_namen(kal, client, kopf, kopf
         {"id": offen["id"], "privat": False, "name": "Gerd"}]
 
 
+def test_verweise_aller_termine_in_einem_aufruf(kal, client, kopf, kopf_zwei, geraet):
+    """Sammelabruf fuer die Wochenansicht: nur verknuepfte Termine, je Konto."""
+    assert client.get("/api/verweise/termine", headers=kopf_zwei).json() == {}
+    gerd = client.post("/api/kontakte", json={"name": "Gerd", "termine": [{"ref": "t-1"}, {"ref": "t-1"}]},
+                       headers=kopf_zwei).json()
+    ida = client.post("/api/kontakte", json={"name": "Ida", "termine": [{"ref": "t-1"}, {"ref": "t-2"}]},
+                      headers=kopf_zwei).json()
+    client.post("/api/kontakte", json={"name": "Ohne"}, headers=kopf_zwei)
+    weg = client.post("/api/kontakte", json={"name": "Weg", "termine": [{"ref": "t-3"}]},
+                      headers=kopf_zwei).json()
+    assert client.delete(f"/api/kontakte/{weg['id']}", headers=kopf_zwei).status_code < 300
+    _einrichten(client, kopf, geraet)
+    privat = client.post("/api/kontakte", json={"chiffre": geraet.verschluesseln(name="Hanna"),
+                                                "termine": [{"ref": "t-1"}, {"ref": "s::2027-01-05"}]},
+                         headers=kopf).json()
+
+    erg = client.get("/api/verweise/termine", headers=kopf_zwei).json()
+    assert set(erg) == {"t-1", "t-2"}
+    assert sorted(v["name"] for v in erg["t-1"]) == ["Gerd", "Ida"]
+    assert {v["id"] for v in erg["t-1"]} == {gerd["id"], ida["id"]}
+    assert erg["t-2"] == [{"id": ida["id"], "privat": False, "name": "Ida"}]
+    assert client.get("/api/verweise/termine", headers=kopf).json() == {
+        "t-1": [{"id": privat["id"], "privat": True, "name": ""}],
+        "s::2027-01-05": [{"id": privat["id"], "privat": True, "name": ""}],
+    }
+
+
 def test_kontotabellen_kennen_den_tresor():
     from app.konto import PLAN
 

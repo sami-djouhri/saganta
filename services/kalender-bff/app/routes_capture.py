@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
+from .routes_aufgaben import aufgabe_anlegen, aufgabe_aus_kalender
 from .upstream import authed_kalender_client
 
 router = APIRouter()
@@ -46,7 +47,20 @@ async def parse(data: CaptureParseIn, me: Me = CurrentUser) -> dict:
 
 @router.post("/api/capture/commit", status_code=201)
 async def commit(data: CaptureCommitIn, me: Me = CurrentUser) -> dict:
-    """Vorschlag verbindlich als Termin/Aufgabe anlegen."""
+    """Vorschlag verbindlich als Termin/Aufgabe anlegen.
+
+    Eine Aufgabe geht seit 2026-12-12 an den Aufgaben-Dienst, nicht mehr an
+    den Kalender: dessen Todo-Tabelle liest seit dem Umzug (03.11.) niemand,
+    die erfasste Aufgabe war danach verschwunden. Termine bleiben im Kalender.
+    Die Antwortform bleibt die alte (`type`, `id`, `title`, `due_date`).
+    """
+    if data.type == "todo":
+        neu = await aufgabe_anlegen(me, aufgabe_aus_kalender(
+            titel=data.title, tag=data.date, uhrzeit=data.start_time,
+            bis=data.end_time, dauer_min=data.dauer_min,
+        ))
+        return {"type": "todo", "id": neu.get("id"), "title": neu.get("titel", data.title),
+                "due_date": neu.get("faellig")}
     async with authed_kalender_client() as client:
         try:
             r = await client.post(

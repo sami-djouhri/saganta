@@ -24,6 +24,15 @@ def test_anlegen_mit_nur_titel_liegt_im_vorrat(client, kopf):
     assert [x["id"] for x in client.get("/api/aufgaben", headers=kopf).json()] == [a["id"]]
 
 
+def test_erstellt_am_wird_ausgeliefert_und_bleibt_beim_aendern(client, kopf):
+    """Das Alter einer Aufgabe muss lesbar sein; geaendert_am springt bei jeder Notiz."""
+    a = _neu(client, kopf)
+    assert a["erstellt_am"]
+    b = client.put(f"/api/aufgaben/{a['id']}", json={"notiz": "Stand nachgetragen"}, headers=kopf).json()
+    assert b["erstellt_am"] == a["erstellt_am"]
+    assert client.get("/api/aufgaben", headers=kopf).json()[0]["erstellt_am"] == a["erstellt_am"]
+
+
 def test_leerer_titel_und_vierte_prioritaet_werden_abgelehnt(client, kopf):
     assert client.post("/api/aufgaben", json={"titel": "   "}, headers=kopf).status_code == 422
     assert client.post("/api/aufgaben", json={"titel": "x", "prioritaet": "dringend"}, headers=kopf).status_code == 422

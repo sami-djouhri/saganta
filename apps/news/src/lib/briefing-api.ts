@@ -88,6 +88,16 @@ export interface BriefingContent {
   item_count: number;
   spoken_text: string;
   weather?: BriefingWeather | null;
+  /** Die Abschnitte des Tons (`services/abschnitte.py`), fuer Sprungmarken. */
+  abschnitte?: BriefingAbschnitt[];
+}
+/** Ein Abschnitt des Briefings; `dauer_s` null heisst: ohne Ton, nicht in der Datei am Stueck. */
+export interface BriefingAbschnitt {
+  nr: number;
+  art?: string | null;
+  titel?: string | null;
+  text?: string | null;
+  dauer_s?: number | null;
 }
 /** Ein Eintrag der Archiv-Liste (GET /history). */
 export interface BriefingSummary {

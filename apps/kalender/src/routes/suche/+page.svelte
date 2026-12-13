@@ -37,7 +37,7 @@
   );
 </script>
 
-<svelte:head><title>Suche · Kalender</title></svelte:head>
+<svelte:head><title>Suche · Saganta Kalender</title></svelte:head>
 
 <section class="mx-auto max-w-2xl space-y-6 px-4 py-6">
   <header class="flex items-center justify-between gap-3">

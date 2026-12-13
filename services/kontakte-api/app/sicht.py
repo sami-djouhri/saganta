@@ -33,7 +33,11 @@ from .models import Kontakt, KontaktTresor
 KLARTEXT_FELDER = (
     "name", "telefon", "email", "adresse", "gruppe", "notiz",
     "geburtstag", "jahrestage", "lat", "lon", "ort_genauigkeit",
+    "telefone", "emails", "adressen", "links", "beziehungen",
 )
+
+#: Was neben den Kontakt-Feldern im Chiffrat eines Profilbilds steht.
+BILD_FELD = "bild"
 
 
 def tresor_von(db: Session, sub: str) -> KontaktTresor | None:
@@ -77,6 +81,11 @@ def klartext_von(k: Kontakt) -> dict:
         "lat": k.lat,
         "lon": k.lon,
         "ort_genauigkeit": k.ort_genauigkeit,
+        "telefone": list(k.telefone or []),
+        "emails": list(k.emails or []),
+        "adressen": list(k.adressen or []),
+        "links": list(k.links or []),
+        "beziehungen": list(k.beziehungen or []),
     }
 
 
@@ -87,6 +96,17 @@ def klartext_leeren(k: Kontakt) -> None:
     k.jahrestage = None
     k.lat = k.lon = None
     k.ort_stand = k.ort_genauigkeit = None
+    k.telefone = k.emails = k.adressen = k.links = k.beziehungen = None
+
+
+def bild_ist_chiffre(bild: str | None) -> bool:
+    """Ein Chiffrat ist JSON, ein offenes Bild reines Base64 (beginnt nie mit ``{``)."""
+    return bool(bild) and bild.lstrip().startswith("{")
+
+
+def bild_versiegeln(k: Kontakt, pub: str) -> None:
+    if k.bild and not bild_ist_chiffre(k.bild):
+        k.bild = einwerfen(pub, {BILD_FELD: k.bild})
 
 
 def versiegeln(k: Kontakt, pub: str) -> None:
@@ -97,6 +117,7 @@ def versiegeln(k: Kontakt, pub: str) -> None:
     k.spiegel = spiegel_aus(k.geburtstag, k.jahrestage)
     k.chiffre = einwerfen(pub, klartext_von(k))
     klartext_leeren(k)
+    bild_versiegeln(k, pub)
     # Das ORM wuerde ``geaendert_am`` per onupdate neu setzen; der Kontakt hat
     # sich fuer den Menschen aber nicht geaendert.
     k.geaendert_am = vorher

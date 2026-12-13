@@ -261,11 +261,16 @@
           </label>
           <label class="block space-y-1">
             <span class="text-xs uppercase tracking-wider text-muted">Anstrengung</span>
+            <!-- Leer heisst seit 2026-12-12 „vorbelegt“: der Dienst schaetzt aus Titel und Dauer. -->
             <select
               name="energie"
               class="w-full rounded-md border border-border-stark bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent-500"
             >
-              <option value="">egal</option>
+              <option value=""
+                >{aufgabe.energie_vorbelegt
+                  ? `vorbelegt: ${ENERGIE_STIL[aufgabe.energie_vorbelegt]?.label}`
+                  : 'vorbelegt'}</option
+              >
               {#each ENERGIEN as e (e)}
                 <option value={e} selected={aufgabe.energy_required === e}
                   >{ENERGIE_STIL[e]?.label}</option

@@ -81,6 +81,7 @@ mit JSON-Schema; die Fassung steht in `scripts/assistent-messen.py` (`SCHEMA`,
 | `tagestyp_setzen` / `urlaub_bereich` | `typ`, Tag(e) aus dem Ausschnitt; steuert den Wecker, Karte trägt einen Hinweis |
 | `tag_planen` | Planer verteilt offene Aufgaben in freie Zeit |
 | `ziel_anlegen` | Tag aus dem Ausschnitt (noch nicht gemessen) |
+| `pause_aktion` | seit 2026-12-12, **ohne Modell**: „ich rauche gerade“ / „kurze Pause“ erkennt `routes_chat.absicht` vor dem Modell, der Kalender legt den Pausenblock an (`/api/zeit/pause`, verlängert oder verschiebt die betroffene Sitzung). Karten je Folgeknopf (`aktion`: `verlaengern`, `schieben` mit `sitzung_id`+`minuten`, `timer_anhalten`); die App führt sie über `POST /api/chat/aktion` aus, nicht über einen eigenen Schreibweg |
 
 ## Antwort an die App
 

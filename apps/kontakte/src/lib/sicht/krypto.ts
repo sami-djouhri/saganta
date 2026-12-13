@@ -1,3 +1,16 @@
+import {
+  adressenAus,
+  beziehungenAus,
+  emailsAus,
+  linksAus,
+  telefoneAus,
+  type AdressArt,
+  type Beziehung,
+  type Eintrag,
+  type MailArt,
+  type TelefonArt,
+  type Verweis,
+} from '$lib/mehrfach';
 
 const KDF_NAME = 'PBKDF2-SHA256';
 const EINWURF_INFO = new TextEncoder().encode('saganta-kontakte-einwurf-v1');
@@ -185,6 +198,7 @@ export interface Jahrestag {
   datum: string;
 }
 
+
 /** Inhalt eines Kontakts, so wie er verschlüsselt wird (Felder wie `sicht.KLARTEXT_FELDER`). */
 export interface KontaktKlartext {
   name: string;
@@ -198,7 +212,23 @@ export interface KontaktKlartext {
   lat: number | null;
   lon: number | null;
   ort_genauigkeit: string | null;
+  telefone: Eintrag<TelefonArt>[];
+  emails: Eintrag<MailArt>[];
+  adressen: Eintrag<AdressArt>[];
+  links: Verweis[];
+  beziehungen: Beziehung[];
+  /**
+   * Felder im Chiffrat, die dieses Web nicht kennt (von einer neueren App).
+   * Sie gehen beim Speichern unverändert wieder hinein, statt still zu verschwinden.
+   */
+  rest?: Record<string, unknown>;
 }
+
+/** Was `klartextAus` selbst liest; alles andere landet in `rest`. */
+const BEKANNT = new Set([
+  'name', 'telefon', 'email', 'adresse', 'gruppe', 'notiz', 'geburtstag', 'jahrestage', 'lat', 'lon',
+  'ort_genauigkeit', 'telefone', 'emails', 'adressen', 'links', 'beziehungen',
+]);
 
 interface ChiffreForm {
   v: number;
@@ -259,7 +289,19 @@ export function klartextAus(d: Record<string, unknown>): KontaktKlartext {
     lat: zahl(d.lat),
     lon: zahl(d.lon),
     ort_genauigkeit: text(d.ort_genauigkeit),
+    telefone: telefoneAus(d.telefone),
+    emails: emailsAus(d.emails),
+    adressen: adressenAus(d.adressen),
+    links: linksAus(d.links),
+    beziehungen: beziehungenAus(d.beziehungen),
+    ...restAus(d),
   };
+}
+
+function restAus(d: Record<string, unknown>): { rest?: Record<string, unknown> } {
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d)) if (!BEKANNT.has(k)) rest[k] = v;
+  return Object.keys(rest).length ? { rest } : {};
 }
 
 export async function kontaktOeffnen(chiffre: string, s: Schluessel): Promise<KontaktKlartext> {
@@ -281,5 +323,7 @@ export async function chiffreSchreiben(klar: unknown, s: Schluessel): Promise<st
 }
 
 export function kontaktVerschluesseln(klar: KontaktKlartext, s: Schluessel): Promise<string> {
-  return chiffreSchreiben(klar, s);
+  const { rest, ...felder } = klar;
+  // Unbekanntes zuerst, damit kein fremdes Feld ein eigenes überschreibt.
+  return chiffreSchreiben({ ...(rest ?? {}), ...felder }, s);
 }

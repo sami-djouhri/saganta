@@ -88,18 +88,22 @@
           Ohne Kapazitätsdeckel: der gilt nur mit dem Check-in des Tages.
         </p>
       {/if}
+      <p class="mt-1 text-xs text-muted">Haken weg bei allem, was heute nicht dran ist. Eingeplant wird nur das Angehakte.</p>
       <ul class="mt-2 space-y-1.5">
         {#each geplant as s (s.todo_id)}
           <li class="text-sm">
-            <span class="flex items-baseline gap-2">
+            <label class="flex items-baseline gap-2">
+              <!-- „Das nehm ich heute“: haengt per form-Attribut am Festlegen-Formular. -->
+              <input type="checkbox" name="nur" value={s.todo_id} checked form="plan-festlegen"
+                class="translate-y-0.5 accent-[var(--color-akzent)]" />
               <span class="font-mono text-xs text-akzent"
                 >{uhrzeit(s.start)}{s.end ? `–${uhrzeit(s.end)}` : ''}</span
               >
               <span class="min-w-0 flex-1">{s.title}</span>
               {#if s.minutes}<span class="shrink-0 text-xs text-muted">{dauer(s.minutes)}</span>{/if}
-            </span>
+            </label>
             {#if s.reason}
-              <span class="ml-[3.6rem] block text-xs text-muted">{s.reason}</span>
+              <span class="ml-[5rem] block text-xs text-muted">{s.reason}</span>
             {/if}
           </li>
         {/each}
@@ -119,10 +123,11 @@
 
     <div class="mt-3 flex flex-wrap gap-2">
       {#if geplant.length > 0}
-        <form method="POST" action="?/planen" use:enhance>
+        <form id="plan-festlegen" method="POST" action="?/planen" use:enhance>
           <input type="hidden" name="datum" value={planTag} />
           <input type="hidden" name="festlegen" value="true" />
-          <Button type="submit" variant="primary">So einplanen</Button>
+          <input type="hidden" name="auswahl" value="1" />
+          <Button type="submit" variant="primary">Gewählte einplanen</Button>
         </form>
       {/if}
       <!-- Verwerfen ist ein gewoehnlicher Seitenaufruf, kein Zustand im Browser:

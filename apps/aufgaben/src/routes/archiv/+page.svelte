@@ -43,7 +43,7 @@
   );
 </script>
 
-<svelte:head><title>Erledigt · Aufgaben</title></svelte:head>
+<svelte:head><title>Erledigt · Saganta Aufgaben</title></svelte:head>
 
 <div class="space-y-5">
   <header class="flex flex-wrap items-end justify-between gap-3">

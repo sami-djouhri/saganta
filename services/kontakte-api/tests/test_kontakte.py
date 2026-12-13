@@ -199,3 +199,14 @@ def test_geloeschter_telefonkontakt_kehrt_nicht_zurueck(kal, client, kopf):
 def test_herkunft_kalender_und_unsinn_abgelehnt(kal, client, kopf):
     for h in ("kalender:123", "app:XYZ", "telefon:", "app:" + "a" * 60):
         assert client.post("/api/kontakte", json={"name": "E", "herkunft": h}, headers=kopf).status_code == 422, h
+
+
+def test_abgleich_schickt_einen_wachsenden_stand(kal, client, kopf):
+    """Der Kalender verwirft aeltere Vollabgleiche; dafuer muss der Stand wachsen."""
+    gesehen, _ = kal
+    k = client.post("/api/kontakte", json={"name": "Anna", "geburtstag": "1990-03-10"}, headers=kopf).json()
+    client.patch(f"/api/kontakte/{k['id']}", json={"geburtstag": "1990-03-11"}, headers=kopf)
+    staende = [j["stand"] for _, m, p, j in gesehen if (m, p) == ("PUT", "/api/contacts/abgleich")]
+    assert len(staende) >= 2
+    assert all(isinstance(s, int) for s in staende)
+    assert staende == sorted(staende) and staende[0] < staende[-1]

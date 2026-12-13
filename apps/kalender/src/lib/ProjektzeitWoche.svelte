@@ -27,7 +27,7 @@
         <button
           type="button"
           onclick={() => onEinplanen(p)}
-          class="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-white/5 hover:text-text"
+          class="relative inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs before:absolute before:-inset-2 before:content-[''] text-muted hover:bg-white/5 hover:text-text"
           aria-label="Zeit für {p.name} einplanen"><Icon name="plus" size={14} /><span class="hidden sm:inline">Einplanen</span></button
         >
       </li>

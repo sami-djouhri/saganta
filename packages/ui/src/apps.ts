@@ -130,7 +130,7 @@ export const SAGANTA_APPS: SagantaApp[] = [
   },
   {
     id: 'news',
-    name: 'News',
+    name: 'Nachrichten',
     description: 'Nachrichtenquellen und das persönliche Briefing.',
     sub: 'news',
     icon: 'newspaper',
@@ -140,7 +140,7 @@ export const SAGANTA_APPS: SagantaApp[] = [
   },
   {
     id: 'projectdeck',
-    name: 'ProjectDeck',
+    name: 'Projekte',
     description: 'Projekte, Entscheidungen, Portfolio.',
     sub: 'projectdeck',
     nurHeim: true,

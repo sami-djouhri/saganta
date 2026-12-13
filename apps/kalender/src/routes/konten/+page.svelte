@@ -51,7 +51,7 @@
   }
 </script>
 
-<svelte:head><title>Urlaub & Zeitkonto · Kalender</title></svelte:head>
+<svelte:head><title>Urlaub & Zeitkonto · Saganta Kalender</title></svelte:head>
 
 <section class="mx-auto max-w-2xl space-y-6 px-4 py-6">
   <header class="flex items-center justify-between gap-3">
@@ -111,7 +111,7 @@
                     title={urlaubstage.has(tag) ? `Urlaub ${datum(tag)}` : undefined}
                     style={urlaubstage.has(tag) ? `background-color:${DAYTYPE_TINT.urlaub}` : ''}
                     class="grid aspect-square place-items-center rounded text-[10px] tabular-nums
-                      {tag === heute ? 'bg-accent-500 font-semibold text-accent-ink' : urlaubstage.has(tag) ? 'text-text font-medium' : i % 7 >= 5 ? 'text-muted/60' : 'text-muted'}"
+                      {tag === heute ? 'bg-accent-500 font-semibold text-accent-ink' : urlaubstage.has(tag) ? 'text-text font-medium' : i % 7 >= 5 ? 'text-muted/80' : 'text-muted'}"
                     >{Number(tag.slice(8, 10))}</span
                   >
                 {:else}

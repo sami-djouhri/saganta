@@ -54,6 +54,7 @@ _NACHZUZIEHEN: dict[str, list[tuple[str, str]]] = {
         ("unteraufgaben", "JSON"),
         ("turnus_tage", "INTEGER"),
         ("weitere_projekte", "JSON"),
+        ("anlege_schluessel", "VARCHAR(64)"),
     ],
     "listen": [
         ("vertraulich", "BOOLEAN NOT NULL DEFAULT 0"),
@@ -83,6 +84,9 @@ def _spalten_nachziehen() -> None:
             "CREATE INDEX IF NOT EXISTS ix_aufgaben_owner_projekt ON aufgaben (owner_sub, projekt)"))
         conn.execute(text(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_aufgaben_herkunft ON aufgaben (owner_sub, herkunft)"))
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_aufgaben_anlege_schluessel"
+            " ON aufgaben (owner_sub, anlege_schluessel)"))
 
 
 def init_db() -> None:

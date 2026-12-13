@@ -96,6 +96,12 @@ class NachbauHandler(BaseHTTPRequestHandler):
                 return
             return self._senden(200, {"range": abfrage, "events": [], "todos": [],
                                       "habits": [], "sessions": []})
+        if zerlegt.path == "/api/zeit/zustand":
+            return self._senden(200, {"jetzt": "2030-03-04T15:30", "zuhause": True,
+                                      "schlaf": {"schlaeft": False},
+                                      "pause": {"titel": "Rauchpause", "ende": "2030-03-04T15:32"},
+                                      "jetzt_dran": {"titel": "Lesen", "ende": "2030-03-04T16:05"},
+                                      "naechste": None, "timer": None})
         if zerlegt.path == "/api/day-type/week-schedule":
             if not self._pflicht(abfrage, ("week_start",)):
                 return
@@ -233,6 +239,12 @@ class NachbauHandler(BaseHTTPRequestHandler):
             return self._senden(200, {"woche": abfrage.get("week"), "arten": [], "ziele": []})
         if zerlegt.path == "/api/planung/lernziele":
             return self._senden(200, {"ziele": [], "kapazitaet_stunden_woche": 10.0, "abgeschlossen": []})
+        if zerlegt.path == "/api/dashboard":
+            return self._senden(200, {"todos": {
+                "overdue": [{"id": "a1", "title": "Steuer"}],
+                "today": [{"id": "a2", "title": "Paket"}, {"id": "a3", "title": "Brief"},
+                          {"id": "a4", "title": "Rad"}],
+            }})
         return self._senden(404, {"detail": "unbekannt"})
 
     def do_PATCH(self):  # noqa: N802
@@ -285,6 +297,21 @@ class NachbauHandler(BaseHTTPRequestHandler):
                 return self._senden(200, {"choices": [{"message": {"content": "  "}}]})
             return self._senden(200, {"choices": [{"message": {
                 "content": "Am Donnerstag ab 14:00 sind zwei Stunden frei."}}]})
+        if zerlegt.path == "/api/zeit/pause":
+            # Antwort wie `kalender/backend/pause.melden`: Lesen ohne Platz dahinter.
+            return self._senden(201, {
+                "pause": {"id": "p1", "art": rumpf.get("art"), "titel": "Rauchpause",
+                          "start": "2030-03-04T15:27", "ende": "2030-03-04T15:32", "doppelt": False},
+                "betroffen": [{"session_id": "s1", "titel": "Lesen", "aktion": "gekuerzt",
+                               "verloren_min": 5, "vorher": {}, "neu": None}],
+                "termine": [], "timer": None,
+                "naechste": {"session_id": "s2", "titel": "Gitarre", "start": "2030-03-04T16:00"},
+                "aktionen": [{"aktion": "schieben", "session_id": "s2", "minuten": 15,
+                              "text": "Gitarre um 15 min schieben"}],
+            })
+        if zerlegt.path == "/api/zeit/pause/aktion":
+            return self._senden(200, {"session_id": rumpf.get("session_id"), "titel": "Gitarre",
+                                      "vorher": "2030-03-04T16:00", "neu": "2030-03-04T16:15"})
         if zerlegt.path.startswith("/api/habits/sessions/"):
             return self._senden(200, {"ok": True, "action": rumpf.get("action")})
         if zerlegt.path.endswith("/truncate"):
@@ -365,6 +392,32 @@ class BffRoutenTest(unittest.TestCase):
         angekommen = self._abfrage_an("/api/planung/belegungen/aufgaben")
         self.assertEqual(angekommen["eintraege"][0]["id"], "a1")
         self.assertEqual(angekommen["eintraege"][0]["start"], "2026-11-14T13:00:00+01:00")
+
+    def test_faelligkeiten_reichen_die_ganze_liste_durch(self):
+        """Seit 2026-12-13: Fristen ohne Uhrzeit gehen denselben Weg wie die Belegungen."""
+        antwort = self.klient.put(
+            "/api/planung/faelligkeiten/aufgaben", headers=self.kopf,
+            json={"eintraege": [{"id": "a1", "titel": "Steuer", "faellig": "2026-12-10",
+                                 "prioritaet": "hoch", "dauer_min": 30}]})
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        e = self._abfrage_an("/api/planung/faelligkeiten/aufgaben")["eintraege"][0]
+        self.assertEqual((e["id"], e["faellig"], e["prioritaet"], e["ab"], e["energie"]),
+                         ("a1", "2026-12-10", "hoch", None, "mittel"))
+
+    def test_faelligkeiten_fremde_quelle_und_fremde_prioritaet(self):
+        for pfad, eintrag in (("fremd", {"id": "a", "faellig": "2026-12-10"}),
+                              ("aufgaben", {"id": "a", "faellig": "2026-12-10", "prioritaet": "dringend"})):
+            antwort = self.klient.put(f"/api/planung/faelligkeiten/{pfad}", headers=self.kopf,
+                                      json={"eintraege": [eintrag]})
+            self.assertEqual(antwort.status_code, 422, pfad)
+        self.assertEqual(GESEHEN, [])
+
+    def test_faellige_aufgaben_fuer_die_shell(self):
+        """Seit 2026-12-13: die Shell las /api/todos (leere Tabelle) und sah nie eine Aufgabe."""
+        antwort = self.klient.get("/api/aufgaben/faellig", headers=self.kopf)
+        self.assertEqual(antwort.status_code, 200, antwort.text)
+        self.assertEqual(antwort.json(), {"offen": 4, "ueberfaellig": 1,
+                                          "titel": ["Steuer", "Paket", "Brief"]})
 
     def test_belegungen_fremde_quelle_kommt_nicht_durch(self):
         antwort = self.klient.put(
@@ -492,6 +545,14 @@ class BffRoutenTest(unittest.TestCase):
         r = self.klient.put("/api/contacts/abgleich", json={"eintraege": eintraege}, headers=self.kopf)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._abfrage_an("/api/contacts/abgleich"), {"eintraege": eintraege})
+
+    def test_kontakte_abgleich_reicht_den_stand_durch(self):
+        eintraege = [{"id": "k-2", "name": "Bea", "birthday": "1991-04-02", "art": "geburtstag"}]
+        stand = 1765630000123456789
+        r = self.klient.put("/api/contacts/abgleich", json={"eintraege": eintraege, "stand": stand},
+                            headers=self.kopf)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._abfrage_an("/api/contacts/abgleich"), {"eintraege": eintraege, "stand": stand})
 
     def test_kontakte_schreiben_ist_umgezogen(self):
         for methode, pfad in (("post", "/api/contacts"), ("put", "/api/contacts/k-1")):
@@ -857,6 +918,17 @@ class BffRoutenTest(unittest.TestCase):
         rumpf = [d for m, p, d in GESEHEN if m == "POST" and p == "/api/events"][0]
         self.assertEqual(rumpf["recurrence_rule"], "FREQ=WEEKLY")
 
+    def test_anlege_schluessel_kommt_beim_anlegen_an(self):
+        """Die Warteschlange der App schickt ihn mit; fiele er hier weg, legte ein
+        wiederholter Auftrag nach abgerissener Antwort den Termin doppelt an."""
+        antwort = self.klient.post("/api/events", json={
+            "calendar_id": "k", "title": "Zahnarzt", "start": "2026-08-25T18:00:00",
+            "end": "2026-08-25T19:00:00", "anlege_schluessel": "auftrag-0001"},
+            headers=self.kopf)
+        self.assertEqual(antwort.status_code, 201, antwort.text)
+        rumpf = [d for m, p, d in GESEHEN if m == "POST" and p == "/api/events"][0]
+        self.assertEqual(rumpf["anlege_schluessel"], "auftrag-0001")
+
     def test_leere_wiederholung_entfernt_sie(self):
         self.klient.put("/api/events/serie-1",
                         json={"recurrence_rule": "", "wiederholung_aendern": True},
@@ -1202,21 +1274,6 @@ class BffRoutenTest(unittest.TestCase):
         )
         self.assertEqual(schlecht.status_code, 422)
 
-    def test_anlegen_behaelt_projekt_und_energie(self):
-        """Regression 2026-11-03: ``TodoIn`` kannte kein ``project_id``.
-
-        Pydantic verwarf das Feld still, die neue Aufgabe stand ohne Projekt da.
-        """
-        antwort = self.klient.post(
-            "/api/todos",
-            json={"title": "Reifen", "project_id": "p1", "energy_required": "low"},
-            headers=self.kopf,
-        )
-        self.assertEqual(antwort.status_code, 201, antwort.text)
-        hoch = self._abfrage_an("/api/todos")
-        self.assertEqual(hoch.get("project_id"), "p1")
-        self.assertEqual(hoch.get("energy_required"), "low")
-
     def test_vorschlag_fuer_fremde_aufgaben_reicht_alles_durch(self):
         antwort = self.klient.post("/api/assistant/vorschlag", headers=self.kopf, json={
             "date": "2026-11-04",
@@ -1443,3 +1500,62 @@ class ChatTest(unittest.TestCase):
     def test_ohne_anmeldung_kein_zugang(self):
         r = self.client.post("/api/chat", json={"frage": "Wann?"})
         self.assertIn(r.status_code, (401, 403), r.text)
+
+    def test_rauchen_handelt_ohne_modell(self):
+        # Auch ohne eingerichtetes Modell: die Meldung braucht keins.
+        self.settings.llm_gateway_url = ""
+        r = self.client.post("/api/chat", json={"frage": "ich rauche gerade eine"},
+                             headers=self._kopf())
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["absicht"], "pause")
+        self.assertIn("15:27 bis 15:32", d["antwort"])
+        self.assertIn("Lesen verliert dabei 5 Minuten", d["antwort"])
+        self.assertIn("Gitarre", d["antwort"])
+        self.assertEqual(d["aktionen"][0]["aktion"], "schieben")
+        rufe = [g for g in GESEHEN if g[1] == "/api/zeit/pause"]
+        self.assertEqual(rufe[0][2], {"art": "rauchen", "minuten": 5, "quelle": "chat"})
+        self.assertNotIn("/v1/chat/completions", [g[1] for g in GESEHEN])
+
+    def test_frage_nach_dem_rauchen_ist_keine_meldung(self):
+        self.client.post("/api/chat", json={"frage": "Wann habe ich heute geraucht?"},
+                         headers=self._kopf())
+        self.assertNotIn("/api/zeit/pause", [g[1] for g in GESEHEN])
+        self.assertIn("/v1/chat/completions", [g[1] for g in GESEHEN])
+
+    def test_modell_bekommt_lagebild_und_verlauf(self):
+        self.client.post("/api/chat", headers=self._kopf(), json={
+            "frage": "und danach?",
+            "verlauf": [{"rolle": "nutzer", "text": "was ist jetzt dran?"},
+                        {"rolle": "assistent", "text": "Lesen bis 16:05."}]})
+        rumpf = [g for g in GESEHEN if g[1] == "/v1/chat/completions"][0][2]
+        rollen = [m["role"] for m in rumpf["messages"]]
+        self.assertEqual(rollen, ["system", "user", "assistant", "user"])
+        self.assertIn("Rauchpause bis 15:32", rumpf["messages"][-1]["content"])
+
+    def test_aktion_schiebt_erst_auf_knopfdruck(self):
+        r = self.client.post("/api/chat/aktion", headers=self._kopf(),
+                             json={"aktion": "schieben", "session_id": "s2", "minuten": 15})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["antwort"], "Erledigt: Gitarre beginnt jetzt um 16:15.")
+        rufe = [g for g in GESEHEN if g[1] == "/api/zeit/pause/aktion"]
+        self.assertEqual(rufe[0][2], {"aktion": "schieben", "session_id": "s2", "minuten": 15})
+
+
+class AbsichtTest(unittest.TestCase):
+    """Die Muster allein: lieber eine Meldung verpassen als eine erfinden."""
+
+    def test_meldungen(self):
+        from app.routes_chat import absicht
+        for satz, art in [("ich rauche gerade", "rauchen"), ("Rauchpause", "rauchen"),
+                          ("geh eine rauchen, 10 min", "rauchen"), ("mach kurz Pause", "pause"),
+                          ("bin kurz weg", "pause")]:
+            self.assertEqual(absicht(satz)["art"], art, satz)
+        self.assertEqual(absicht("geh eine rauchen, 10 min")["minuten"], 10)
+        self.assertEqual(absicht("rauche 2 min")["minuten"], 5)
+
+    def test_keine_meldungen(self):
+        from app.routes_chat import absicht
+        for satz in ["wann habe ich geraucht?", "ich will aufhören zu rauchen",
+                     "ich rauche nicht mehr", "was steht heute an", "morgen rauche ich weniger"]:
+            self.assertIsNone(absicht(satz), satz)

@@ -60,7 +60,7 @@
     </Button>
   </div>
 {:else if tresor.zustand === 'offen'}
-  <div class="flex items-center justify-end gap-2 font-mono text-[0.68rem] text-muted">
+  <div class="flex items-center justify-end gap-2 font-mono text-[0.75rem] text-muted">
     <Icon name="key" size={12} /> entsperrt
     <button type="button" class="rounded px-1.5 py-0.5 hover:bg-surface-2 hover:text-text max-md:min-h-11" onclick={() => tresor.sperren()}>sperren</button>
   </div>

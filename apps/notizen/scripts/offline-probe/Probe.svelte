@@ -24,6 +24,8 @@
     knoten[k.b - 1]!.grad++;
   }
   const farben = new Map([[1, '#0891B2'], [2, '#D97706']]);
+  // Wie die Netz-Seite: Farbe je Notizbuch, sonst Akzent.
+  const farbe = (n: { notizbuch_id?: number | null }) => (n.notizbuch_id && farben.get(n.notizbuch_id)) || 'var(--color-akzent)';
   const fokus = Number(new URLSearchParams(location.search).get('fokus')) || null;
 
   let auswahl = $state<number | null>(null);
@@ -34,7 +36,7 @@
 
 <div class="mx-auto flex max-w-6xl flex-col gap-4 p-4">
   <div class="netz-flaeche h-[60vh] overflow-hidden rounded-lg border border-border-stark" data-probe="netz">
-    <NetzKarte {knoten} {kanten} {farben} {suche} {fokus} bind:auswahl />
+    <NetzKarte {knoten} {kanten} {farbe} {suche} {fokus} bind:auswahl />
   </div>
   <p data-probe="auswahl">Auswahl: {auswahl ?? '-'}</p>
   <div class="relative max-w-3xl" data-probe="editor">

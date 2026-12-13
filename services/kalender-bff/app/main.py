@@ -21,6 +21,7 @@ from .routes_tagesdecke import router as tagesdecke_router
 from .routes_tasks import router as tasks_router
 from .routes_zeit import router as zeit_router
 from .routes_aufgaben import router as aufgaben_router
+from .routes_kontakte import router as kontakte_router
 
 
 structlog.configure(processors=[structlog.processors.JSONRenderer()])
@@ -83,4 +84,5 @@ app.include_router(places_router, tags=["places"])
 app.include_router(tagesdecke_router, tags=["tagesdecke"])
 app.include_router(zeit_router, tags=["zeit"])
 app.include_router(aufgaben_router, tags=["aufgaben"])
+app.include_router(kontakte_router, tags=["kontakte"])
 app.include_router(papierkorb_router, tags=["papierkorb"])

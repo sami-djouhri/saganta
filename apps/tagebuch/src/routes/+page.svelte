@@ -59,7 +59,7 @@
 <svelte:window onkeydown={tasten} />
 
 <svelte:head>
-  <title>Tagebuch</title>
+  <title>Saganta Tagebuch</title>
 </svelte:head>
 
 {#if !data.tresorVorhanden}

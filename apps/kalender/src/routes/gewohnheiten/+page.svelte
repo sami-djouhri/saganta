@@ -10,7 +10,7 @@
   let { data, form }: Props = $props();
 </script>
 
-<svelte:head><title>Gewohnheiten · Kalender</title></svelte:head>
+<svelte:head><title>Gewohnheiten · Saganta Kalender</title></svelte:head>
 
 <section class="mx-auto max-w-2xl space-y-6 px-4 py-6">
   <header class="flex items-center justify-between gap-3">

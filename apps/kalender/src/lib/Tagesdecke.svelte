@@ -259,7 +259,7 @@
       <div class="flex items-center gap-1 text-xs">
         <button
           type="button"
-          class="rounded px-1.5 py-1 hover:bg-surface"
+          class="relative rounded px-1.5 py-1 before:absolute before:-inset-x-2.5 before:-inset-y-3 before:content-[''] hover:bg-surface"
           onclick={() => onTagWechsel(tagVerschieben(-1))}
           aria-label="Vorheriger Tag"
         >
@@ -268,7 +268,7 @@
         <span class="tabular-nums text-muted">{decke.datum}</span>
         <button
           type="button"
-          class="rounded px-1.5 py-1 hover:bg-surface"
+          class="relative rounded px-1.5 py-1 before:absolute before:-inset-x-2.5 before:-inset-y-3 before:content-[''] hover:bg-surface"
           onclick={() => onTagWechsel(tagVerschieben(1))}
           aria-label="Nächster Tag"
         >

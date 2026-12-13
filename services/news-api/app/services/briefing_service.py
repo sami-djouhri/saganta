@@ -8,6 +8,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 
 import structlog
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..briefing_models import BriefingProfile, DeliveryConfig, UserBriefing
@@ -31,7 +32,15 @@ def get_or_create_profile(db: Session, sub: str) -> BriefingProfile:
     if prof is None:
         prof = BriefingProfile(sub=sub, interests=list(tax.DEFAULT_INTERESTS))
         db.add(prof)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Paralleler Erstaufruf hat die Zeile eben angelegt: nehmen, nicht 500.
+            db.rollback()
+            vorhanden = db.get(BriefingProfile, sub)
+            if vorhanden is None:
+                raise
+            return vorhanden
         db.refresh(prof)
     return prof
 
@@ -69,7 +78,15 @@ def get_or_create_delivery(db: Session, sub: str) -> DeliveryConfig:
     if dc is None:
         dc = DeliveryConfig(sub=sub, feed_token=secrets.token_urlsafe(24))
         db.add(dc)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Paralleler Erstaufruf hat die Zeile eben angelegt: nehmen, nicht 500.
+            db.rollback()
+            vorhanden = db.get(DeliveryConfig, sub)
+            if vorhanden is None:
+                raise
+            return vorhanden
         db.refresh(dc)
     return dc
 

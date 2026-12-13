@@ -192,11 +192,14 @@
               ></span>
               <div class="min-w-0 flex-1">
                 {#if aufgaben.offen === 0}
-                  <span class="text-muted">Keine offenen Aufgaben</span>
+                  <span class="text-muted">Heute nichts fällig</span>
                 {:else}
                   <div>
                     <span class="font-medium">{aufgaben.offen}</span>
-                    <span class="text-muted">offene Aufgabe{aufgaben.offen > 1 ? 'n' : ''}</span>
+                    <span class="text-muted">fällige Aufgabe{aufgaben.offen > 1 ? 'n' : ''}</span>
+                    {#if aufgaben.ueberfaellig > 0}
+                      <span class="text-muted">· {aufgaben.ueberfaellig} überfällig</span>
+                    {/if}
                   </div>
                   {#if aufgaben.titel.length}
                     <ul class="mt-1 space-y-0.5 text-xs text-muted">

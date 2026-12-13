@@ -666,6 +666,31 @@ async def belegungen_abgleichen(
     return r.json() if r.content else {}
 
 
+class FaelligkeitIn(BaseModel):
+    id: str = Field(..., min_length=1, max_length=200)
+    titel: str = Field("", max_length=300)
+    faellig: _date
+    ab: _date | None = None
+    prioritaet: Literal["niedrig", "mittel", "hoch"] = "mittel"
+    energie: Literal["niedrig", "mittel", "hoch"] = "mittel"
+    dauer_min: int | None = Field(None, ge=1, le=1440)
+
+
+class FaelligkeitenIn(BaseModel):
+    eintraege: list[FaelligkeitIn] = Field(default_factory=list, max_length=500)
+
+
+@router.put("/api/planung/faelligkeiten/{quelle}")
+async def faelligkeiten_abgleichen(
+    data: FaelligkeitenIn,
+    quelle: str = Path(..., pattern=r"^aufgaben$"),
+    me: Me = CurrentUser,
+) -> dict:
+    rumpf = {"eintraege": [e.model_dump(mode="json") for e in data.eintraege]}
+    r = await upstream("PUT", f"/api/planung/faelligkeiten/{quelle}", json=rumpf, timeout=30)
+    return r.json() if r.content else {}
+
+
 class KonfliktSeite(BaseModel):
     art: str = Field(pattern=r"^(termin|sitzung|weg)$")
     id: str = Field(min_length=1, max_length=200)

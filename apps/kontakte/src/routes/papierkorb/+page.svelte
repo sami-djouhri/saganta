@@ -16,7 +16,7 @@
   const frisch = $derived(kontakte.find((k) => k.id === data.geloescht) ?? null);
 </script>
 
-<svelte:head><title>Papierkorb · Kontakte</title></svelte:head>
+<svelte:head><title>Papierkorb · Saganta Kontakte</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <header>

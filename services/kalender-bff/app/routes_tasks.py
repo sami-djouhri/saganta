@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
+from .routes_aufgaben import aufgabe_anlegen, aufgabe_aus_kalender
 from .upstream import upstream as _upstream
 
 router = APIRouter()
@@ -66,10 +67,51 @@ async def list_todos(
     return data if isinstance(data, list) else []
 
 
+@router.get("/api/aufgaben/faellig")
+async def faellige_aufgaben(me: Me = CurrentUser) -> dict:
+    """Ueberfaellige und heute faellige Aufgaben, fuer die Startseite der Shell.
+
+    Seit 2026-12-13. Die Shell las vorher ``/api/todos`` und damit die
+    Todo-Tabelle des Kalenders, die seit dem Umzug der Aufgaben (03.11.) leer
+    ist: die Startseite meldete immer „Keine offenen Aufgaben“. Die Fristen
+    meldet der Aufgaben-Dienst an den Kalender (``/api/planung/faelligkeiten``),
+    dessen Uebersicht sie hier liefert. Bewusst nur Faelliges: die ganze offene
+    Liste enthielte auch jede Projektaufgabe ohne Frist.
+    """
+    r = await _upstream("GET", "/api/dashboard")
+    todos = ((r.json() if r.content else {}) or {}).get("todos") or {}
+    ueber = todos.get("overdue") or []
+    heute = todos.get("today") or []
+    alle = [*ueber, *heute]
+    return {
+        "offen": len(alle),
+        "ueberfaellig": len(ueber),
+        "titel": [t.get("title") for t in alle[:3] if t.get("title")],
+    }
+
+
 @router.post("/api/todos", status_code=201)
 async def create_todo(data: TodoIn, me: Me = CurrentUser) -> dict:
-    r = await _upstream("POST", "/api/todos", json=data.model_dump(exclude_none=True))
-    return r.json() if r.content else {}
+    """Neue Aufgabe aus dem Kalender: geht an den Aufgaben-Dienst (seit 2026-12-12).
+
+    Vorher an `/api/todos` des nativen Kalenders, dessen Tabelle seit dem
+    Umzug (03.11.) niemand liest: die Aufgabe war in keiner Liste zu sehen.
+    Die Antwort hat die alte Todo-Form, weil die Kalender-App sie so liest.
+    ``project_id``/``goal_id`` (Kalender-Kennungen) gehen nicht mit.
+    """
+    neu = await aufgabe_anlegen(me, aufgabe_aus_kalender(
+        titel=data.title, tag=data.due_date, uhrzeit=data.due_time,
+        dauer_min=data.estimated_minutes, notiz=data.description,
+        prioritaet=data.priority, energie=data.energy_required,
+    ))
+    return {
+        "id": neu.get("id"), "title": neu.get("titel", data.title),
+        "description": neu.get("notiz"), "priority": neu.get("prioritaet", data.priority),
+        "due_date": neu.get("faellig"), "due_time": data.due_time,
+        "completed": False, "completed_at": None, "recurrence": None,
+        "project_id": None, "goal_id": None, "status": "open",
+        "scheduling_mode": "pool", "estimated_minutes": neu.get("dauer_min"),
+    }
 
 
 @router.post("/api/todos/{todo_id}/complete")

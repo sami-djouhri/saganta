@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Kontakt } from '$lib/typen';
 import { dienst, dienstCtx, ursache } from '$lib/server/dienst';
 import { kontaktAus } from '$lib/formular';
+import { FELDER_STAND } from '$lib/mehrfach';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {
@@ -19,7 +20,7 @@ export const actions: Actions = {
     if (!daten.name) return fail(400, { fehler: 'Ein Name fehlt.' });
     let neu: Kontakt;
     try {
-      neu = await dienst<Kontakt>(ctx, '/api/kontakte', fetch, { method: 'POST', json: daten });
+      neu = await dienst<Kontakt>(ctx, '/api/kontakte', fetch, { method: 'POST', json: { ...daten, felder_stand: FELDER_STAND } });
     } catch (err) {
       return fail(502, { fehler: ursache(err) });
     }

@@ -27,6 +27,7 @@ class EventIn(BaseModel):
     recurrence_rule: str | None = Field(default=None, max_length=500)
     activity_type: str | None = Field(default=None, pattern=r"^(lernen|sport|lesen|hobby|sonstige)$")
     projekt: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,119}$")
+    anlege_schluessel: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_.:-]+$")
 
 
 class EventPatch(BaseModel):

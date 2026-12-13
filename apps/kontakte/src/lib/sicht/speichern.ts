@@ -1,5 +1,6 @@
 import { kontaktAus } from '$lib/formular';
-import type { Kontakt } from '$lib/typen';
+import { FELDER_STAND } from '$lib/mehrfach';
+import type { Kontakt, TerminVerweis } from '$lib/typen';
 import { klartextZumSpeichern, spiegelAus, type KontaktSicht } from './kontakt';
 import { kontaktVerschluesseln, type KontaktKlartext } from './krypto';
 import { tresor } from './tresor.svelte';
@@ -33,15 +34,28 @@ async function ortSuchen(adresse: string): Promise<Pick<KontaktKlartext, 'lat' |
   }
 }
 
-/** Anlegen (`vorher = null`) oder aendern. Gibt den gespeicherten Kontakt zurueck. */
-export async function verschluesseltSpeichern(fd: FormData, vorher: KontaktSicht | null): Promise<Kontakt> {
+/**
+ * Anlegen (`vorher = null`) oder aendern. Gibt den gespeicherten Kontakt zurueck.
+ * `termine` setzt die Terminverweise mit (beim Zusammenfuehren zweier Kontakte);
+ * fehlt es, bleiben sie, wie sie sind.
+ */
+export async function verschluesseltSpeichern(
+  fd: FormData,
+  vorher: KontaktSicht | null,
+  termine?: TerminVerweis[],
+): Promise<Kontakt> {
   const schluessel = tresor.aktiv;
   if (!schluessel) throw new SpeichernFehler('Die Kontakte sind gesperrt. Bitte oben entsperren.');
   const felder = kontaktAus(fd);
   if (!felder.name) throw new SpeichernFehler('Ein Name fehlt.');
   const { klar, ortSuchen: suchen } = klartextZumSpeichern(felder, vorher);
   if (suchen && klar.adresse) Object.assign(klar, await ortSuchen(klar.adresse));
-  const rumpf = { chiffre: await kontaktVerschluesseln(klar, schluessel), spiegel: spiegelAus(klar) };
+  const rumpf = {
+    chiffre: await kontaktVerschluesseln(klar, schluessel),
+    spiegel: spiegelAus(klar),
+    felder_stand: FELDER_STAND,
+    ...(termine ? { termine } : {}),
+  };
   const r = await fetch(vorher ? `/api/kontakte/${encodeURIComponent(vorher.id)}` : '/api/kontakte', {
     method: vorher ? 'PATCH' : 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

@@ -30,7 +30,7 @@ export async function weiter(
 export function nurVerschluesselt(rumpf: unknown): Record<string, unknown> {
   const r = (rumpf ?? {}) as Record<string, unknown>;
   const aus: Record<string, unknown> = {};
-  for (const feld of ['chiffre', 'spiegel', 'termine', 'herkunft']) if (feld in r) aus[feld] = r[feld];
+  for (const feld of ['chiffre', 'spiegel', 'termine', 'herkunft', 'felder_stand']) if (feld in r) aus[feld] = r[feld];
   if (typeof aus.chiffre !== 'string') error(400, 'chiffre fehlt');
   return aus;
 }

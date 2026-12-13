@@ -121,7 +121,7 @@
   });
 </script>
 
-<svelte:head><title>Orte · Kalender</title></svelte:head>
+<svelte:head><title>Orte · Saganta Kalender</title></svelte:head>
 
 <section class="mx-auto max-w-2xl space-y-6">
   <header class="space-y-2">

@@ -1,6 +1,9 @@
 # Stufe erzeugt nur JS/CSS ohne Architektur: auf app-offload (x86) nativ statt unter QEMU bauen.
 FROM --platform=$BUILDPLATFORM node:24-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+# NODE_USE_ENV_PROXY: Node 24 laesst fetch (und damit corepack) die Proxy-Variablen sonst
+# liegen; auf app-offload geht der Weg nach draussen nur ueber den Squid (leitstand #32,
+# wie apps/projectdeck). Ohne gesetzten Proxy wirkungslos.
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NODE_USE_ENV_PROXY=1
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
 
 FROM base AS deps

@@ -95,7 +95,7 @@ VORLAGEN: list[AppVorlage] = [
     ),
     AppVorlage(
         id="news",
-        name="News",
+        name="Nachrichten",
         description="Nachrichtenquellen und das persoenliche Briefing.",
         sub="news",
         icon="newspaper",
@@ -127,7 +127,7 @@ VORLAGEN: list[AppVorlage] = [
     ),
     AppVorlage(
         id="projectdeck",
-        name="ProjectDeck",
+        name="Projekte",
         description="Projekte, Entscheidungen und Deadlines im Blick.",
         sub="projectdeck",
         nur_heim=True,
@@ -158,7 +158,7 @@ VORLAGEN: list[AppVorlage] = [
     ),
     AppVorlage(
         id="mealprep",
-        name="Mealprep",
+        name="MealPrep",
         description=(
             "Rezepte, Wochenplan, Makros. Erzeugt die Einkaufsliste aus Plan und Bestand."
         ),

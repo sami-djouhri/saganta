@@ -8,6 +8,7 @@ function kontakt(teil: Partial<Kontakt> = {}): Kontakt {
     id: 'k1', name: '', telefon: null, email: null, adresse: null, geburtstag: null, jahrestage: [],
     gruppe: null, termine: [], notiz: null, herkunft: null, lat: null, lon: null, ort_stand: null,
     ort_genauigkeit: null, chiffre: '{"v":1}', spiegel: [], privat: true, geloescht_am: null,
+    telefone: [], emails: [], adressen: [], links: [], beziehungen: [], felder_stand: 1, bild_stand: null,
     erstellt_am: '2026-11-01T00:00:00', geaendert_am: '2026-11-01T00:00:00', ...teil,
   };
 }
@@ -60,7 +61,8 @@ describe('Gruppen und Reihenfolge', () => {
 });
 
 describe('klartextZumSpeichern', () => {
-  const felder = { name: 'E', telefon: null, email: null, adresse: 'Weg 1', gruppe: null, notiz: null, geburtstag: null, jahrestage: [] };
+  const felder = { name: 'E', telefon: null, email: null, adresse: 'Weg 1', gruppe: null, notiz: null, geburtstag: null, jahrestage: [],
+    telefone: [], emails: [], adressen: [{ art: 'wohnung' as const, wert: 'Weg 1' }], links: [], beziehungen: [] };
   it('gleiche Adresse behält den Punkt', () => {
     expect(klartextZumSpeichern(felder, { adresse: 'Weg 1', lat: 1, lon: 2, ort_genauigkeit: 'hand' }))
       .toEqual({ klar: { ...felder, lat: 1, lon: 2, ort_genauigkeit: 'hand' }, ortSuchen: false });

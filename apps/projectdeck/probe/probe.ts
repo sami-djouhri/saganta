@@ -4,12 +4,14 @@
  *
  * `?ansicht=liste` zeigt die Gliederung, sonst die Akte des Oberprojekts
  * „Spiele“; der Reiter kommt aus dem Anker (`#zeitleiste`, `#kontakte` ...).
+ * `?ansicht=start` zeigt die Startseite (Diese Woche, Projektkarten, Hinweise).
  */
 import { mount } from 'svelte';
 import ProjektBaum from '../src/lib/components/ProjektBaum.svelte';
 import Seite from '../src/routes/projekte/[slug]/+page.svelte';
+import Start from '../src/routes/+page.svelte';
 import { baum } from '../src/lib/gliederung';
-import type { Akte, Project } from '../src/lib/types';
+import type { Akte, Lage, Project } from '../src/lib/types';
 import './probe.css';
 
 const projekt = (id: number, name: string, eltern: number[], kinder: number[], offen = 0, hoch = 0, ueber = 0): Project =>
@@ -98,7 +100,43 @@ const rahmen = document.createElement('div');
 rahmen.className = 'mx-auto w-full max-w-5xl px-4 py-6';
 ziel.appendChild(rahmen);
 
-if (new URLSearchParams(location.search).get('ansicht') === 'liste') {
+const karte = (id: number, name: string, mehr: Record<string, unknown> = {}) => ({
+  id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, status: 'active', unterprojekte: 0,
+  offen: 0, hoch: 0, ueberfaellig: 0, erledigt_7: 0, schritt: null, schritt_projekt: null,
+  naechstes: null, zuletzt_bewegt: null, budget: null, ...mehr,
+});
+const lage = {
+  heute: '2026-11-16',
+  tage: 42,
+  karten: [
+    karte(1, 'Spiele', {
+      unterprojekte: 5, offen: 11, hoch: 1, ueberfaellig: 1, erledigt_7: 3,
+      schritt: 'Spielerliste auf dem Handy zweispaltig', schritt_projekt: 'spiele-dashboard',
+      naechstes: akte.zeitleiste[1], zuletzt_bewegt: '2026-11-15', budget: { budget_cent: 20000, ausgaben_cent: 17350, rest_cent: 2650 },
+    }),
+    karte(4, 'Discord-Bots', { unterprojekte: 2, offen: 7, hoch: 2, schritt: 'Kräuter-Bot: Antworten kürzer fassen', schritt_projekt: 'kräuter-bot', zuletzt_bewegt: '2026-11-03' }),
+    karte(6, 'Probe-Webseite', { offen: 2, schritt: 'Erste Fassung der Startseite entwerfen', zuletzt_bewegt: '2026-11-16' }),
+    karte(10, 'Leeres Projekt'),
+  ],
+  zeitleiste: akte.zeitleiste,
+  projekte: { ...akte.projekte, 'discord-bots': { id: 4, name: 'Discord-Bots' }, 'probe-webseite': { id: 6, name: 'Probe-Webseite' } },
+  aufgaben_fehlen: false,
+  termine_fehlen: false,
+} as unknown as Lage;
+const ansicht = new URLSearchParams(location.search).get('ansicht');
+
+if (ansicht === 'start') {
+  mount(Start, {
+    target: rahmen,
+    props: {
+      data: {
+        lage,
+        befundeFehlen: false,
+        befunde: [{ rule_id: 'x', severity: 'warn', project_id: 10, slug: 'leeres-projekt', name: 'Leeres Projekt', message: 'Kein nächster Schritt und keine offene Aufgabe.', bucket: 'x' }],
+      },
+    } as never,
+  });
+} else if (ansicht === 'liste') {
   const nachName = (a: Project, b: Project) => a.name.localeCompare(b.name, 'de');
   mount(ProjektBaum, { target: rahmen, props: { knoten: baum(projekte, nachName) } });
 } else {

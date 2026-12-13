@@ -1,5 +1,10 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import { alsFormular, finden, rufnummerVergleichbar, zusammen } from '$lib/dubletten';
+  import { verschluesseltSpeichern } from '$lib/sicht/speichern';
+  import { lesen, schonDa, schreiben } from '$lib/vcard';
+  import type { KontaktSicht } from '$lib/sicht/kontakt';
   import { Button, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
   import { abstand, anlass, datumLang, gruppenStil, kuerzel } from '$lib/anzeige';
   import { anstehendAus, ansicht, gruppenAus, sortiert } from '$lib/sicht/kontakt';
@@ -34,7 +39,7 @@
       if (gruppe && k.gruppe !== gruppe) return false;
       const s = suche.trim().toLowerCase();
       if (!s) return true;
-      return [k.name, k.telefon, k.email, k.adresse, k.gruppe, k.notiz].some((t) =>
+      return [k.name, k.gruppe, k.notiz, ...k.telefone.map((t) => t.wert), ...k.emails.map((m) => m.wert), ...k.adressen.map((x) => x.wert), k.telefon, k.email, k.adresse].some((t) =>
         (t ?? '').toLowerCase().includes(s),
       );
     }),
@@ -44,9 +49,76 @@
     form && typeof form === 'object' && 'fehler' in form ? String(form.fehler) : null,
   );
   const umzug = $derived(form && typeof form === 'object' && 'umzug' in form ? form.umzug : null);
+  const zusammengefuehrt = $derived(
+    form && typeof form === 'object' && 'zusammengefuehrt' in form ? String(form.zusammengefuehrt) : null,
+  );
+  const eingelesen = $derived(form && typeof form === 'object' && 'eingelesen' in form ? form.eingelesen : null);
+
+  // Doppelte Kontakte, dieselbe Regel wie in der App (`$lib/dubletten`).
+  // Gesperrte bleiben draussen: was der Browser nicht lesen kann, vergleicht er nicht.
+  const paare = $derived(finden(kontakte));
+  let dublettenOffen = $state(false);
+  let arbeitet = $state(false);
+  let meldung = $state<string | null>(null);
+
+  /**
+   * Ist einer der beiden verschluesselt, fuehrt der Browser zusammen und
+   * speichert das Ergebnis verschluesselt (der Dienst kann es nicht lesen).
+   * Sind beide offen, macht es der Server (`?/zusammenfuehren`).
+   */
+  async function verschluesseltZusammen(behalten: KontaktSicht, weg: KontaktSicht) {
+    arbeitet = true;
+    meldung = null;
+    try {
+      const { entwurf, termine } = zusammen(behalten, weg);
+      await verschluesseltSpeichern(alsFormular(entwurf), behalten, termine);
+      const r = await fetch(`/api/kontakte/${encodeURIComponent(weg.id)}`, { method: 'DELETE' });
+      if (!r.ok) throw new Error('Der zweite Kontakt liess sich nicht in den Papierkorb legen.');
+      meldung = `Zusammengeführt: „${entwurf.name}“.`;
+      await invalidateAll();
+    } catch (e) {
+      meldung = e instanceof Error ? e.message : String(e);
+    } finally {
+      arbeitet = false;
+    }
+  }
+
+  function vcardHerunterladen() {
+    const text = schreiben(kontakte);
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/vcard;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kontakte.vcf';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /** Entsperrt liest der Browser selbst ein und speichert verschluesselt; sonst der Server (offen). */
+  async function vcardVerschluesseltEinlesen(datei: File) {
+    arbeitet = true;
+    meldung = null;
+    try {
+      const neu = lesen(await datei.text());
+      if (neu.length === 0) throw new Error('In der Datei steht kein Kontakt.');
+      const bekannt = kontakte.filter((k) => !k.gesperrt).map((k) => ({ name: k.name, telefon: k.telefon }));
+      let angelegt = 0;
+      for (const e of neu) {
+        if (schonDa(bekannt, e, rufnummerVergleichbar)) continue;
+        await verschluesseltSpeichern(alsFormular(e), null);
+        bekannt.push({ name: e.name, telefon: e.telefon });
+        angelegt++;
+      }
+      meldung = `Eingelesen: ${angelegt}, übersprungen: ${neu.length - angelegt}.`;
+      await invalidateAll();
+    } catch (e) {
+      meldung = e instanceof Error ? e.message : String(e);
+    } finally {
+      arbeitet = false;
+    }
+  }
 </script>
 
-<svelte:head><title>Kontakte</title></svelte:head>
+<svelte:head><title>Saganta Kontakte</title></svelte:head>
 
 <div class="space-y-5">
   <header class="flex flex-wrap items-end justify-between gap-3">
@@ -78,6 +150,20 @@
     </p>
   {/if}
 
+  {#if zusammengefuehrt}
+    <p class="rounded-lg border border-erfolg/40 bg-erfolg/10 px-3 py-2 text-sm">Zusammengeführt: „{zusammengefuehrt}“.</p>
+  {/if}
+
+  {#if eingelesen}
+    <p class="rounded-lg border border-erfolg/40 bg-erfolg/10 px-3 py-2 text-sm">
+      Eingelesen: {eingelesen.angelegt}, übersprungen: {eingelesen.uebersprungen}.
+    </p>
+  {/if}
+
+  {#if meldung}
+    <p class="rounded-lg border border-border-stark bg-surface-2 px-3 py-2 text-sm" role="status">{meldung}</p>
+  {/if}
+
   {#if !data.kalenderAktuell}
     <form method="POST" action="?/abgleich" use:enhance class="flex flex-wrap items-center gap-3 rounded-lg border border-warnung/40 bg-warnung/10 px-3 py-2 text-sm">
       <span class="flex-1">Der Kalender hat die letzten Geburtstage noch nicht. Das wird alle zehn Minuten nachgeholt.</span>
@@ -103,6 +189,50 @@
           </li>
         {/each}
       </ul>
+    </section>
+  {/if}
+
+  {#if paare.length > 0}
+    <section class="rounded-xl border border-warnung/40 bg-warnung/5 p-4" aria-labelledby="doppelt">
+      <button
+        type="button"
+        onclick={() => (dublettenOffen = !dublettenOffen)}
+        aria-expanded={dublettenOffen}
+        class="flex w-full items-center gap-2 text-left text-sm font-medium"
+      >
+        <Icon name="users" size={15} />
+        <span id="doppelt" class="flex-1">Doppelte Kontakte ({paare.length})</span>
+        <Icon name={dublettenOffen ? 'chevron-down' : 'chevron-right'} size={15} />
+      </button>
+      {#if dublettenOffen}
+        <p class="mt-2 text-xs text-muted">
+          Gleiche Nummer, gleiche Mail oder gleicher Name. Der behaltene gewinnt bei jedem Feld, das er hat; Lücken,
+          Jahrestage, Termine und Notizen kommen vom zweiten dazu. Der zweite geht in den Papierkorb.
+        </p>
+        <ul class="mt-3 space-y-3">
+          {#each paare as p (p.a.id + p.b.id)}
+            {@const verschluesselt = p.a.privat || p.b.privat}
+            <li class="rounded-lg border border-border bg-surface-2/50 p-3">
+              <p class="text-sm"><span class="font-medium">{p.a.name}</span> und <span class="font-medium">{p.b.name}</span>
+                <span class="text-muted">· {p.grund}</span></p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                {#each [{ behalten: p.a, weg: p.b }, { behalten: p.b, weg: p.a }] as { behalten, weg } (behalten.id)}
+                  {#if verschluesselt}
+                    <Button type="button" size="sm" variant="ghost" disabled={arbeitet}
+                      onclick={() => verschluesseltZusammen(behalten, weg)}>„{behalten.name}“ behalten</Button>
+                  {:else}
+                    <form method="POST" action="?/zusammenfuehren" use:enhance>
+                      <input type="hidden" name="behalten" value={behalten.id} />
+                      <input type="hidden" name="weg" value={weg.id} />
+                      <Button type="submit" size="sm" variant="ghost">„{behalten.name}“ behalten</Button>
+                    </form>
+                  {/if}
+                {/each}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {/if}
 
@@ -186,4 +316,42 @@
       </ul>
     {/if}
   {/if}
+
+  <!-- vCard, wie in der App: zum Umzug von und zu anderen Programmen. -->
+  <section class="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-sm" aria-label="vCard">
+    <span class="mr-auto text-muted">vCard (für andere Programme)</span>
+    {#if kontakte.some((k) => !k.gesperrt)}
+      <Button type="button" size="sm" variant="ghost" onclick={vcardHerunterladen}>
+        <Icon name="download" size={14} /> Herunterladen
+      </Button>
+    {/if}
+    {#if tresor.offen}
+      <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-stark px-3 py-1.5 hover:bg-surface-2">
+        <Icon name="plus" size={14} /> Einlesen
+        <input
+          type="file"
+          accept=".vcf,text/vcard,text/x-vcard"
+          class="sr-only"
+          disabled={arbeitet}
+          onchange={(e) => {
+            const f = (e.currentTarget as HTMLInputElement).files?.[0];
+            if (f) void vcardVerschluesseltEinlesen(f);
+          }}
+        />
+      </label>
+    {:else}
+      <form method="POST" action="?/vcardEinlesen" enctype="multipart/form-data" use:enhance class="inline-flex">
+        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-stark px-3 py-1.5 hover:bg-surface-2">
+          <Icon name="plus" size={14} /> Einlesen
+          <input
+            type="file"
+            name="datei"
+            accept=".vcf,text/vcard,text/x-vcard"
+            class="sr-only"
+            onchange={(e) => (e.currentTarget as HTMLInputElement).form?.requestSubmit()}
+          />
+        </label>
+      </form>
+    {/if}
+  </section>
 </div>

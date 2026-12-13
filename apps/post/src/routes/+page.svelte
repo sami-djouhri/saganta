@@ -233,7 +233,7 @@
 </script>
 
 <svelte:head>
-  <title>Post · Saganta</title>
+  <title>Saganta Post</title>
 </svelte:head>
 
 <header class="mb-8 flex items-start justify-between gap-4">

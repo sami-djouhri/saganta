@@ -48,6 +48,14 @@ _NACHZUZIEHEN: dict[str, list[tuple[str, str]]] = {"kontakte": [
     ("ort_genauigkeit", "VARCHAR(16)"),
     ("chiffre", "TEXT"),
     ("spiegel", "JSON"),
+    ("telefone", "JSON"),
+    ("emails", "JSON"),
+    ("adressen", "JSON"),
+    ("links", "JSON"),
+    ("beziehungen", "JSON"),
+    ("bild", "TEXT"),
+    ("bild_stand", "VARCHAR(16)"),
+    ("felder_stand", "INTEGER"),
 ]}
 
 

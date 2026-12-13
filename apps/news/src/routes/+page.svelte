@@ -49,7 +49,7 @@
 </script>
 
 <svelte:head>
-  <title>Nachrichten · Saganta</title>
+  <title>Saganta Nachrichten</title>
 </svelte:head>
 
 {#snippet aktionen(art: 'stories' | 'artikel', id: number, titel: string, gelesen: boolean, gemerkt: boolean, daumen: number)}

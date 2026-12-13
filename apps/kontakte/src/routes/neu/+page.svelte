@@ -20,7 +20,7 @@
   }
 </script>
 
-<svelte:head><title>Neuer Kontakt</title></svelte:head>
+<svelte:head><title>Neuer Kontakt · Saganta Kontakte</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <header>

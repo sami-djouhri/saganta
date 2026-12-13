@@ -19,7 +19,7 @@
 
 <svelte:head>
   <!-- Fallback-Titel; Seiten überschreiben ihn via eigenem svelte:head. -->
-  <title>Saganta News</title>
+  <title>Saganta Nachrichten</title>
 </svelte:head>
 
 {#if data.user}
@@ -27,7 +27,7 @@
 {/if}
 
 <div class="min-h-dvh bg-surface text-text">
-  <TopBar app="News" user={data.user} currentAppId="news" host={data.host} />
+  <TopBar app="Nachrichten" user={data.user} currentAppId="news" host={data.host} />
   {#if data.user}
     <!-- Feed und Briefing standen bis 2026-11-08 als zwei umrandete Knoepfe im
          Kopf; jetzt wie in den anderen Apps Seitenleiste und Fussleiste. -->

@@ -78,7 +78,7 @@
   });
 </script>
 
-<svelte:head><title>Alle Aufgaben</title></svelte:head>
+<svelte:head><title>Alle · Saganta Aufgaben</title></svelte:head>
 
 <div class="space-y-4">
   <!-- Bereiche als Chips, waagerecht wischbar -->

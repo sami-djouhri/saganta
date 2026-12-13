@@ -78,7 +78,15 @@ def pfad_zur_wurzel(eltern: dict[int, list[int]], start: int) -> list[int]:
 
 
 def eltern_setzen(db: Session, projekt: Project, eltern_ids: list[int]) -> None:
-    """Ersetzt die Eltern eines Projekts. 422 bei fremdem Projekt, sich selbst oder Kreis."""
+    """Ersetzt die Eltern eines Projekts. 422 bei fremdem Projekt, sich selbst oder Kreis.
+
+    Erst schreiben, dann pruefen: das DELETE der alten Kanten samt flush()
+    steht vor der Kreispruefung, damit die Anfrage die Schreibsperre haelt,
+    bevor sie die Gliederung liest. Vorher lasen zwei gegenlaeufige Anfragen
+    (A unter B, B unter A) beide den kreisfreien Stand, beide kamen durch, und
+    beide Projekte fielen aus der Startuebersicht. Nach dem INSERT wird vor dem
+    Commit noch einmal geprueft. Bei 422 verwirft der Aufrufer die Session.
+    """
     gewuenscht = list(dict.fromkeys(eltern_ids))
     if projekt.id in gewuenscht:
         raise HTTPException(422, "Ein Projekt kann nicht unter sich selbst haengen")
@@ -88,11 +96,18 @@ def eltern_setzen(db: Session, projekt: Project, eltern_ids: list[int]) -> None:
         ))
         if eigene != set(gewuenscht):
             raise HTTPException(422, "Oberprojekt nicht gefunden")
-        _, kinder = eltern_und_kinder(db, projekt.owner)
-        unten = set(nachfahren(kinder, projekt.id))
-        kreis = unten.intersection(gewuenscht)
-        if kreis:
-            raise HTTPException(422, "Das waere ein Kreis: das Oberprojekt haengt schon unter diesem Projekt")
     db.query(ProjectEltern).filter(ProjectEltern.kind_id == projekt.id).delete()
+    db.flush()
+    if not gewuenscht:
+        return
+    _kreis_pruefen(db, projekt, gewuenscht)
     for eid in gewuenscht:
         db.add(ProjectEltern(kind_id=projekt.id, eltern_id=eid))
+    db.flush()
+    _kreis_pruefen(db, projekt, gewuenscht)
+
+
+def _kreis_pruefen(db: Session, projekt: Project, gewuenscht: list[int]) -> None:
+    _, kinder = eltern_und_kinder(db, projekt.owner)
+    if set(nachfahren(kinder, projekt.id)).intersection(gewuenscht):
+        raise HTTPException(422, "Das waere ein Kreis: das Oberprojekt haengt schon unter diesem Projekt")

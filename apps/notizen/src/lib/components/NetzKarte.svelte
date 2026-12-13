@@ -440,9 +440,14 @@
   .netz-knoten.blass {
     opacity: 0.22;
   }
-  .netz-knoten:focus-visible circle:first-of-type {
+  .netz-knoten:focus-visible circle:first-of-type,
+  .netz-knoten:focus-visible .netz-buch {
     stroke: var(--color-text);
     stroke-width: 2;
+  }
+  /* Notizbuch-Rauten hatten keinen Fokusring (Sichtpruefung 2026-12-13). */
+  .netz-knoten:focus-visible .netz-buch {
+    stroke-width: 3;
   }
   .netz-titel {
     fill: var(--color-text);

@@ -14,7 +14,7 @@
   <a
     {href}
     class="inline-flex max-w-full items-center gap-1 rounded-full border border-border-stark px-2 py-0.5 text-xs text-muted hover:border-accent-500 hover:text-akzent"
-    title="Projekt „{text}“ im ProjectDeck öffnen"
+    title="Projekt „{text}“ öffnen"
   >
     <Icon name="folder" size={11} /><span class="truncate">{text}</span>
   </a>

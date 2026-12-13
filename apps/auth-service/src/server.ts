@@ -19,6 +19,8 @@ const MOBILE_AUDIENCES = new Set([
   'kontakte-api',
   'assistent-api',
   'finanzen-api',
+  'postfach-api',
+  'medien-api',
 ]);
 const BACKEND_SECRET = process.env.SAGANTA_BACKEND_SECRET ?? '';
 if (!BACKEND_SECRET || BACKEND_SECRET === 'change-me') {

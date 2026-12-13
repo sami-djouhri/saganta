@@ -3,7 +3,7 @@
   import { Icon } from '@saganta/ui';
   import type { Aufgabe, Liste, Projekt } from '$lib/aufgaben-bff';
   import type { NotizKurz } from '$lib/server/notizen';
-  import { PRIO_STIL, datumsEtikett, dauer, istOffen, istUeberfaellig, turnusEtikett, unterFortschritt } from '$lib/ordnen';
+  import { LIEGT_AB_TAGEN, PRIO_STIL, datumsEtikett, dauer, istOffen, istUeberfaellig, liegtSeit, turnusEtikett, unterFortschritt } from '$lib/ordnen';
   import { fristEtikett, istHoch } from '$lib/ueberblick';
   import { fokus } from '$lib/fokus-speicher.svelte';
 
@@ -78,6 +78,9 @@
     if (notizen.length) t.push({ text: notizen.length === 1 ? '1 Notiz' : `${notizen.length} Notizen` });
     // Bleibt liegen. Nicht als Vorwurf, sondern damit „machen oder streichen" sichtbar wird.
     if (offen && (aufgabe.defer_count ?? 0) >= 3) t.push({ text: `${aufgabe.defer_count}× verschoben`, klasse: 'text-warnung' });
+    const liegt = offen ? liegtSeit(aufgabe.angelegt_am, heute) : null;
+    if (liegt !== null && liegt > LIEGT_AB_TAGEN)
+      t.push({ text: `liegt seit ${liegt} Tagen`, klasse: 'text-warnung', titel: 'erledigen, streichen oder mit „wartet bis“ neu vorlegen' });
     if (fokus.aktiv?.aufgabeId === aufgabe.id) t.push({ text: 'im Fokus', klasse: 'font-medium text-akzent' });
     return t;
   });

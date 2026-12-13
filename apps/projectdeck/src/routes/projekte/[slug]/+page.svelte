@@ -15,8 +15,9 @@
     PRIORITAET,
     fmtMinutes,
   } from '$lib/meta';
-  import type { AkteAufgabe, Aufgabe, Zeitpunkt } from '$lib/types';
+  import type { AkteAufgabe, Aufgabe } from '$lib/types';
   import { eingerueckt, verboteneEltern } from '$lib/gliederung';
+  import ZeitleisteListe from '$lib/components/ZeitleisteListe.svelte';
   import { budgetZeile, dauer, satz, stundenText, tageSeit, zuletzt } from '$lib/verwaltung';
   import type { PageData, ActionData } from './$types';
 
@@ -124,26 +125,8 @@
   });
   const anzahlOffen = $derived(gruppen.reduce((s, [, l]) => s + l.length, 0));
 
-  const ART_LABEL: Record<Zeitpunkt['art'], string> = {
-    termin: 'Termin',
-    frist: 'Frist',
-    meilenstein: 'Meilenstein',
-    projektfrist: 'Projekt',
-    durchsicht: 'Durchsicht',
-    geplant: 'Eingeplant',
-  };
-  const zeitleisteNachMonat = $derived.by(() => {
-    const monate = new Map<string, Zeitpunkt[]>();
-    for (const z of akte?.zeitleiste ?? []) {
-      const m = z.datum.slice(0, 7);
-      monate.set(m, [...(monate.get(m) ?? []), z]);
-    }
-    return [...monate.entries()];
-  });
   const monatsName = (ym: string) =>
     new Date(`${ym}-01T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-  const tagKurz = (d: string) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit' });
   const euro = (cent: number | null | undefined) =>
     cent == null ? '–' : (cent / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
@@ -622,46 +605,16 @@
       {#if akte.termine_fehlen}
         <FehlerZustand ursache="Der Kalender antwortet gerade nicht, Termine fehlen unten, Fristen sind da." kompakt class="mb-3" />
       {/if}
-      {#if zeitleisteNachMonat.length === 0}
+      {#if akte.zeitleiste.length === 0}
         <LeerZustand text="Keine Termine und Fristen." kompakt />
       {/if}
-      {#each zeitleisteNachMonat as [monat, eintraege] (monat)}
-        <h3 class="mt-5 mb-2 text-xs font-medium uppercase tracking-wide text-muted first:mt-0">{monatsName(monat)}</h3>
-        <ol class="relative ml-2 border-l border-border-stark">
-          {#each eintraege as z, i (`${z.art}-${z.ref ?? z.titel}-${z.datum}-${i}`)}
-            {@const vorbei = z.datum < heute}
-            {@const offenVorbei = vorbei && z.art !== 'termin' && z.art !== 'geplant'}
-            <!-- Die Akte liest nur offene Aufgaben: Eingeplantes in der Vergangenheit ist verpasst, nicht erledigt. -->
-            {@const verpasst = vorbei && z.art === 'geplant'}
-            <li class="relative py-1.5 pl-5 {vorbei && !offenVorbei && !verpasst ? 'opacity-55' : ''}">
-              <span
-                class="absolute top-[0.7rem] -left-[5px] h-2.5 w-2.5 rounded-full {z.art === 'termin'
-                  ? 'bg-akzent'
-                  : z.art === 'geplant'
-                    ? verpasst
-                      ? 'border-2 border-warnung bg-surface'
-                      : 'border-2 border-muted bg-surface'
-                    : offenVorbei
-                      ? 'bg-fehler'
-                      : 'bg-kupfer'}"
-                aria-hidden="true"
-              ></span>
-              <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
-                <span class="w-full shrink-0 whitespace-nowrap tabular-nums text-muted sm:w-28">{tagKurz(z.datum)}{z.uhrzeit ? ` · ${z.uhrzeit}` : ''}</span>
-                {#if z.art === 'frist' || z.art === 'geplant'}
-                  <a href={aufgabeUrl(z.ref ?? '', host)} class="min-w-0 hover:underline">{z.titel}</a>
-                {:else}
-                  <span class="min-w-0">{z.titel}</span>
-                {/if}
-                <span class="text-xs {offenVorbei ? 'text-fehler' : verpasst ? 'text-warnung' : 'text-muted'}">{ART_LABEL[z.art]}{offenVorbei ? ', überfällig' : ''}{verpasst ? ', verpasst' : ''}{z.ende ? ` bis ${z.ende}` : ''}{z.ort ? ` · ${z.ort}` : ''}</span>
-                {#if mitUnterprojekten && z.projekt !== p.slug}
-                  <a href={`/projekte/${z.projekt}`} class="ml-auto rounded bg-surface-2 px-1.5 py-0.5 text-xs text-muted hover:text-text">{projektName(z.projekt)}</a>
-                {/if}
-              </div>
-            </li>
-          {/each}
-        </ol>
-      {/each}
+      <ZeitleisteListe
+        eintraege={akte.zeitleiste}
+        {heute}
+        {host}
+        {projektName}
+        zeigeProjekt={(z) => mitUnterprojekten && z.projekt !== p.slug}
+      />
     {/if}
 
   {:else if tab === 'kontakte'}
@@ -701,7 +654,7 @@
                 {#if k.projekt === p.slug}
                   <form method="POST" action="?/kontaktLoesen" use:enhance>
                     <input type="hidden" name="verweis_id" value={k.verweis_id} />
-                    <button class="text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Vom Projekt lösen" aria-label="Vom Projekt lösen"><Icon name="x" size={14} /></button>
+                    <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Vom Projekt lösen" aria-label="Vom Projekt lösen"><Icon name="x" size={14} /></button>
                   </form>
                 {:else}
                   <a href={`/projekte/${k.projekt}`} class="rounded bg-surface px-1.5 py-0.5 text-xs text-muted hover:text-text">{k.projekt_name}</a>
@@ -852,7 +805,7 @@
           </span>
           <form method="POST" action="?/deleteMilestone" use:enhance class="flex">
             <input type="hidden" name="id" value={m.id} />
-            <button class="text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>
+            <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>
           </form>
         </li>
       {:else}
@@ -927,7 +880,7 @@
           <span class="font-medium">{a.label}</span>
           {#if a.url}<a href={a.url} class="text-akzent hover:text-akzent-stark" target="_blank" rel="noreferrer">{a.value}</a>{:else}<span class="text-muted">{a.value}</span>{/if}
           <form method="POST" action="?/deleteAsset" use:enhance class="ml-auto">
-            <input type="hidden" name="id" value={a.id} /><button class="text-muted transition-colors duration-fast ease-saganta hover:text-fehler" aria-label="Löschen"><Icon name="x" size={14} /></button>
+            <input type="hidden" name="id" value={a.id} /><button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" aria-label="Löschen"><Icon name="x" size={14} /></button>
           </form>
         </li>
       {:else}
@@ -1050,7 +1003,7 @@
     <form method="POST" action="?/taskStatus" use:enhance>
       <input type="hidden" name="id" value={t.id} />
       <input type="hidden" name="erledigt" value={t.erledigt ? 'nein' : 'ja'} />
-      <button class="transition-colors duration-fast ease-saganta {t.erledigt ? 'text-erfolg' : 'text-muted hover:text-text'}" title="Abhaken umschalten" aria-label="Abhaken umschalten"><Icon name={t.erledigt ? 'square-check' : 'square'} size={18} /></button>
+      <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] transition-colors duration-fast ease-saganta {t.erledigt ? 'text-erfolg' : 'text-muted hover:text-text'}" title="Abhaken umschalten" aria-label="Abhaken umschalten"><Icon name={t.erledigt ? 'square-check' : 'square'} size={18} /></button>
     </form>
     <div class="min-w-0 flex-1">
       <a
@@ -1080,7 +1033,7 @@
     {#if t.prioritaet === 'hoch' && !t.erledigt}<span class="text-xs text-akzent">hoch</span>{/if}
     <form method="POST" action="?/deleteTask" use:enhance>
       <input type="hidden" name="id" value={t.id} />
-      <button class="text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>
+      <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>
     </form>
   </li>
 {/snippet}

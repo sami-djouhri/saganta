@@ -16,15 +16,15 @@
 
 <div class="min-h-dvh bg-surface text-text">
   {#if data.user}
-    <TopBar app="ProjectDeck" user={data.user} currentAppId="projectdeck" host={data.host} />
-    <AppHinweis app="projectdeck" name="ProjectDeck" />
+    <TopBar app="Projekte" user={data.user} currentAppId="projectdeck" host={data.host} />
+    <AppHinweis app="projectdeck" name="Projekte" />
     <CommandPalette commands={buildAppCommands('projectdeck', data.host)} />
     <AppRahmen nav={NAV} pfad={$page.url.pathname} breite="breit">
       {@render children()}
     </AppRahmen>
   {:else}
     <main id="main" tabindex="-1" class="mx-auto max-w-md px-6 py-24 text-center outline-none">
-      <h1 class="font-display text-2xl">Saganta ProjectDeck</h1>
+      <h1 class="font-display text-2xl">Saganta Projekte</h1>
       <p class="mt-2 text-muted">Bitte anmelden, um fortzufahren.</p>
       <a
         href="/"

@@ -64,7 +64,7 @@
           type="button"
           onclick={() => (heuteFaellig = !heuteFaellig)}
           aria-pressed={heuteFaellig}
-          class="grid size-9 shrink-0 place-items-center rounded-full {heuteFaellig ? 'text-akzent' : 'text-muted hover:text-text'}"
+          class="relative grid size-9 shrink-0 place-items-center rounded-full before:absolute before:-inset-1 before:content-[''] {heuteFaellig ? 'text-akzent' : 'text-muted hover:text-text'}"
           title={heuteFaellig ? 'Ziel: heute fällig. Klicken für Vorrat' : 'Ziel: Vorrat. Klicken für heute fällig'}
           aria-label={heuteFaellig ? 'Ziel heute fällig, umschalten auf Vorrat' : 'Ziel Vorrat, umschalten auf heute fällig'}
           ><Icon name={heuteFaellig ? 'sun' : 'inbox'} size={17} /></button

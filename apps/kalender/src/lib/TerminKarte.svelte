@@ -16,6 +16,7 @@
   } from '$lib/terminkarte';
   import ProjektMarke from '$lib/ProjektMarke.svelte';
   import ProjektAufgaben from '$lib/ProjektAufgaben.svelte';
+  import type { KontaktVerweis } from '$lib/kontaktverweise';
 
   interface Props {
     ev: KalenderEvent;
@@ -27,6 +28,9 @@
     notizenBasis?: string;
     notizenStumm?: boolean;
     notizFehler?: string | null;
+    kontakte?: KontaktVerweis[];
+    /** Adresse der Kontakte-App im Raum des Aufrufers. */
+    kontakteBasis?: string;
     laeuft?: boolean;
     onSchnellgriff: (g: Schnellgriff) => void;
     onBearbeiten: () => void;
@@ -43,6 +47,8 @@
     notizenBasis = '',
     notizenStumm = false,
     notizFehler = null,
+    kontakte = [],
+    kontakteBasis = '',
     laeuft = false,
     onSchnellgriff,
     onBearbeiten,
@@ -107,6 +113,23 @@
             <dd class="min-w-0 break-words">{wert}</dd>
           {/each}
         </dl>
+      {/if}
+      {#if kontakte.length > 0}
+        <!-- Private Kontakte tragen hier keinen Namen: der liegt verschluesselt in
+             Saganta Kontakte und wird erst dort geoeffnet. -->
+        <div class="flex items-start gap-3 text-sm">
+          <span class="flex w-[7.5rem] shrink-0 items-center gap-1.5 text-muted"><Icon name="users" size={14} /> Mit</span>
+          <span class="flex min-w-0 flex-wrap gap-1.5">
+            {#each kontakte as k (k.id)}
+              <a
+                href="{kontakteBasis}/k/{encodeURIComponent(k.id)}"
+                class="rounded-full border border-border-stark px-2.5 py-0.5 hover:bg-white/5"
+                title={k.privat ? 'Privater Kontakt, in Saganta Kontakte öffnen' : `${k.name} in Saganta Kontakte öffnen`}
+                >{#if k.privat}<span class="inline-flex items-center gap-1 text-muted"><Icon name="lock" size={12} /> privat</span>{:else}{k.name}{/if}</a
+              >
+            {/each}
+          </span>
+        </div>
       {/if}
       {#if ev.description}
         <p class="whitespace-pre-line text-sm text-muted">{ev.description}</p>

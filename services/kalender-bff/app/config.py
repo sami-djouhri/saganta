@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     kalender_schreib_timeout_seconds: float = 20.0
     aufgaben_api_url: str = "http://saganta-aufgaben-api:8000"
     aufgaben_timeout_seconds: float = 5.0
+    kontakte_api_url: str = "http://saganta-kontakte-api:8000"
+    kontakte_timeout_seconds: float = 3.0
 
     kalender_tenant_secret: str = ""
 

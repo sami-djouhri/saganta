@@ -52,6 +52,9 @@ class AbgleichEintrag(BaseModel):
 
 class Abgleich(BaseModel):
     eintraege: list[AbgleichEintrag] = Field(default_factory=list, max_length=2000)
+    # Monotoner Stand des Senders; der Kalender verwirft aeltere Meldungen.
+    # Fehlt er (alter Sender), wird er nicht mitgeschickt und der Kalender ersetzt wie bisher.
+    stand: int | None = Field(default=None, ge=0)
 
 
 @router.put("/api/contacts/abgleich")
@@ -62,7 +65,7 @@ async def abgleich(data: Abgleich, me: Me = CurrentUser) -> dict:
     oder Jahrestag, erzeugt daraus die Termine und erinnert daran. Ersetzt den
     ganzen Bestand des Aufrufers in einem Schritt.
     """
-    r = await upstream("PUT", "/api/contacts/abgleich", json=data.model_dump())
+    r = await upstream("PUT", "/api/contacts/abgleich", json=data.model_dump(exclude_none=True))
     return r.json() if r.content else {}
 
 

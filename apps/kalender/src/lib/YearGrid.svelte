@@ -42,7 +42,7 @@
 </script>
 
 <div class="space-y-3">
-  <div class="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
     {#each jahrMonate(jahr) as monat (monat)}
       <section class="rounded-xl border border-border bg-surface-2/40 p-1.5 sm:p-2.5" aria-label={monthLabel(monat)}>
         <a
@@ -53,7 +53,7 @@
         >
         <div class="grid grid-cols-7 gap-0.5 text-center">
           {#each WOCHENTAGE as w, i (i)}
-            <span class="text-xs {i >= 5 ? 'text-muted/60' : 'text-muted'}" aria-hidden="true">{w}</span>
+            <span class="text-xs {i >= 5 ? 'text-muted/80' : 'text-muted'}" aria-hidden="true">{w}</span>
           {/each}
           {#each monatsRaster(monat) as tag, i (tag ?? `leer-${i}`)}
             {#if tag}

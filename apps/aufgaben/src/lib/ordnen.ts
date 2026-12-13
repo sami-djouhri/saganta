@@ -306,6 +306,22 @@ export function tagePlus(datum: string, tage: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** Ab so vielen Tagen zeigt eine offene Aufgabe, dass sie liegt (wie der Pruefgrund `alt`). */
+export const LIEGT_AB_TAGEN = 30;
+
+/**
+ * Wie viele Tage eine Aufgabe schon besteht, auf Zeichenketten gerechnet wie
+ * `tagePlus`. Ohne Anlagedatum `null` (aeltere Dienststaende liefern keins).
+ */
+export function liegtSeit(angelegt: string | null | undefined, heute: string): number | null {
+  if (!angelegt) return null;
+  const tag = (s: string) => {
+    const [j, m, t] = s.slice(0, 10).split('-').map(Number);
+    return Date.UTC(j || 1970, (m || 1) - 1, t || 1);
+  };
+  return Math.round((tag(heute) - tag(angelegt)) / 86_400_000);
+}
+
 /** Gruppierung nach Projekt. Ohne Projekt kommt zuletzt. */
 export function nachProjekt(
   alle: Aufgabe[],

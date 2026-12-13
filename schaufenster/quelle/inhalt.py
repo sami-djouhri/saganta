@@ -87,7 +87,7 @@ APPS = [
         ],
         "verbindungen": [
             "Am Termin legt „Notiz dazu“ eine Notiz an, die mit dem Termin verknüpft ist",
-            "Fristen aus Post und Artikel aus News lassen sich mit einem Klick in den Kalender übernehmen",
+            "Fristen aus Post und Artikel aus Nachrichten lassen sich mit einem Klick in den Kalender übernehmen",
             "Der Tagestyp (Arbeit, frei, Urlaub) steht auch Fitness und MealPrep zur Verfügung",
         ],
         "telefon": "Den Kalender gibt es auch als App fürs Telefon, mit Offline-Betrieb.",
@@ -109,7 +109,7 @@ APPS = [
             "Alle Aufgaben mit Suche und Filtern, dazu Erledigt und nach Projekt",
         ],
         "verbindungen": [
-            "Projekte kommen aus ProjectDeck",
+            "Projekte kommen aus der App Projekte",
             "An jeder Aufgabe lässt sich eine Notiz anlegen oder eine vorhandene anhängen",
             "Die Aufgaben liegen in derselben Datenbank wie der Kalender",
         ],
@@ -157,9 +157,9 @@ APPS = [
     {
         "id": "news",
         "seite": "news",
-        "name": "News",
+        "name": "Nachrichten",
         "kurz": "Nachrichten und das tägliche Briefing",
-        "beschreibung": "News in Saganta: Nachrichtenquellen und ein tägliches Briefing, auch zum Anhören.",
+        "beschreibung": "Nachrichten in Saganta: Nachrichtenquellen und ein tägliches Briefing, auch zum Anhören.",
         "satz": "Nachrichten aus selbst gewählten Quellen, und jeden Morgen ein Briefing, das man lesen oder anhören kann.",
         "bild_alt": "Das Morgen-Briefing mit Wiedergabe der Sprachfassung.",
         "funktionen": [
@@ -176,11 +176,11 @@ APPS = [
     {
         "id": "projectdeck",
         "seite": "projectdeck",
-        "name": "ProjectDeck",
+        "name": "Projekte",
         "kurz": "Projekte, Fristen, Entscheidungen",
-        "beschreibung": "ProjectDeck in Saganta: Projekte mit Status, Fristen und Entscheidungen.",
+        "beschreibung": "Projekte in Saganta: eigene Projekte mit Status, Fristen und Entscheidungen.",
         "satz": "Eine Übersicht über eigene Projekte: wo sie stehen, was fällig ist, und ob sie weiterlaufen sollen.",
-        "bild_alt": "Die Startseite von ProjectDeck mit Kennzahlen und Hinweisen.",
+        "bild_alt": "Die Startseite der App Projekte mit Kennzahlen und Hinweisen.",
         "funktionen": [
             "Startseite mit Kennzahlen und Hinweisen, etwa auf überfällige Fristen",
             "Je Projekt Aufgaben, Meilensteine, Fristen und erfasste Arbeitszeit",
@@ -193,7 +193,7 @@ APPS = [
             "Am Projekt legt „Notiz dazu“ eine verknüpfte Notiz an",
             "Die Projekte stehen auch in der Aufgaben-App zur Auswahl",
         ],
-        "telefon": "ProjectDeck gibt es auch als App fürs Telefon.",
+        "telefon": "Projekte gibt es auch als App fürs Telefon.",
     },
     {
         "id": "tagebuch",
@@ -445,7 +445,7 @@ APPS = [
 # (name, Titel, Beschreibung, Klasse am body)
 FRAGMENTE = [
     ("telefon", "Die Telefon-Apps",
-     "Kalender, Notizen, Fitness und ProjectDeck von Saganta als Apps für Android und Linux.", ""),
+     "Kalender, Notizen, Fitness und Projekte von Saganta als Apps für Android und Linux.", ""),
     ("einrichtung", "Einrichtung",
      "Saganta bei Ihnen einrichten lassen: eigener Rechner, eigene Daten, abgerechnet nach Stunden.", ""),
     ("impressum", "Impressum", "Anbieterkennzeichnung nach § 5 DDG für saganta.de.", ""),

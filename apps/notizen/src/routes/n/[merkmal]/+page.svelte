@@ -126,7 +126,7 @@
 </script>
 
 <svelte:head>
-  <title>Geteilte Notiz · Saganta</title>
+  <title>Geteilte Notiz · Saganta Notizen</title>
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <meta name="referrer" content="no-referrer" />
 </svelte:head>

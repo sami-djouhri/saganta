@@ -46,8 +46,28 @@ Klartext darin (UTF-8-JSON, fehlende Felder gelten als leer):
 {"name": "...", "telefon": "...", "email": "...", "adresse": "...",
  "gruppe": "...", "notiz": "...", "geburtstag": "JJJJ-MM-TT",
  "jahrestage": [{"bezeichnung": "...", "datum": "JJJJ-MM-TT"}],
- "lat": 0.0, "lon": 0.0, "ort_genauigkeit": "adresse|strasse|ort|hand"}
+ "lat": 0.0, "lon": 0.0, "ort_genauigkeit": "adresse|strasse|ort|hand",
+ "telefone": [{"art": "mobil|privat|arbeit|sonst", "wert": "..."}],
+ "emails": [{"art": "privat|arbeit|sonst", "wert": "..."}],
+ "adressen": [{"art": "wohnung|arbeit|sonst", "wert": "..."}],
+ "links": [{"bezeichnung": "...", "url": "https://..."}],
+ "beziehungen": [{"art": "Schwester", "kontakt_id": "<id>|null", "name": "..."}]}
 ```
+
+- Seit 2026-12-13 (Feldstand 2): die Listen tragen alle Nummern, Mails und
+  Adressen; `telefon`/`email` sind ihr erster Eintrag, `adresse` die erste
+  Wohnung (sonst die erste). Ein Kontakt ohne Listen zeigt sein Einzelfeld als
+  einzigen Eintrag (Regel in `app/mehrfach.py`, `lib/mehrfach.ts`, `Mehrfach.kt`).
+- **Unbekannte Felder bleiben erhalten.** Web und App lesen, was sie nicht
+  kennen, in einen Rest und schreiben ihn beim Speichern wieder mit. Zusätzlich
+  meldet jeder Schreibaufruf `felder_stand`; ein Chiffrat mit höherem Stand
+  nimmt der Dienst von einem Client mit niedrigerem nicht an (409), weil der
+  die neueren Felder beim Entschlüsseln verworfen hätte.
+- **Profilbild** in eigener Spalte (`GET|PUT|DELETE /api/kontakte/{id}/bild`),
+  damit die Liste es nicht mitschleppt: offen `{"bild": "<base64 JPEG/PNG>"}`,
+  verschlüsselt `{"chiffre": ...}` mit dem Klartext `{"bild": "<base64>"}`.
+  Mit Tresor versiegelt der Dienst ein offen ankommendes Bild sofort.
+  `bild_stand` am Kontakt wechselt mit jedem Bild.
 
 - `kk`: AES-256-GCM mit KK. So schreiben Web und App.
 - `einwurf`: wie bei Notizen, HKDF-`info` = `saganta-kontakte-einwurf-v1`.
@@ -59,7 +79,7 @@ Klartext darin (UTF-8-JSON, fehlende Felder gelten als leer):
 |---|---|
 | `termine` (Kennung, Titel, Beginn) | Der Titel steht im Kalender ohnehin im Klartext; der Kalender fragt `GET /api/verweise/termin/{ref}`, um „Kontakt (privat)“ zu zeigen |
 | `spiegel` (`[{"art": "geburtstag"\|"jahrestag", "md": "MM-TT"}]`) | Daraus macht der Kalender „Geburtstag (privat)“ mit Platzhalterjahr 2000, ohne Alter und ohne ntfy. Das Gerät bildet ihn bei jedem Speichern |
-| `herkunft`, `geloescht_am`, Zeitstempel | Verwaltung |
+| `herkunft`, `geloescht_am`, Zeitstempel, `felder_stand`, `bild_stand` | Verwaltung |
 
 ## Was der Dienst durchsetzt (sobald ein Tresor existiert)
 

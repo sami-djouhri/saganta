@@ -302,3 +302,31 @@ export interface ProjektZeit {
   termine_fehlen: boolean;
   aufgaben_fehlen: boolean;
 }
+
+/** Eine Karte der Startseite: oberstes Projekt mit Summen ueber alle Unterprojekte (GET /api/lage). */
+export interface LageKarte {
+  id: number;
+  slug: string;
+  name: string;
+  status: string;
+  unterprojekte: number;
+  offen: number;
+  hoch: number;
+  ueberfaellig: number;
+  erledigt_7: number;
+  schritt: string | null;
+  schritt_projekt: string | null;
+  naechstes: Zeitpunkt | null;
+  zuletzt_bewegt: string | null;
+  budget: { budget_cent: number | null; ausgaben_cent: number; rest_cent: number | null } | null;
+}
+
+export interface Lage {
+  heute: string;
+  tage: number;
+  karten: LageKarte[];
+  zeitleiste: Zeitpunkt[];
+  projekte: Record<string, { id: number; name: string }>;
+  aufgaben_fehlen: boolean;
+  termine_fehlen: boolean;
+}

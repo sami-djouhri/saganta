@@ -25,7 +25,9 @@ interface BriefkastenStats {
 }
 
 interface AufgabenStand {
+  /** Ueberfaellige plus heute faellige Aufgaben. */
   offen: number;
+  ueberfaellig: number;
   titel: string[];
 }
 
@@ -41,19 +43,18 @@ async function ladeAufgaben(
   const base = env.KALENDER_BFF_BASE_URL;
   if (!base) return null;
   const token = issueBackendToken({ user, secret, audience: 'kalender-bff', ttlSeconds: 60 });
-  // Ohne `include_completed` liefert der BFF nur offene Aufgaben (routes_tasks.py).
-  const res = await fetcher(`${base.replace(/\/$/, '')}/api/todos`, {
+  const res = await fetcher(`${base.replace(/\/$/, '')}/api/aufgaben/faellig`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
-  if (!res.ok) throw new Error(`kalender-bff /api/todos: ${res.status}`);
-  const liste: unknown = await res.json();
-  if (!Array.isArray(liste)) return null;
+  if (!res.ok) throw new Error(`kalender-bff /api/aufgaben/faellig: ${res.status}`);
+  const stand = (await res.json()) as Partial<AufgabenStand> | null;
+  if (!stand || typeof stand.offen !== 'number') return null;
   return {
-    offen: liste.length,
-    titel: liste
-      .slice(0, 3)
-      .map((t) => (t as { title?: string }).title)
-      .filter((t): t is string => typeof t === 'string' && t.length > 0),
+    offen: stand.offen,
+    ueberfaellig: typeof stand.ueberfaellig === 'number' ? stand.ueberfaellig : 0,
+    titel: (Array.isArray(stand.titel) ? stand.titel : []).filter(
+      (t): t is string => typeof t === 'string' && t.length > 0,
+    ),
   };
 }
 

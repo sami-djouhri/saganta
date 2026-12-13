@@ -126,6 +126,34 @@ class TestZustand(Basis):
         self.assertAlmostEqual(g["thema:allgemein"], 0.15 + 0.02)
         self.assertTrue(all(a["gelesen"] for a in self.artikel()["artikel"]))
 
+    def test_gemerktes_bleibt_ueber_das_fenster_hinaus(self):
+        """Befund 2026-12-12: die App fragt die Merkliste mit 7 Tagen ab,
+        und das Fenster schnitt aeltere gemerkte Artikel vor dem Filter ab."""
+        self.pool(_artikel(1, stunden=1), _artikel(2, stunden=24 * 20))
+        for i in (1, 2):
+            rl.artikel_zustand(i, rl.ZustandPatch(gemerkt=True), me=A, db=self.db)
+        gemerkt = self.artikel(nur_gemerkt=True, stunden=24 * 7)
+        self.assertEqual(sorted(a["id"] for a in gemerkt["artikel"]), [1, 2])
+        self.assertEqual(self.artikel(stunden=24 * 7)["gesamt"], 1, "ohne Filter gilt das Fenster")
+
+    def test_zweite_sitzung_verliert_die_erste_aktion_nicht(self):
+        """Befund 2026-12-12: Lesen und Merken legten beide den neuen
+        Zustand an, der zweite Commit scheiterte am Primaerschluessel."""
+        self.pool(_artikel(1))
+        from unittest import mock
+
+        from sqlalchemy.orm import Query
+
+        item = self.db.get(rl.FeedItem, 1)
+        rl._zustand_setzen(self.db, A.sub, item, "tagesschau", rl.ZustandPatch(gelesen=True))
+        self.db.commit()
+        # Die zweite Anfrage hatte vor dem Commit der ersten gelesen: kein Zustand.
+        with mock.patch.object(Query, "one_or_none", return_value=None):
+            rl._zustand_setzen(self.db, A.sub, item, "tagesschau", rl.ZustandPatch(gemerkt=True))
+        self.db.commit()
+        a = self.artikel()["artikel"][0]
+        self.assertTrue(a["gelesen"] and a["gemerkt"])
+
     def test_unbekannt_404(self):
         with self.assertRaises(HTTPException):
             rl.artikel_zustand(99, rl.ZustandPatch(gelesen=True), me=A, db=self.db)

@@ -1,4 +1,6 @@
 /** So liefert `kontakte-api` einen Kontakt. Browser und Server lesen diese Datei. */
+import type { AdressArt, Beziehung, Eintrag, MailArt, TelefonArt, Verweis } from './mehrfach';
+
 export interface Jahrestag {
   bezeichnung: string;
   datum: string;
@@ -32,6 +34,14 @@ export interface Kontakt {
   /** Was der Kalender bekommt: Monat und Tag, ohne Jahr und Namen. */
   spiegel: { art: 'geburtstag' | 'jahrestag'; md: string }[];
   privat: boolean;
+  telefone: Eintrag<TelefonArt>[];
+  emails: Eintrag<MailArt>[];
+  adressen: Eintrag<AdressArt>[];
+  links: Verweis[];
+  beziehungen: Beziehung[];
+  felder_stand: number;
+  /** Kennung des Profilbilds, `null` = keins. */
+  bild_stand: string | null;
   geloescht_am: string | null;
   erstellt_am: string;
   geaendert_am: string;

@@ -7,6 +7,14 @@ kuenftigen Aufgaben mit Uhrzeit an den kalender-bff
 (`PUT /api/planung/belegungen/aufgaben`).
 
 Ganze Liste statt Einzelmeldung: eine verlorene Meldung heilt die naechste.
+Aufgaben aus einer vertraulichen Liste (`Liste.vertraulich`, K20) gehen als
+„privater Termin“ hinaus: der Kalender braucht nur die Zeit, und was er
+speichert, kann er auch zeigen.
+Seit 2026-12-13 geht eine zweite Liste denselben Weg: alle offenen Aufgaben
+mit Frist (`PUT /api/planung/faelligkeiten/aufgaben`). Vorschlaege und Uebersicht
+des Kalenders lasen vorher seine leere Todo-Tabelle und zeigten nie eine faellige
+Aufgabe. Gemeldet wird die Frist, nicht „ueberfaellig“: das rechnet der Kalender
+aus dem Tag, weil es sich um Mitternacht ohne jede Bearbeitung aendert.
 Im Hintergrund und fail-soft: das Speichern einer Aufgabe haengt nicht am
 Kalender, und der plant betroffene Wochen neu (Sekunden bei 0,25 CPU).
 """
@@ -19,13 +27,16 @@ from fastapi import BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import kalender
+from . import energie, kalender
 from .auth import Me
-from .models import Aufgabe
+from .models import Aufgabe, Liste, ListenAngelegt, Papierkorb
 from .schemas import BERLIN
 
 log = structlog.get_logger()
 PFAD = "/api/planung/belegungen/aufgaben"
+PFAD_FRISTEN = "/api/planung/faelligkeiten/aufgaben"
+HOECHSTENS = 500  # wie der Kalender annimmt
+NEUTRAL = "privater Termin"
 
 
 def ende_von(a: Aufgabe) -> datetime | None:
@@ -47,6 +58,9 @@ def liste(db: Session, me: Me) -> list[dict]:
             Aufgabe.start.is_not(None),
         )
     ).scalars()
+    vertraulich = set(db.execute(
+        select(Liste.id).where(Liste.owner_sub == me.sub, Liste.vertraulich.is_(True))
+    ).scalars())
     eintraege = []
     for a in zeilen:
         ende = ende_von(a)
@@ -54,7 +68,7 @@ def liste(db: Session, me: Me) -> list[dict]:
             continue
         eintraege.append({
             "id": a.id,
-            "titel": (a.titel or "")[:300],
+            "titel": NEUTRAL if a.liste_id in vertraulich else (a.titel or "")[:300],
             "start": a.start.isoformat(),
             "ende": ende.isoformat(),
         })
@@ -73,3 +87,78 @@ def _senden(me: Me, eintraege: list[dict]) -> None:
 def vormerken(hintergrund: BackgroundTasks, db: Session, me: Me) -> None:
     """Liste jetzt lesen (die Sitzung endet mit der Anfrage), senden danach."""
     hintergrund.add_task(_senden, me, liste(db, me))
+
+
+def fristen(db: Session, me: Me) -> list[dict]:
+    """Offene Aufgaben mit Frist, frueheste zuerst, hoechstens ``HOECHSTENS``.
+
+    Auch geplante: die Frist ist ein Versprechen nach aussen und gilt
+    unabhaengig davon, ob eine Zeit eingeplant ist.
+    """
+    zeilen = db.execute(
+        select(Aufgabe).where(
+            Aufgabe.owner_sub == me.sub,
+            Aufgabe.erledigt.is_(False),
+            Aufgabe.faellig.is_not(None),
+        ).order_by(Aufgabe.faellig, Aufgabe.id).limit(HOECHSTENS)
+    ).scalars().all()
+    vertraulich = set(db.execute(
+        select(Liste.id).where(Liste.owner_sub == me.sub, Liste.vertraulich.is_(True))
+    ).scalars())
+    return [{
+        "id": a.id,
+        "titel": NEUTRAL if a.liste_id in vertraulich else (a.titel or "")[:300],
+        "faellig": a.faellig.isoformat(),
+        "ab": a.wartet_bis.isoformat() if a.wartet_bis else None,
+        "prioritaet": a.prioritaet if a.prioritaet in ("niedrig", "mittel", "hoch") else "mittel",
+        "energie": energie.wirksam(a),
+        "dauer_min": a.dauer_min if a.dauer_min and 1 <= a.dauer_min <= 1440 else None,
+    } for a in zeilen]
+
+
+def _fristen_senden(me: Me, eintraege: list[dict]) -> None:
+    try:
+        antwort = kalender.aufruf(me, "PUT", PFAD_FRISTEN, json={"eintraege": eintraege})
+        log.info("fristen.gemeldet", anzahl=len(eintraege), **{
+            k: (antwort or {}).get(k) for k in ("neu", "geaendert", "entfernt")})
+    except Exception as exc:  # noqa: BLE001 - fail-soft, die naechste Meldung heilt
+        log.warning("fristen.nicht_gemeldet", fehler=repr(exc)[:200], anzahl=len(eintraege))
+
+
+def melden(hintergrund: BackgroundTasks, db: Session, me: Me, *, zeit: bool, frist: bool) -> None:
+    """Belegungen (``zeit``) und/oder Fristen (``frist``) nach einer Aenderung melden."""
+    if zeit:
+        vormerken(hintergrund, db, me)
+    if frist:
+        hintergrund.add_task(_fristen_senden, me, fristen(db, me))
+
+
+def fristen_alle_melden() -> int:
+    """Fristen jedes Kontos melden, auch leer; beim Start und dann taeglich.
+
+    Fuellt den Kalender beim ersten Ausrollen (sonst kennte er eine Frist erst
+    nach ihrer naechsten Bearbeitung) und heilt verlorene Meldungen.
+
+    Gibt 0 zurueck: die Schleife ``korb.taeglich`` schreibt sonst
+    „papierkorb.bereinigt“ ins Log, und das waere hier falsch. Die Zahl steht
+    in der eigenen Zeile ``fristen.alle_gemeldet``.
+
+    Alle Konten, die der Dienst kennt (Aufgaben jeder Art, Papierkorb,
+    angelegte Startlisten), nicht nur die mit offener Frist:
+    scheitert die leere Meldung nach der letzten erledigten Frist, haette ein
+    Konto ohne offene Frist sonst nie wieder gemeldet, und die alte Frist bliebe
+    dauerhaft im Kalender stehen.
+    """
+    from .db import SessionLocal
+
+    with SessionLocal() as db:
+        konten = sorted(
+            set(db.execute(select(Aufgabe.owner_sub).distinct()).scalars())
+            | set(db.execute(select(Papierkorb.owner_sub).distinct()).scalars())
+            | set(db.execute(select(ListenAngelegt.owner_sub)).scalars())
+        )
+        listen = [(sub, fristen(db, Me(sub=sub, email=""))) for sub in konten]
+    for sub, eintraege in listen:
+        _fristen_senden(Me(sub=sub, email=""), eintraege)
+    log.info("fristen.alle_gemeldet", konten=len(listen))
+    return 0

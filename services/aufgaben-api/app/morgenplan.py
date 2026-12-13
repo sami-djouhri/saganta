@@ -1,4 +1,11 @@
-"""Der Morgenplan: jeden Morgen wird der Tag mit den offenen Aufgaben belegt.
+"""Der Morgenplan: jeden Morgen bekommt das Dringende eine Zeit, der Rest ist Vorschlag.
+
+Seit 2026-12-12 (Entscheid, K17 „Vorschlag mit Bestaetigung“) legt er
+nur noch **dringende** Aufgaben fest: Prioritaet hoch und heute faellig oder
+ueberfaellig (`dringend`). Alles andere bleibt ohne Zeit und steht in Web und
+App unter „Tag planen“ als Vorschlag, aus dem man waehlt, was man heute nimmt
+(`PlanAnfrage.nur`). Gewohnheiten plant der Kalender weiter selbst. Vom 23.11.
+bis zum 12.12. legte er alle Kandidaten fest.
 
 Bis zum Umzug der Aufgaben (2026-11-03) tat das der Sekretaer des Kalenders
 (``auto_plan_todos`` im Morgen-Tick). Der liest seither eine leere Tabelle und
@@ -56,13 +63,25 @@ def konten_mit_offenen(db) -> list[str]:
     ).scalars())
 
 
+def dringend(a: Aufgabe, heute: date) -> bool:
+    """Hoch und heute faellig oder ueberfaellig: das kommt ohne Rueckfrage in den Tag."""
+    return a.prioritaet == "hoch" and a.faellig is not None and a.faellig <= heute
+
+
+def _dringende(db, sub: str, heute: date) -> list[str]:
+    offen = db.execute(select(Aufgabe).where(
+        Aufgabe.owner_sub == sub, Aufgabe.erledigt.is_(False), Aufgabe.start.is_(None),
+    )).scalars()
+    return [a.id for a in offen if dringend(a, heute)]
+
+
 def _hintergrund_ausfuehren(hintergrund: BackgroundTasks) -> None:
     for aufgabe in hintergrund.tasks:
         aufgabe.func(*aufgabe.args, **aufgabe.kwargs)
 
 
 def lauf(jetzt: datetime | None = None, planen: Callable | None = None) -> dict[str, int]:
-    """Plant heute fuer jedes Konto mit offenen Aufgaben, das noch nicht dran war.
+    """Legt heute fuer jedes Konto, das noch nicht dran war, das Dringende fest.
 
     Gibt je Konto die Zahl festgelegter Aufgaben zurueck. Ein Konto, bei dem der
     Kalender nicht antwortet, fehlt im Ergebnis und kommt im naechsten Takt wieder.
@@ -78,9 +97,15 @@ def lauf(jetzt: datetime | None = None, planen: Callable | None = None) -> dict[
         for sub in konten_mit_offenen(db):
             if _erledigt.get(sub) == heute:
                 continue
+            ids = _dringende(db, sub, heute)
+            if not ids:
+                # Nichts Dringendes: kein Aufruf am Kalender, der Rest ist Vorschlag.
+                _erledigt[sub] = heute
+                ergebnis[sub] = 0
+                continue
             hintergrund = BackgroundTasks()
             try:
-                plan = planen(PlanAnfrage(datum=heute, festlegen=True), hintergrund, Me(sub=sub), db)
+                plan = planen(PlanAnfrage(datum=heute, festlegen=True, nur=ids), hintergrund, Me(sub=sub), db)
             except HTTPException as fehler:
                 log.warning("morgenplan.kalender", status=fehler.status_code)
                 db.rollback()

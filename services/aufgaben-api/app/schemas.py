@@ -96,6 +96,9 @@ class AufgabeNeu(Eingang):
     #: Nur fuer den Umzug: Herkunft und, bei schon Erledigten, wann.
     herkunft: str | None = Field(default=None, min_length=1, max_length=64)
     erledigt_am: datetime | None = None
+    #: Kennung des Anlege-Auftrags (Warteschlange der App). Derselbe Schluessel
+    #: ein zweites Mal liefert die schon angelegte Aufgabe statt einer neuen.
+    anlege_schluessel: str | None = Field(default=None, min_length=8, max_length=64)
 
     @field_validator("titel")
     @classmethod
@@ -145,6 +148,7 @@ class Verschieben(Eingang):
 class PlanAnfrage(Eingang):
     datum: date
     festlegen: bool = False
+    nur: list[str] | None = Field(default=None, max_length=200)
 
 
 class AufgabeAus(BaseModel):
@@ -161,6 +165,9 @@ class AufgabeAus(BaseModel):
     ende: datetime | None
     dauer_min: int | None
     energie: str | None
+    #: Vorbelegung aus Titel, Notiz und Dauer (`energie.py`). Gilt, solange
+    #: `energie` leer ist; Web und App zeigen sie und lassen sie korrigieren.
+    energie_vorbelegt: str | None = None
     erledigt: bool
     erledigt_am: datetime | None
     verschoben: int
@@ -177,6 +184,10 @@ class AufgabeAus(BaseModel):
     tageszeit: str | None
     turnus_tage: int | None = None
     herkunft: str | None
+    #: Seit wann die Aufgabe besteht. Ohne dieses Feld war das Alter nirgends
+    #: sichtbar, und geaendert_am taugt dafuer nicht: jede Notizergaenzung setzt
+    #: es neu. Bei Aufgaben aus dem Umzug (herkunft projectdeck:*) ist es der Umzugstag.
+    erstellt_am: datetime | None = None
     geaendert_am: datetime | None = None
     #: Ausgewertet beim Lesen: wartet sie heute noch (Datum, Aufgabe, Grund)?
     wartet: bool = False

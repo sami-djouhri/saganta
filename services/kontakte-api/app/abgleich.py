@@ -10,6 +10,8 @@ Faellt der Kalender aus, bleibt die Aenderung hier gespeichert, und ein Merker
 """
 from __future__ import annotations
 
+import time
+
 import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,13 +25,20 @@ log = structlog.get_logger()
 
 
 def abgleichen(db: Session, me: Me) -> bool:
-    """Schickt den Stand an den Kalender. ``True`` = angekommen."""
+    """Schickt den Stand an den Kalender. ``True`` = angekommen.
+
+    ``stand`` wird VOR dem Lesen genommen: ein spaeter gelesener Bestand traegt
+    so nie einen kleineren Stand als ein frueher gelesener. Der Kalender verwirft
+    eine Meldung, die aelter ist als die zuletzt angewendete (``veraltet: true``),
+    sonst ueberschriebe ein verspaeteter Abgleich einen neueren.
+    """
+    stand = time.time_ns()
     kontakte = db.scalars(
         select(Kontakt).where(Kontakt.owner_sub == me.sub, Kontakt.geloescht_am.is_(None))
     ).all()
     zeilen = spiegelzeilen(list(kontakte))
     try:
-        kalender.aufruf(me, "PUT", "/api/contacts/abgleich", json={"eintraege": zeilen})
+        kalender.aufruf(me, "PUT", "/api/contacts/abgleich", json={"eintraege": zeilen, "stand": stand})
     except Exception as exc:  # Netz, 5xx und 4xx: alles heisst "nicht angekommen"
         fehler = str(exc)[:300]
         merker = db.get(AbgleichOffen, me.sub)

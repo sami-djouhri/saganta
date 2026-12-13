@@ -150,7 +150,7 @@
   const aus = 'border-border-stark text-muted hover:text-text';
 </script>
 
-<svelte:head><title>Netz · Notizen</title></svelte:head>
+<svelte:head><title>Netz · Saganta Notizen</title></svelte:head>
 
 <div class="flex flex-col gap-2">
   <div class="flex flex-wrap items-center gap-2">

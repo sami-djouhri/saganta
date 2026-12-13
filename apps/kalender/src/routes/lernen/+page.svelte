@@ -26,7 +26,7 @@
   const haupt = 'min-h-11 rounded-lg bg-accent-500 px-4 text-sm font-medium text-accent-ink hover:bg-accent-400';
 </script>
 
-<svelte:head><title>Lernen · Kalender</title></svelte:head>
+<svelte:head><title>Lernen · Saganta Kalender</title></svelte:head>
 
 {#snippet fehlerZeile(id: string)}
   {#if form?.fehler && form.id === id}

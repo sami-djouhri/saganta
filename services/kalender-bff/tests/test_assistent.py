@@ -96,6 +96,15 @@ class Nachbau(BaseHTTPRequestHandler):
             return self._senden(200, {"type": "event", "title": "", "date": tag, "start_time": uhr,
                                       "end_time": None, "dauer_min": dauer, "vorschlaege": vorschlaege})
         GESCHRIEBEN.append(("POST", pfad))
+        if pfad == "/api/zeit/pause":
+            return self._senden(201, {
+                "pause": {"art": rumpf.get("art"), "start": "2030-03-04T15:27", "ende": "2030-03-04T15:32"},
+                "betroffen": [{"session_id": "s1", "titel": "Lesen", "aktion": "verlaengert",
+                               "verloren_min": 5, "neu": {"start": "2030-03-04T15:00", "ende": "2030-03-04T16:05"}}],
+                "termine": [], "timer": None, "naechste": None,
+                "aktionen": [{"aktion": "verlaengern", "minuten": 5, "text": "Pause 5 min länger"},
+                             {"aktion": "schieben", "session_id": "s2", "minuten": 15,
+                              "text": "Gitarre um 15 min schieben"}]})
         return self._senden(200, {"ok": True})
 
     def do_PUT(self):  # noqa: N802
@@ -145,6 +154,23 @@ class AssistentTest(unittest.TestCase):
         GESCHRIEBEN.clear()
         MODELL_ANFRAGEN.clear()
         FREI_GEFRAGT.clear()
+
+    def test_rauchpause_ohne_modell_mit_knoepfen(self):
+        self.settings.llm_gateway_url, alt = "", self.settings.llm_gateway_url
+        try:
+            r = self.klient.post("/api/assistent", json={"nachricht": "ich rauche gerade"},
+                                 headers={"Authorization": f"Bearer {_jwt()}"})
+        finally:
+            self.settings.llm_gateway_url = alt
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(MODELL_ANFRAGEN, [])
+        self.assertEqual(GESCHRIEBEN, [("POST", "/api/zeit/pause")])
+        self.assertIn("Lesen hängt die 5 Minuten hinten dran und geht jetzt bis 16:05", d["antwort"])
+        self.assertEqual([k["art"] for k in d["karten"]], ["pause_aktion", "pause_aktion"])
+        self.assertEqual(d["karten"][1]["optionen"][0]["daten"],
+                         {"aktion": "schieben", "sitzung_id": "s2", "minuten": 15})
+        self.assertEqual(len({k["id"] for k in d["karten"]}), 2)
 
     def test_freie_zeit_kommt_vom_planer_und_ersetzt_den_satz_des_modells(self):
         antwort = self._fragen({

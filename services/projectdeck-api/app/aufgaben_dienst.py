@@ -12,6 +12,7 @@ geprueften Token der Anfrage.
 """
 from __future__ import annotations
 
+import threading
 import time
 from datetime import date
 from types import SimpleNamespace
@@ -40,13 +41,36 @@ def _token(me: Me) -> str:
     )
 
 
+_klient: httpx.Client | None = None
+_klient_sperre = threading.Lock()
+
+
+def _gemeinsamer_klient() -> httpx.Client:
+    """Ein Client fuer den ganzen Prozess, erst beim ersten Aufruf gebaut.
+
+    Bis 2026-12-12 entstand je Aufruf ein eigener Client, und jeder baute
+    einen SSL-Kontext mit der ganzen CA-Liste (auch fuer http://). Unter Last
+    (Werkzeuge fragen alle Projekte nacheinander ab, gemessen bis 4400 Aufrufe
+    pro Stunde) wuchs der Prozess so ueber die Threads des Threadpools
+    zerstueckelt bis an mem_limit (Alarm ContainerMemoryGrowing). Nachgestellt
+    mit 6000 Aufrufen im Image: 88 -> 191 MB je Aufruf ein Client, 90 -> 123 MB
+    mit einem gemeinsamen. httpx.Client ist fuer parallele Aufrufe aus
+    mehreren Threads gedacht (ein Verbindungspool).
+    """
+    global _klient
+    if _klient is None:
+        with _klient_sperre:
+            if _klient is None:
+                _klient = httpx.Client(base_url=settings.aufgaben_api_url,
+                                       timeout=settings.aufgaben_timeout_seconds)
+    return _klient
+
+
 def aufruf(me: Me, methode: str, pfad: str, **kw: Any) -> Any:
     """Ein Aufruf am Aufgaben-Dienst. Wirft bei 4xx ``httpx.HTTPStatusError``."""
     try:
-        with httpx.Client(base_url=settings.aufgaben_api_url,
-                          timeout=settings.aufgaben_timeout_seconds) as klient:
-            antwort = klient.request(
-                methode, pfad, headers={"Authorization": f"Bearer {_token(me)}"}, **kw)
+        antwort = _gemeinsamer_klient().request(
+            methode, pfad, headers={"Authorization": f"Bearer {_token(me)}"}, **kw)
     except httpx.HTTPError as exc:
         raise AufgabenNichtErreichbar(str(exc)) from exc
     if antwort.status_code >= 500:

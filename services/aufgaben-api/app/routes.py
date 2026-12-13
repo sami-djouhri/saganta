@@ -11,9 +11,10 @@ from datetime import date, datetime, timedelta
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import belegung, kalender, notizen
+from . import belegung, energie, kalender, notizen
 from .auth import Me, verify_jwt
 from .db import get_db
 from saganta_dienst import papierkorb as korb
@@ -359,9 +360,15 @@ def projekt_loesen(slug: str, me: Me = Depends(verify_jwt), db: Session = Depend
 def anlegen(
     daten: AufgabeNeu,
     hintergrund: BackgroundTasks,
+    antwort: Response,
     me: Me = Depends(verify_jwt),
     db: Session = Depends(get_db),
 ) -> Aufgabe:
+    # Derselbe Anlege-Auftrag ein zweites Mal (Antwort abgerissen, die
+    # Warteschlange schickt nochmal): die schon angelegte Aufgabe zurueck, 200.
+    if daten.anlege_schluessel and (schon := _mit_schluessel(db, me, daten.anlege_schluessel)):
+        antwort.status_code = status.HTTP_200_OK
+        return _mit_wartet(db, me, [schon])[0]
     felder = daten.model_dump(exclude={"zeitfenster", "unteraufgaben"})
     if daten.zeitfenster is not None:
         felder["zeitfenster"] = [f.model_dump() for f in daten.zeitfenster]
@@ -381,11 +388,26 @@ def anlegen(
     _tag_zur_zeit(aufgabe, daten.model_fields_set)
     _bezug_pruefen(db, me, aufgabe)
     db.add(aufgabe)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Zwei gleiche Auftraege zugleich: der zweite trifft den Index.
+        db.rollback()
+        schon = daten.anlege_schluessel and _mit_schluessel(db, me, daten.anlege_schluessel)
+        if not schon:
+            raise
+        antwort.status_code = status.HTTP_200_OK
+        return _mit_wartet(db, me, [schon])[0]
     db.refresh(aufgabe)
-    if aufgabe.start is not None:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=aufgabe.start is not None,
+                    frist=aufgabe.faellig is not None)
     return _mit_wartet(db, me, [aufgabe])[0]
+
+
+def _mit_schluessel(db: Session, me: Me, schluessel: str) -> Aufgabe | None:
+    return db.execute(
+        select(Aufgabe).where(Aufgabe.owner_sub == me.sub, Aufgabe.anlege_schluessel == schluessel)
+    ).scalar_one_or_none()
 
 
 @router.get("/aufgaben/{aufgabe_id}", response_model=AufgabeAus)
@@ -404,6 +426,7 @@ def aendern(
     """Nur, was geschickt wurde. ``null`` leert ein Feld, Weglassen laesst es stehen."""
     aufgabe = _hole(db, me, aufgabe_id)
     hatte_zeit = aufgabe.start is not None
+    hatte_frist = aufgabe.faellig is not None
     for feld in daten.model_fields_set:
         wert = getattr(daten, feld)
         if feld == "titel" and wert is None:
@@ -430,8 +453,8 @@ def aendern(
     _bezug_pruefen(db, me, aufgabe)
     db.commit()
     db.refresh(aufgabe)
-    if hatte_zeit or aufgabe.start is not None:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=hatte_zeit or aufgabe.start is not None,
+                    frist=hatte_frist or aufgabe.faellig is not None)
     return _mit_wartet(db, me, [aufgabe])[0]
 
 
@@ -506,14 +529,26 @@ def abhaken(
 ) -> Aufgabe:
     aufgabe = _hole(db, me, aufgabe_id)
     # Ein zweites Abhaken (Warteschlange nach Netzabriss) laesst den Zeitpunkt stehen.
+    # Bedingtes UPDATE statt Lesen-dann-Schreiben: zwei gleichzeitige Abhaken
+    # lasen beide „offen", beide legten die Folgerunde an, der zweite scheiterte
+    # am Herkunft-Index (500). Nur wer die Zeile wirklich umschaltet, macht weiter.
     if not aufgabe.erledigt:
-        aufgabe.erledigt = True
-        aufgabe.erledigt_am = _berlin_jetzt()
+        umgeschaltet = db.execute(
+            update(Aufgabe)
+            .where(Aufgabe.id == aufgabe.id, Aufgabe.owner_sub == me.sub, Aufgabe.erledigt.is_(False))
+            .values(erledigt=True, erledigt_am=_berlin_jetzt())
+            .execution_options(synchronize_session=False)
+        ).rowcount == 1
+        db.refresh(aufgabe)
+        if not umgeschaltet:
+            db.commit()
+            return _mit_wartet(db, me, [aufgabe])[0]
         _folgeaufgabe(db, me, aufgabe)
         db.commit()
         db.refresh(aufgabe)
-        if aufgabe.start is not None:
-            belegung.vormerken(hintergrund, db, me)
+        # Frist auch, wenn eine Folgeaufgabe (Turnus) eine neue mitbringt.
+        belegung.melden(hintergrund, db, me, zeit=aufgabe.start is not None,
+                        frist=aufgabe.faellig is not None)
         notizen.erledigt_vormerken(hintergrund, me, aufgabe.id)
     return _mit_wartet(db, me, [aufgabe])[0]
 
@@ -532,8 +567,8 @@ def aufmachen(
     aufgabe.erledigt_am = None
     db.commit()
     db.refresh(aufgabe)
-    if aufgabe.start is not None:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=aufgabe.start is not None,
+                    frist=aufgabe.faellig is not None)
     return _mit_wartet(db, me, [aufgabe])[0]
 
 
@@ -558,8 +593,7 @@ def verschieben(
     aufgabe.verschoben = (aufgabe.verschoben or 0) + 1
     db.commit()
     db.refresh(aufgabe)
-    if hatte_zeit:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=hatte_zeit, frist=False)
     return _mit_wartet(db, me, [aufgabe])[0]
 
 
@@ -572,6 +606,7 @@ def loeschen(
 ) -> Response:
     aufgabe = _hole(db, me, aufgabe_id)
     hatte_zeit = aufgabe.start is not None
+    hatte_frist = aufgabe.faellig is not None
     wartende = list(db.scalars(
         select(Aufgabe.id).where(Aufgabe.owner_sub == me.sub, Aufgabe.wartet_auf_id == aufgabe_id)
     ))
@@ -587,8 +622,7 @@ def loeschen(
         .values(wartet_auf_id=None)
     )
     db.commit()
-    if hatte_zeit:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=hatte_zeit, frist=hatte_frist)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -602,7 +636,15 @@ def _startlisten(db: Session, me: Me) -> None:
     for i, (name, vertraulich) in enumerate(STARTLISTEN):
         db.add(Liste(owner_sub=me.sub, name=name, position=i, vertraulich=vertraulich))
     db.add(ListenAngelegt(owner_sub=me.sub))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Zwei erste Abrufe zugleich (App und Web beim ersten Start): der andere
+        # hat die Startlisten schon angelegt, sein ListenAngelegt gewinnt, und
+        # dieser Versuch faellt samt seinen Listen zurueck. Kein 500.
+        db.rollback()
+        if db.get(ListenAngelegt, me.sub) is None:
+            raise
 
 
 
@@ -652,6 +694,8 @@ def papierkorb_wiederherstellen(
         select(Aufgabe.id).where(Aufgabe.owner_sub == me.sub, Aufgabe.herkunft == zeile["herkunft"])
     ).first() is not None:
         zeile["herkunft"] = None
+    if zeile.get("anlege_schluessel") and _mit_schluessel(db, me, zeile["anlege_schluessel"]):
+        zeile["anlege_schluessel"] = None
     aufgabe = korb.dict_als_zeile(Aufgabe, zeile)
     db.add(aufgabe)
     # Wer auf sie wartete und seither auf nichts wartet, wartet wieder.
@@ -665,8 +709,8 @@ def papierkorb_wiederherstellen(
     db.delete(eintrag)
     db.commit()
     db.refresh(aufgabe)
-    if aufgabe.start is not None:
-        belegung.vormerken(hintergrund, db, me)
+    belegung.melden(hintergrund, db, me, zeit=aufgabe.start is not None,
+                    frist=aufgabe.faellig is not None)
     return _mit_wartet(db, me, [aufgabe])[0]
 
 
@@ -750,9 +794,11 @@ def liste_anlegen(daten: ListeNeu, me: Me = Depends(verify_jwt), db: Session = D
 
 @router.put("/listen/{liste_id}", response_model=ListeAus)
 def liste_aendern(
-    liste_id: str, daten: ListeAenderung, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)
+    liste_id: str, daten: ListeAenderung, hintergrund: BackgroundTasks,
+    me: Me = Depends(verify_jwt), db: Session = Depends(get_db),
 ) -> ListeAus:
     liste_ = _hole_liste(db, me, liste_id)
+    war_vertraulich = bool(liste_.vertraulich)
     if daten.name is not None:
         if not daten.name.strip():
             raise _unzulaessig("Name ist leer")
@@ -763,19 +809,31 @@ def liste_aendern(
         liste_.vertraulich = daten.vertraulich
     db.commit()
     db.refresh(liste_)
+    # Vertraulichkeit steuert den Titel im Kalender ("privater Termin"): ein
+    # Wechsel muss beide Spiegel neu melden, sonst bleibt der alte Titel stehen.
+    if bool(liste_.vertraulich) != war_vertraulich:
+        belegung.melden(hintergrund, db, me, zeit=True, frist=True)
     return _listen_aus(db, me, [liste_])[0]
 
 
 @router.delete("/listen/{liste_id}", status_code=status.HTTP_204_NO_CONTENT)
-def liste_aufloesen(liste_id: str, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)) -> Response:
+def liste_aufloesen(
+    liste_id: str, hintergrund: BackgroundTasks,
+    me: Me = Depends(verify_jwt), db: Session = Depends(get_db),
+) -> Response:
     """Die Liste geht, ihre Aufgaben bleiben und stehen unter „Nicht zugeordnet"."""
-    db.delete(_hole_liste(db, me, liste_id))
+    liste_ = _hole_liste(db, me, liste_id)
+    war_vertraulich = bool(liste_.vertraulich)
+    db.delete(liste_)
     db.execute(
         update(Aufgabe)
         .where(Aufgabe.owner_sub == me.sub, Aufgabe.liste_id == liste_id)
         .values(liste_id=None)
     )
     db.commit()
+    # Aus einer vertraulichen Liste geloest, tragen die Aufgaben wieder ihren Titel.
+    if war_vertraulich:
+        belegung.melden(hintergrund, db, me, zeit=True, frist=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -881,6 +939,9 @@ def planen(
         # Entwicklungsvorrat, und die eigenen Aufgaben gehen darin unter.
         if a.projekt and a.tag is None and (a.faellig is None or a.faellig > daten.datum):
             continue
+        # „Das nehm ich heute“: nur die gewaehlten, die bekommen dann die besten Fenster.
+        if daten.nur and a.id not in daten.nur:
+            continue
         fenster[a.id] = _fenster_am_tag(a, daten.datum)
         if fenster[a.id] == []:
             grund = "zeitfenster" if a.zeitfenster else "tageszeit"
@@ -903,7 +964,7 @@ def planen(
                 "title": a.titel,
                 "priority": a.prioritaet,
                 **({"estimated_minutes": a.dauer_min} if a.dauer_min else {}),
-                **({"energy_required": _ENERGIE_ENGLISCH[a.energie]} if a.energie else {}),
+                "energy_required": _ENERGIE_ENGLISCH[energie.wirksam(a)],
                 **({"due_date": a.faellig.isoformat()} if a.faellig else {}),
                 **({"fenster": fenster[a.id]} if fenster[a.id] else {}),
             }

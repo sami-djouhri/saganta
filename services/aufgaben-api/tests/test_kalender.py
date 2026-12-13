@@ -253,3 +253,125 @@ def test_tag_folgt_der_zeit(kal, client, kopf):
                json={"start": "2026-11-09T08:00:00", "ende": "2026-11-09T08:30:00"})
     d = client.put(f"/api/aufgaben/{a['id']}", headers=kopf, json={"tag": "2026-11-09", "titel": "A2"}).json()
     assert d["start"].startswith("2026-11-09T08:00")
+
+
+def _fristen(gesehen):
+    return [kw["json"]["eintraege"] for m, p, kw, _ in gesehen
+            if (m, p) == ("PUT", "/api/planung/faelligkeiten/aufgaben")]
+
+
+def test_frist_setzen_meldet_die_ganze_liste(kal, client, kopf):
+    gesehen, _ = kal
+    a = _neu(client, kopf, titel="Ohne Frist")
+    assert _fristen(gesehen) == [], "ohne Frist gibt es nichts zu melden"
+    client.put(f"/api/aufgaben/{a['id']}", headers=kopf,
+               json={"faellig": "2026-12-10", "prioritaet": "hoch", "dauer_min": 20})
+    eintrag = _fristen(gesehen)[-1][0]
+    assert eintrag["id"] == a["id"] and eintrag["faellig"] == "2026-12-10"
+    assert (eintrag["prioritaet"], eintrag["dauer_min"], eintrag["ab"]) == ("hoch", 20, None)
+    assert eintrag["energie"] in ("niedrig", "mittel", "hoch")
+    # Auch eine geplante Aufgabe behaelt ihre Frist in der Meldung.
+    client.put(f"/api/aufgaben/{a['id']}", headers=kopf,
+               json={"start": "2099-11-14T13:00:00", "ende": "2099-11-14T14:00:00"})
+    assert [e["id"] for e in _fristen(gesehen)[-1]] == [a["id"]]
+
+
+def test_abhaken_und_loeschen_nehmen_die_frist_raus(kal, client, kopf):
+    gesehen, _ = kal
+    for schritt in ("erledigt", "loeschen", "frist_weg"):
+        a = _neu(client, kopf, titel=schritt, faellig="2026-12-10")
+        assert any(e["id"] == a["id"] for e in _fristen(gesehen)[-1]), schritt
+        if schritt == "erledigt":
+            client.post(f"/api/aufgaben/{a['id']}/erledigt", headers=kopf)
+        elif schritt == "loeschen":
+            client.delete(f"/api/aufgaben/{a['id']}", headers=kopf)
+        else:
+            client.put(f"/api/aufgaben/{a['id']}", headers=kopf, json={"faellig": None})
+        assert all(e["id"] != a["id"] for e in _fristen(gesehen)[-1]), schritt
+
+
+def test_frist_traegt_wiedervorlage_und_ist_je_konto(kal, client, kopf, kopf_zwei):
+    gesehen, _ = kal
+    a = _neu(client, kopf, titel="Warten", faellig="2026-12-10", wartet_bis="2026-12-20")
+    _neu(client, kopf_zwei, titel="Fremd", faellig="2026-12-10")
+    assert _fristen(gesehen)[-2] == [{**_fristen(gesehen)[-2][0], "id": a["id"], "ab": "2026-12-20"}]
+    assert [e["titel"] for e in _fristen(gesehen)[-1]] == ["Fremd"]
+
+
+def test_fristen_alle_melden_je_konto(kal, client, kopf, kopf_zwei):
+    from app import belegung
+    gesehen, _ = kal
+    _neu(client, kopf, titel="Eins", faellig="2026-12-10")
+    _neu(client, kopf_zwei, titel="Zwei", faellig="2026-12-11")
+    _neu(client, kopf_zwei, titel="Ohne Frist")
+    gesehen.clear()
+    assert belegung.fristen_alle_melden() == 0
+    gemeldet = sorted(len(e) for e in _fristen(gesehen))
+    assert gemeldet == [1, 1]
+
+
+def test_kalender_weg_frist_speichern_klappt_trotzdem(kal, client, kopf):
+    _, antworten = kal
+    antworten[("PUT", "/api/planung/faelligkeiten/aufgaben")] = kalender.KalenderNichtErreichbar("weg")
+    r = client.post("/api/aufgaben", json={"titel": "Trotzdem", "faellig": "2026-12-10"}, headers=kopf)
+    assert r.status_code == 201
+
+
+def test_fristen_alle_melden_auch_ohne_offene_frist(kal, client, kopf):
+    """Scheitert die leere Meldung nach der letzten erledigten Frist, heilt der Tageslauf."""
+    from app import belegung
+    gesehen, antworten = kal
+    a = _neu(client, kopf, titel="Letzte", faellig="2026-12-10")
+    antworten[("PUT", "/api/planung/faelligkeiten/aufgaben")] = kalender.KalenderNichtErreichbar("weg")
+    client.post(f"/api/aufgaben/{a['id']}/erledigt", headers=kopf)
+    antworten.pop(("PUT", "/api/planung/faelligkeiten/aufgaben"))
+    gesehen.clear()
+    assert belegung.fristen_alle_melden() == 0
+    assert _fristen(gesehen) == [[]], "das Konto meldet leer, statt still zu bleiben"
+
+
+def test_fristen_alle_melden_nach_geloeschter_letzter_aufgabe(kal, client, kopf):
+    from app import belegung
+    gesehen, _ = kal
+    a = _neu(client, kopf, titel="Weg", faellig="2026-12-10")
+    client.delete(f"/api/aufgaben/{a['id']}", headers=kopf)
+    gesehen.clear()
+    belegung.fristen_alle_melden()
+    assert _fristen(gesehen) == [[]]
+
+
+def _vertrauliche_liste(client, kopf, vertraulich=True):
+    return client.post("/api/listen", json={"name": "Arzt", "vertraulich": vertraulich}, headers=kopf).json()
+
+
+def test_liste_vertraulich_schalten_meldet_beide_spiegel_neu(kal, client, kopf):
+    gesehen, _ = kal
+    liste = _vertrauliche_liste(client, kopf, vertraulich=False)
+    _neu(client, kopf, titel="Zahnarzt", liste_id=liste["id"], faellig="2026-12-10",
+         start="2099-11-14T13:00:00", ende="2099-11-14T14:00:00")
+    assert _fristen(gesehen)[-1][0]["titel"] == "Zahnarzt"
+    gesehen.clear()
+    client.put(f"/api/listen/{liste['id']}", json={"vertraulich": True}, headers=kopf)
+    assert [e["titel"] for e in _fristen(gesehen)[-1]] == ["privater Termin"]
+    assert [e["titel"] for e in _belegungen(gesehen)[-1]] == ["privater Termin"]
+    gesehen.clear()
+    client.put(f"/api/listen/{liste['id']}", json={"vertraulich": False}, headers=kopf)
+    assert [e["titel"] for e in _fristen(gesehen)[-1]] == ["Zahnarzt"]
+
+
+def test_liste_umbenennen_meldet_nichts(kal, client, kopf):
+    gesehen, _ = kal
+    liste = _vertrauliche_liste(client, kopf)
+    gesehen.clear()
+    client.put(f"/api/listen/{liste['id']}", json={"name": "Praxis"}, headers=kopf)
+    assert _fristen(gesehen) == [] and _belegungen(gesehen) == []
+
+
+def test_vertrauliche_liste_aufloesen_meldet_titel_wieder(kal, client, kopf):
+    gesehen, _ = kal
+    liste = _vertrauliche_liste(client, kopf)
+    _neu(client, kopf, titel="Zahnarzt", liste_id=liste["id"], faellig="2026-12-10")
+    assert _fristen(gesehen)[-1][0]["titel"] == "privater Termin"
+    gesehen.clear()
+    assert client.delete(f"/api/listen/{liste['id']}", headers=kopf).status_code == 204
+    assert [e["titel"] for e in _fristen(gesehen)[-1]] == ["Zahnarzt"]

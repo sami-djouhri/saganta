@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
 from .config import settings
-from .routes_chat import ERLAUBTE_MODELLE
+from .routes_chat import ERLAUBTE_MODELLE, absicht, pausen_antwort
 from .upstream import upstream
 
 router = APIRouter()
@@ -544,8 +544,36 @@ def _umfang_hinweis(umfang: str | None) -> str | None:
     }.get(umfang or "")
 
 
+def pausen_karten(aktionen: list[dict]) -> list[dict]:
+    """Die Folgeknoepfe des Dienstes als Karten (`pause_aktion`), eine je Knopf.
+
+    Eine Karte je Knopf und nicht eine Karte mit Optionen: „15 min" und
+    „30 min schieben" schliessen sich nicht aus, wenn das erste mit 409 scheitert.
+    """
+    karten = []
+    for a in aktionen:
+        daten = {"aktion": a.get("aktion")}
+        if a.get("session_id"):
+            daten["sitzung_id"] = a["session_id"]
+        if a.get("minuten"):
+            daten["minuten"] = a["minuten"]
+        karten.append({"id": f"k{len(karten) + 1}", "art": "pause_aktion", "text": a.get("text") or "",
+                       "optionen": [{"text": "Ja", "daten": daten}], "hinweis": None})
+    return karten
+
+
 @router.post("/api/assistent")
 async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
+    # Rauchpause und kurze Pause: regelbasiert, vor dem Modell und ohne es
+    # (routes_chat.absicht). Der Dienst legt den Block an und raeumt auf; was
+    # danach noch geht, sind Karten, die erst ein Tipp ausfuehrt.
+    gemeldet = absicht(data.nachricht)
+    if gemeldet is not None:
+        r = await upstream("POST", "/api/zeit/pause", json={**gemeldet, "quelle": "chat"}, timeout=30)
+        d = r.json()
+        return {"antwort": pausen_antwort(d), "karten": pausen_karten(d.get("aktionen") or []),
+                "verworfen": [], "modell": None}
+
     modell = _modell()
     if not settings.llm_gateway_url or not modell:
         raise HTTPException(

@@ -29,7 +29,7 @@
   );
 </script>
 
-<svelte:head><title>Bereiche und Projekte · Aufgaben</title></svelte:head>
+<svelte:head><title>Bereiche und Projekte · Saganta Aufgaben</title></svelte:head>
 
 <div class="space-y-5">
   <header>
@@ -95,7 +95,7 @@
           <a
             href={projektUrl(ab.zeile.slug, $page.url.host)}
             class="ml-auto inline-flex min-h-9 items-center gap-1 text-xs font-normal text-muted hover:text-akzent"
-            >In ProjectDeck <Icon name="arrow-right" size={12} /></a
+            >Projekt öffnen <Icon name="arrow-right" size={12} /></a
           >
         </h3>
         {#if ab.eigene.length > 0}
@@ -144,7 +144,7 @@
   {/if}
 
   <p class="pt-2 text-xs text-muted">
-    Projekte und ihre Gliederung werden in <a href={deckBasis} class="underline hover:text-akzent">ProjectDeck</a>
+    Projekte und ihre Gliederung werden in der App <a href={deckBasis} class="underline hover:text-akzent">Projekte</a>
     geführt. Hier stehen nur die Aufgaben daran.
   </p>
 </div>

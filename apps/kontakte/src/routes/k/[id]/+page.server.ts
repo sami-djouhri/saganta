@@ -3,6 +3,7 @@ import { notizDazuAusFormular, notizenZuEinem } from '@saganta/notizen-anschluss
 import type { Fundtermin, Kontakt, TerminVerweis } from '$lib/typen';
 import { DienstFehler, dienst, dienstCtx, projekteDesKontakts, termineSuchen, ursache } from '$lib/server/dienst';
 import { kontaktAus } from '$lib/formular';
+import { FELDER_STAND } from '$lib/mehrfach';
 import { notizAnschluss } from '$lib/server/notizen';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -17,8 +18,10 @@ export const load: PageServerLoad = async ({ locals, fetch, params, url }) => {
     error(502, ursache(err));
   }
   const terminsuche = url.searchParams.get('terminsuche');
-  const [gruppen, notizen, funde, projekte] = await Promise.all([
+  const [gruppen, alle, notizen, funde, projekte] = await Promise.all([
     dienst<string[]>(ctx, '/api/gruppen', fetch).catch(() => [] as string[]),
+    // Fuer Beziehungen: Auswahl im Formular und „ist … von“ in der Ansicht.
+    dienst<{ kontakte: Kontakt[] }>(ctx, '/api/kontakte', fetch).then((l) => l.kontakte, () => [] as Kontakt[]),
     notizenZuEinem('kontakt', kontakt.id, notizAnschluss(locals, fetch)),
     terminsuche !== null
       ? termineSuchen(locals.user, terminsuche, fetch).then(
@@ -28,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, fetch, params, url }) => {
       : Promise.resolve(null),
     projekteDesKontakts(locals.user, kontakt.id, fetch),
   ]);
-  return { kontakt, gruppen, notizen, terminsuche, funde, projekte };
+  return { kontakt, gruppen, alle, notizen, terminsuche, funde, projekte };
 };
 
 async function termineSetzen(
@@ -60,7 +63,7 @@ export const actions: Actions = {
     try {
       await dienst(ctx, `/api/kontakte/${encodeURIComponent(params.id)}`, fetch, {
         method: 'PATCH',
-        json: daten,
+        json: { ...daten, felder_stand: FELDER_STAND },
       });
     } catch (err) {
       return fail(502, { fehler: ursache(err) });

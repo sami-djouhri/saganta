@@ -88,14 +88,14 @@
   const stufe = $derived(kapazitaet?.level ? (STUFE[kapazitaet.level] ?? null) : null);
 </script>
 
-<svelte:head><title>Heute · Aufgaben</title></svelte:head>
+<svelte:head><title>Heute · Saganta Aufgaben</title></svelte:head>
 
 <div class="space-y-5 pb-28">
   <!-- Kopf in einer Zeile wie in der App: Ring, Lage, Aufwand. -->
   <header class="flex items-center gap-3">
     <span class="relative grid place-items-center" title="{fertig.length} von {gesamt} erledigt">
       <span class="tagesring" style="--p:{gesamt ? Math.round((fertig.length / gesamt) * 100) : 0}%"></span>
-      <span class="absolute font-mono text-[0.65rem] font-bold text-akzent-stark">{fertig.length}/{gesamt}</span>
+      <span class="absolute font-mono text-[0.75rem] font-bold text-akzent-stark">{fertig.length}/{gesamt}</span>
     </span>
     <h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{lage}</h1>
     {#if last.minuten > 0}
@@ -199,7 +199,7 @@
               <input type="hidden" name="erreicht" value={z.status === 'achieved' ? '1' : '0'} />
               <button
                 type="submit"
-                class="flex size-5 items-center justify-center rounded border {z.status === 'achieved'
+                class="relative flex size-5 items-center justify-center rounded border before:absolute before:-inset-3 before:content-[''] {z.status === 'achieved'
                   ? 'border-accent-500/60 text-akzent'
                   : 'border-border text-transparent hover:text-muted'}"
                 aria-label={z.status === 'achieved'
@@ -221,7 +221,7 @@
               <input type="hidden" name="id" value={z.id} />
               <button
                 type="submit"
-                class="text-muted hover:text-fehler"
+                class="relative grid size-6 place-items-center text-muted before:absolute before:-inset-2.5 before:content-[''] hover:text-fehler"
                 aria-label="Ziel „{z.title}“ löschen"><Icon name="x" size={15} /></button
               >
             </form>

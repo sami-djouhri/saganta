@@ -224,3 +224,25 @@ class TestNaechsteAufgabe(Grundlage):
         client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "in der akte", "prioritaet": "hoch"})
         akte = client.get(f"/api/projects/{p['id']}/akte").json()
         self.assertEqual(akte["projekt"]["naechste_aufgabe"], "in der akte")
+
+
+class GemeinsamerKlient(unittest.TestCase):
+    """Ein Client je Prozess, nicht je Aufruf (Speicherwachstum 12.12.)."""
+
+    def test_ein_klient_auch_aus_vielen_threads(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from app.config import settings
+
+        alt = aufgaben_dienst._klient
+        aufgaben_dienst._klient = None
+        try:
+            with ThreadPoolExecutor(8) as ex:
+                klienten = list(ex.map(lambda _: aufgaben_dienst._gemeinsamer_klient(), range(64)))
+            self.assertEqual(len({id(k) for k in klienten}), 1)
+            self.assertEqual(str(klienten[0].base_url).rstrip("/"), settings.aufgaben_api_url.rstrip("/"))
+            self.assertFalse(klienten[0].is_closed)
+        finally:
+            if aufgaben_dienst._klient is not None:
+                aufgaben_dienst._klient.close()
+            aufgaben_dienst._klient = alt

@@ -36,7 +36,7 @@
 </script>
 
 <svelte:head>
-  <title>Quellen · Nachrichten · Saganta</title>
+  <title>Quellen · Saganta Nachrichten</title>
 </svelte:head>
 
 <section class="space-y-6">

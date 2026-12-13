@@ -78,10 +78,12 @@ export const aufgabenAktionen: Actions = {
     const datum = String(fd.get('datum') ?? '').trim();
     const festlegen = String(fd.get('festlegen') ?? '') === 'true';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return fail(400, { fehler: 'Datum fehlt' });
+    const nur = festlegen && fd.get('auswahl') ? fd.getAll('nur').map(String).filter(Boolean) : null;
+    if (nur && nur.length === 0) return fail(400, { fehler: 'Nichts gewählt.' });
     try {
       const plan = await dienstFetch<DienstPlan>(ctx, '/api/planen', fetch, {
         method: 'POST',
-        json: { datum, festlegen },
+        json: nur ? { datum, festlegen, nur } : { datum, festlegen },
       });
       return { plan: alsPlanung(plan) as Planung, festgelegt: festlegen };
     } catch (err) {

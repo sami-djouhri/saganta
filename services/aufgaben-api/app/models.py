@@ -47,6 +47,9 @@ class Aufgabe(Base):
         #: Der Umzug aus dem ProjectDeck ist wiederholbar, weil jede Zeile ihre
         #: Herkunft traegt; eine zweite mit derselben Herkunft gibt es nicht.
         Index("uq_aufgaben_herkunft", "owner_sub", "herkunft", unique=True),
+        #: Ein wiederholtes Anlegen (Antwort abgerissen, Warteschlange schickt
+        #: nochmal) trifft dieselbe Zeile statt eine zweite anzulegen.
+        Index("uq_aufgaben_anlege_schluessel", "owner_sub", "anlege_schluessel", unique=True),
     )
 
     #: UUID. Keine fortlaufende Zahl: die Notizen verknuepfen ueber den Typ
@@ -107,6 +110,13 @@ class Aufgabe(Base):
     #: Woher sie kam, z. B. ``projectdeck:42`` oder ``turnus:<id>`` (die
     #: Folgeaufgabe einer Turnus-Aufgabe). Macht Umzug und Abhaken wiederholbar.
     herkunft: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    anlege_schluessel: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    @property
+    def energie_vorbelegt(self) -> str:
+        """Was die Regel in `energie.py` vorschlaegt; ein eigener Wert gewinnt."""
+        from .energie import vorbelegt
+        return vorbelegt(self.titel, self.notiz, self.dauer_min)
 
     erledigt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     erledigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

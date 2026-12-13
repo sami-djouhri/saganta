@@ -37,6 +37,8 @@ export interface Aufgabe {
   earliest_start_date?: string | null;
   /** hoch | mittel | niedrig */
   energy_required?: string | null;
+  /** Vorbelegung (low | medium | high), solange `energy_required` leer ist. */
+  energie_vorbelegt?: string | null;
   project_id?: string | null;
   weitere_projekte?: string[] | null;
   /** Liste des Aufgaben-Dienstes; schliesst `project_id` aus. */
@@ -45,6 +47,8 @@ export interface Aufgabe {
   recurrence?: string | null;
   /** Wie oft die Aufgabe schon verschoben wurde. Traegt die Verfall-Warnung. */
   defer_count?: number;
+  /** Seit wann es die Aufgabe gibt (ISO, vom Aufgaben-Dienst). Traegt „liegt seit“. */
+  angelegt_am?: string | null;
   last_deferred_at?: string | null;
   defer_reason?: string | null;
   /** morgens | mittags | nachmittags | abends (Grenzen im Aufgaben-Dienst). */

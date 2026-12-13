@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from . import leser_themen as lt
@@ -48,12 +49,28 @@ class ProfilPatch(BaseModel):
     gewichte_zuruecksetzen: bool = False
 
 
+def _anlegen_falls_fehlt(db: Session, modell, **werte) -> None:
+    """Legt eine Zeile an, wenn es sie noch nicht gibt, ohne Wettlauf.
+
+    Vorher: lesen, fehlt, ``db.add``. Zwei gleichzeitige erste Aktionen
+    (Lesen und Merken desselben Artikels) legten beide an, der zweite Commit
+    scheiterte am Primaerschluessel und die Aktion war verloren (Befund
+    2026-12-12). ``INSERT ... ON CONFLICT DO NOTHING`` haelt zudem ab hier die
+    Schreibsperre, das folgende Lesen sieht also auch eine parallel angelegte Zeile.
+    """
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(sqlite_insert(modell).values(**werte).on_conflict_do_nothing())
+    else:
+        db.add(modell(**werte))
+        db.flush()
+
+
 def profil_von(db: Session, sub: str) -> LeserProfil:
     p = db.get(LeserProfil, sub)
     if p is None:
-        p = LeserProfil(sub=sub, im_haushalt=True, briefing_minuten=3)
-        db.add(p)
+        _anlegen_falls_fehlt(db, LeserProfil, sub=sub, im_haushalt=True, briefing_minuten=3)
         db.commit()
+        p = db.get(LeserProfil, sub)
     return p
 
 
@@ -112,19 +129,28 @@ def profil_aendern(body: ProfilPatch, me: Me = CurrentUser, db: Session = Depend
 
 # ── Artikel und Stories ───────────────────────────────────────────────
 
-def _kandidaten(db: Session, sub: str, stunden: int | None):
-    """Engine-Artikel im Fenster mit Thema, eigenem Zustand und Rang."""
+def _kandidaten(db: Session, sub: str, stunden: int | None, nur_gemerkt: bool = False):
+    """Engine-Artikel im Fenster mit Thema, eigenem Zustand und Rang.
+
+    Gemerktes kennt kein Zeitfenster: die App fragt die Merkliste mit
+    hoechstens sieben Tagen ab, und vor dem 2026-12-12 schnitt das Fenster
+    aeltere gemerkte Artikel ab, bevor der Merk-Filter griff. Wer etwas merkt,
+    will es auch nach einer Woche wiederfinden."""
     p = profil_von(db, sub)
     schalter = lt.themen_schalter(p.themen_json)
     gewichte = lt.gewichte_von(p.gewichte_json)
-    ab = datetime.now(timezone.utc) - timedelta(hours=stunden or FENSTER_STUNDEN)
-    zeilen = (
+    abfrage = (
         db.query(FeedItem, FeedSource, UserItemState)
         .join(FeedSource, FeedSource.id == FeedItem.source_id)
         .outerjoin(UserItemState, (UserItemState.item_id == FeedItem.id) & (UserItemState.sub == sub))
-        .filter(FeedItem.engine_id.isnot(None), FeedItem.fetched_at >= ab)
-        .all()
+        .filter(FeedItem.engine_id.isnot(None))
     )
+    if nur_gemerkt:
+        abfrage = abfrage.filter(UserItemState.bookmarked.is_(True))
+    else:
+        ab = datetime.now(timezone.utc) - timedelta(hours=stunden or FENSTER_STUNDEN)
+        abfrage = abfrage.filter(FeedItem.fetched_at >= ab)
+    zeilen = abfrage.all()
     out = []
     for item, quelle, zustand in zeilen:
         themen = lt.themen_von(item.themen)
@@ -169,7 +195,7 @@ def artikel(
 ):
     if thema and thema not in lt.THEMEN:
         raise HTTPException(422, f"unbekanntes Thema: {thema}")
-    kandidaten, schalter = _kandidaten(db, me.sub, stunden)
+    kandidaten, schalter = _kandidaten(db, me.sub, stunden, nur_gemerkt)
     zeilen = [k for k in kandidaten
               if _sichtbar(k[2], schalter, thema)
               and not (nur_ungelesen and k[4] and k[4].read)
@@ -232,11 +258,12 @@ class ZustandPatch(BaseModel):
 
 def _zustand_setzen(db: Session, sub: str, item: FeedItem, quelle: str, body: ZustandPatch,
                     lernen: bool = True) -> UserItemState:
-    z = (db.query(UserItemState)
-         .filter(UserItemState.sub == sub, UserItemState.item_id == item.id).one_or_none())
+    frage = db.query(UserItemState).filter(UserItemState.sub == sub, UserItemState.item_id == item.id)
+    z = frage.one_or_none()
     if z is None:
-        z = UserItemState(sub=sub, item_id=item.id, read=False, bookmarked=False, daumen=0)
-        db.add(z)
+        _anlegen_falls_fehlt(db, UserItemState, sub=sub, item_id=item.id,
+                             read=False, bookmarked=False, daumen=0)
+        z = frage.one()
     p = profil_von(db, sub)
     themen = lt.themen_von(item.themen)
     if body.gelesen is not None:

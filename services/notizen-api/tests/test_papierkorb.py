@@ -47,3 +47,21 @@ def test_nach_dreissig_tagen_endgueltig_weg(client, kopf):
         z.geloescht_am = jetzt() - timedelta(days=31)
         db.commit()
     assert client.get("/api/notizen/papierkorb/liste", headers=kopf).json() == []
+
+
+def test_neue_notiz_erbt_keine_kennung_aus_dem_papierkorb(client, kopf):
+    """SQLite vergab die Kennung der zuletzt geloeschten Notiz neu; eine
+    zurueckgeholte Notiz verband sich dann still mit der fremden neuen."""
+    alt = _notiz(client, kopf, titel="Alt")
+    hoch = _notiz(client, kopf, titel="Hoch")
+    assert client.post(f"/api/notizen/{alt['id']}/verbunden", json={"mit": hoch["id"]},
+                       headers=kopf).status_code == 201
+    client.delete(f"/api/notizen/{alt['id']}", headers=kopf)
+    client.delete(f"/api/notizen/{hoch['id']}", headers=kopf)
+    neu = _notiz(client, kopf, titel="Neu")
+    assert neu["id"] not in (alt["id"], hoch["id"])
+    korb = {k["titel"]: k["id"] for k in client.get("/api/notizen/papierkorb/liste", headers=kopf).json()}
+    zurueck = client.post(f"/api/notizen/papierkorb/{korb['Alt']}/wiederherstellen", headers=kopf).json()
+    netz = client.get(f"/api/notizen/{neu['id']}/netz", headers=kopf)
+    assert netz.status_code == 200, netz.text
+    assert netz.json()["verbunden"] == []

@@ -432,6 +432,7 @@ def verknuepft_entfernen(
 @router.post("", response_model=NotizAus, status_code=status.HTTP_201_CREATED)
 def anlegen(
     daten: NotizAn,
+    antwort: Response,
     me: Me = Depends(verify_jwt),
     db: Session = Depends(get_db),
 ) -> NotizAus:
@@ -442,7 +443,13 @@ def anlegen(
     wo man gerade arbeitet, und ist im selben Augenblick verknuepft. Beides
     liegt in **einer** Transaktion, es gibt also keinen Zustand, in dem die
     Notiz schon existiert und ihr Bezug noch nicht (siehe ``NotizAn``).
+
+    Derselbe ``anlege_schluessel`` ein zweites Mal (Antwort abgerissen, die
+    Warteschlange schickt nochmal): die schon angelegte Notiz zurueck, 200.
     """
+    if daten.anlege_schluessel and (schon := _mit_schluessel(db, me.sub, daten.anlege_schluessel)):
+        antwort.status_code = status.HTTP_200_OK
+        return notiz_aus(schon)
     _notizbuch_pruefen(db, me.sub, daten.notizbuch_id)
     buch_id = daten.notizbuch_id
     v = daten.verknuepfung
@@ -460,6 +467,7 @@ def anlegen(
         archiviert=daten.archiviert,
         lebensdauer=daten.lebensdauer,
         herkunft=(daten.herkunft or "").strip() or None,
+        anlege_schluessel=daten.anlege_schluessel,
     )
     tresor = tresor_von(db, me.sub)
     if daten.chiffre is not None:
@@ -476,23 +484,38 @@ def anlegen(
         # App, aeltere Clients): sofort versiegeln, nie so speichern.
         notiz_versiegeln(db, notiz, tresor.einwurf_pub)
     db.add(notiz)
-    if daten.verknuepfung is not None:
-        # Das ``flush`` vergibt die Kennung der Notiz, ohne die Transaktion zu
-        # schliessen. Erst danach kann die Verknuepfung darauf zeigen, und der
-        # gemeinsame ``commit`` unten macht aus beidem einen Schritt.
-        db.flush()
-        db.add(
-            Verknuepfung(
-                owner_sub=me.sub,
-                notiz_id=notiz.id,
-                typ=daten.verknuepfung.typ,
-                ref=daten.verknuepfung.ref.strip(),
-                label=daten.verknuepfung.label.strip(),
+    try:
+        if daten.verknuepfung is not None:
+            # Das ``flush`` vergibt die Kennung der Notiz, ohne die Transaktion zu
+            # schliessen. Erst danach kann die Verknuepfung darauf zeigen, und der
+            # gemeinsame ``commit`` unten macht aus beidem einen Schritt.
+            db.flush()
+            db.add(
+                Verknuepfung(
+                    owner_sub=me.sub,
+                    notiz_id=notiz.id,
+                    typ=daten.verknuepfung.typ,
+                    ref=daten.verknuepfung.ref.strip(),
+                    label=daten.verknuepfung.label.strip(),
+                )
             )
-        )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        # Zwei gleiche Auftraege zugleich: der zweite trifft den Index.
+        db.rollback()
+        schon = daten.anlege_schluessel and _mit_schluessel(db, me.sub, daten.anlege_schluessel)
+        if not schon:
+            raise
+        antwort.status_code = status.HTTP_200_OK
+        return notiz_aus(schon)
     db.refresh(notiz)
     return notiz_aus(notiz)
+
+
+def _mit_schluessel(db: Session, sub: str, schluessel: str) -> Notiz | None:
+    return db.scalars(
+        select(Notiz).where(Notiz.owner_sub == sub, Notiz.anlege_schluessel == schluessel)
+    ).first()
 
 
 @router.get("/{notiz_id}", response_model=NotizAus)

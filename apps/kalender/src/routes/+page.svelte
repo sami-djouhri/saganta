@@ -177,6 +177,7 @@
     form && typeof form === 'object' && 'notizFehler' in form ? String(form.notizFehler) : null,
   );
   const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
+  const kontakteBasis = $derived(appUrlById('kontakte', $page.url.host));
   const notizenZumTermin = $derived(editing ? (data.notizenNach[notizKennung(editing)] ?? []) : []);
 
   // ── Feierabend heute ──
@@ -987,6 +988,8 @@
       farbe={eventColor(k, calMeta)}
       projektName={k.projekt ? (data.projektNamen?.[k.projekt] ?? k.projekt) : null}
       notizen={data.notizenNach[notizKennung(k)] ?? []}
+      kontakte={data.kontakteNach?.[notizKennung(k)] ?? []}
+      {kontakteBasis}
       {notizenBasis}
       notizenStumm={data.notizenStumm}
       {notizFehler}

@@ -11,6 +11,11 @@ als Umgebung liegen. Der Schluessel wird nie ausgegeben::
     bash scripts/ki-chat-einrichten.sh --nur-messen
     docker exec -i saganta-kalender-bff python - homelab-smart < scripts/assistent-messen.py
 
+Mit ``--eval-stdin`` liest es statt der FAELLE unten [{id, eingabe}] von stdin
+und gibt nur die rohen Antworten aus; so ruft es der Eval-Pruefstand
+(interne Notiz, ``lauf.py kalender_ki``, Katalog ../eval/assistent_faelle.yaml).
+Die Kennungen dort beziehen sich auf KONTEXT; wer KONTEXT aendert, prueft den Katalog.
+
 Zweite Fassung, nach der ersten Messung vom 2026-11-02 (homelab-smart 4/8,
 Median 24 s; homelab-fast 1/8, Median 81 s). Drei Befunde haben sie geformt:
 
@@ -62,10 +67,17 @@ Termine:
 - e-1: heute 19:00 bis 22:30: Kino mit Tim
 - e-2: Mittwoch 2026-11-04 09:30 bis 10:15: Zahnarzt
 - e-3: Dienstag 2026-11-03 18:00 bis 19:00: Training (Serie, jeden Dienstag)
+- e-4: Donnerstag 2026-11-05 19:00 bis 20:30: Elternabend
+- e-5: Samstag 2026-11-07 08:00 bis 09:00: Laufgruppe (Serie, jeden Samstag)
+- e-6: morgen 2026-11-03 11:00 bis 12:00: Besprechung Projekt Nordlicht
 Sitzungen:
 - s-1: heute 16:30 bis 18:00: Gitarre (angenommen)
+- s-2: heute 20:00 bis 21:00: Lernen (angenommen)
+- s-3: Mittwoch 2026-11-04 07:00 bis 07:45: Yoga (angenommen)
 Offene Aufgaben:
 - t-1: Steuererklaerung (faellig 2026-11-10)
+- t-2: Fahrrad reparieren
+- t-3: Geschenk fuer Oma kaufen (faellig 2026-11-08)
 """
 
 ARTEN = [
@@ -183,6 +195,7 @@ def uhrzeit_aus_text(text: str | None) -> str | None:
     """Erste Uhrzeit, Regeln wie capture._parse_time_str (gekuerzt)."""
     if not text:
         return None
+    text = re.sub(r"(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2,4})?", " ", text)
     m = re.search(r"\bhalb\s+(\d{1,2})\b", text, re.I)
     if m:
         return f"{(int(m.group(1)) - 1) % 24:02d}:30"
@@ -278,30 +291,58 @@ def bewerten(aktionen: list[dict], erwartet: list[dict]) -> list[str]:
     return fehler
 
 
+def anfrage(modell: str, url: str, kopf: dict, satz: str, mit_schema: bool):
+    """Ein Satz an das Modell. Gibt (Antwort, Sekunden) zurueck; wirft httpx.HTTPError."""
+    rumpf = {
+        "model": modell,
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": f"{KONTEXT}\nNachricht: {satz}"},
+        ],
+        "max_tokens": 800,
+        "temperature": 0.1,
+        "reasoning_effort": "low",
+    }
+    if mit_schema:
+        rumpf["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "kalender_aktionen", "schema": SCHEMA},
+        }
+    start = time.monotonic()
+    r = httpx.post(url, headers=kopf, timeout=180, json=rumpf)
+    return r, time.monotonic() - start
+
+
+def eval_stdin(modell: str, url: str, kopf: dict, mit_schema: bool) -> None:
+    """Fuer den Eval-Pruefstand (interne Notiz, Adapter kalender_ki).
+
+    Liest [{id, eingabe}] von stdin und schreibt je Satz eine JSON-Zeile mit
+    dem rohen Inhalt der Antwort. Bewertet wird draussen, mit normalisieren()
+    und bewerten() aus dieser Datei; hier bleibt nur, was den Schluessel braucht.
+    """
+    for fall in json.load(sys.stdin):
+        zeile = {"id": fall["id"]}
+        try:
+            r, dauer = anfrage(modell, url, kopf, fall["eingabe"], mit_schema)
+            zeile["dauer_ms"] = round(dauer * 1000)
+            if r.status_code != 200:
+                zeile["fehler"] = f"HTTP {r.status_code}: {r.text[:160]}"
+            else:
+                wahl = (r.json().get("choices") or [{}])[0]
+                zeile["ausgabe"] = {"inhalt": (wahl.get("message") or {}).get("content") or "",
+                                    "ende": wahl.get("finish_reason")}
+        except httpx.HTTPError as e:
+            zeile["fehler"] = type(e).__name__
+        print(json.dumps(zeile, ensure_ascii=False), flush=True)
+
+
 def messen(modell: str, url: str, kopf: dict, mit_schema: bool) -> None:
     print(f"\n== {modell} ({'mit Schema' if mit_schema else 'ohne Schema'}) ==")
     treffer = 0
     zeiten: list[float] = []
     for satz, erwartet in FAELLE:
-        rumpf = {
-            "model": modell,
-            "messages": [
-                {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": f"{KONTEXT}\nNachricht: {satz}"},
-            ],
-            "max_tokens": 800,
-            "temperature": 0.1,
-            "reasoning_effort": "low",
-        }
-        if mit_schema:
-            rumpf["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "kalender_aktionen", "schema": SCHEMA},
-            }
-        start = time.monotonic()
         try:
-            r = httpx.post(url, headers=kopf, timeout=180, json=rumpf)
-            dauer = time.monotonic() - start
+            r, dauer = anfrage(modell, url, kopf, satz, mit_schema)
         except httpx.HTTPError as e:
             print(f"  FEHLER  {satz[:40]:40}  {type(e).__name__}")
             continue
@@ -341,6 +382,9 @@ def main() -> int:
     if fremd:
         print(f"Nicht erlaubt (kein Modell im Haus belegt): {fremd}")
         return 2
+    if "--eval-stdin" in argumente:
+        eval_stdin(modelle[0], basis + "/v1/chat/completions", kopf, mit_schema)
+        return 0
     for m in modelle:
         messen(m, basis + "/v1/chat/completions", kopf, mit_schema)
     return 0

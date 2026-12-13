@@ -1,4 +1,5 @@
 import type { Anstehend, Kontakt } from '$lib/typen';
+import { listenVon } from '$lib/mehrfach';
 import type { KontaktKlartext } from './krypto';
 
 /** Ein Kontakt, wie die Seiten ihn zeigen: offen, entschlüsselt oder gesperrt. */
@@ -13,6 +14,7 @@ export function ansicht(k: Kontakt, klar: KontaktKlartext | null | undefined): K
   return {
     ...k,
     ...klar,
+    ...listenVon(klar),
     // Der Ort gilt als gefunden, wenn er im Chiffrat steht; „noch nicht gesucht“
     // gibt es bei verschlüsselten Kontakten nicht (gesucht wird beim Speichern).
     ort_stand: klar.lat !== null ? (klar.ort_genauigkeit === 'hand' ? 'hand' : 'gefunden') : klar.adresse ? 'nicht_gefunden' : null,
@@ -106,11 +108,13 @@ export function sortiert(kontakte: KontaktSicht[]): KontaktSicht[] {
  */
 export function klartextZumSpeichern(
   felder: Omit<KontaktKlartext, 'lat' | 'lon' | 'ort_genauigkeit'>,
-  vorher: Pick<KontaktKlartext, 'adresse' | 'lat' | 'lon' | 'ort_genauigkeit'> | null,
+  vorher: (Pick<KontaktKlartext, 'adresse' | 'lat' | 'lon' | 'ort_genauigkeit'> & { rest?: Record<string, unknown> }) | null,
 ): { klar: KontaktKlartext; ortSuchen: boolean } {
   const gleich = (vorher?.adresse ?? null) === (felder.adresse ?? null);
+  // Felder einer neueren App, die dieses Web nicht kennt, bleiben erhalten.
+  const rest = vorher?.rest ? { rest: vorher.rest } : {};
   if (gleich && vorher) {
-    return { klar: { ...felder, lat: vorher.lat, lon: vorher.lon, ort_genauigkeit: vorher.ort_genauigkeit }, ortSuchen: false };
+    return { klar: { ...felder, ...rest, lat: vorher.lat, lon: vorher.lon, ort_genauigkeit: vorher.ort_genauigkeit }, ortSuchen: false };
   }
-  return { klar: { ...felder, lat: null, lon: null, ort_genauigkeit: null }, ortSuchen: Boolean(felder.adresse) };
+  return { klar: { ...felder, ...rest, lat: null, lon: null, ort_genauigkeit: null }, ortSuchen: Boolean(felder.adresse) };
 }

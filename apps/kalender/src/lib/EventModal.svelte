@@ -446,7 +446,7 @@
             <a
               href={projektUrl(projektJetzt, $page.url.host)}
               class="inline-flex items-center gap-1 text-xs text-muted hover:text-akzent"
-              >Im ProjectDeck <Icon name="arrow-right" size={12} /></a
+              >Projekt öffnen <Icon name="arrow-right" size={12} /></a
             >
           {/if}
         </div>

@@ -105,16 +105,16 @@ async def upstream(
     """
     if timeout is None and method.upper() not in ("GET", "HEAD"):
         timeout = settings.kalender_schreib_timeout_seconds
-    async with authed_kalender_client() as client:
-        try:
+    try:
+        async with authed_kalender_client() as client:
             r = await client.request(
                 method, path, params=params, json=json,
                 **({"timeout": timeout} if timeout else {}),
             )
-        except httpx.HTTPError as e:
-            # repr statt str: eine Zeitueberschreitung hat einen leeren Text,
-            # und „unreachable: " sah im Log aus wie ein toter Dienst.
-            raise HTTPException(502, f"kalender upstream unreachable: {e!r}") from e
+    except httpx.HTTPError as e:
+        # repr statt str: eine Zeitueberschreitung hat einen leeren Text,
+        # und „unreachable: " sah im Log aus wie ein toter Dienst.
+        raise HTTPException(502, f"kalender upstream unreachable: {e!r}") from e
     if r.status_code >= 400:
         raise HTTPException(r.status_code, f"kalender error: {r.text[:200]}")
     return r

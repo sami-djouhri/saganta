@@ -101,3 +101,47 @@ def test_liste_vertraulich_setzen(client, kopf):
     assert aus["vertraulich"] is False
     namen = client.put(f"/api/listen/{neu['id']}", json={"name": "Ärzte"}, headers=kopf).json()
     assert namen["vertraulich"] is False, "Umbenennen laesst den Schalter stehen"
+
+
+def test_gleichzeitiges_abhaken_gibt_keinen_fehler(client, kopf, monkeypatch):
+    """Zwei Abhaken lesen beide „offen"; der andere schreibt dazwischen fertig.
+
+    Vorher versuchten beide die Folgerunde anzulegen; ueberlappten sich die
+    Herkunft-Pruefungen, scheiterte der zweite am Index (500). Jetzt gewinnt
+    nur, wer die Zeile umschaltet.
+    """
+    from fastapi import BackgroundTasks
+
+    from app.db import SessionLocal
+
+    a = _neu(client, kopf, turnus_tage=7)
+    echt = routes._hole
+    dazwischen = {"offen": True}
+
+    def hole_mit_wettlauf(db, me, aufgabe_id):
+        aufgabe = echt(db, me, aufgabe_id)
+        if dazwischen.pop("offen", False):
+            andere = SessionLocal()
+            try:
+                routes.abhaken(aufgabe_id, BackgroundTasks(), me, andere)
+            finally:
+                andere.close()
+        return aufgabe
+
+    echte_folge = routes._folgeaufgabe
+    folge_aufrufe = []
+
+    def folge_zaehlen(db, me, aufgabe):
+        folge_aufrufe.append(aufgabe.id)
+        return echte_folge(db, me, aufgabe)
+
+    monkeypatch.setattr(routes, "_hole", hole_mit_wettlauf)
+    monkeypatch.setattr(routes, "_folgeaufgabe", folge_zaehlen)
+    antwort = client.post(f"/api/aufgaben/{a['id']}/erledigt", headers=kopf)
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["erledigt"] is True
+    assert len(_offen(client, kopf)) == 1, "genau eine Folgerunde"
+    # Die Herkunft-Pruefung in _folgeaufgabe faengt nur das Nacheinander ab;
+    # laufen beide Pruefungen vor beiden Inserts, scheitert der zweite. Darum
+    # darf nur der Request, der die Zeile umgeschaltet hat, sie ueberhaupt rufen.
+    assert folge_aufrufe == [a["id"]], "nur der Gewinner legt die Folgerunde an"

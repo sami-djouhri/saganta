@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, Float, Index, String, Text
+from sqlalchemy import JSON, Date, DateTime, Float, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -58,6 +58,20 @@ class Kontakt(Base):
     herkunft: Mapped[str | None] = mapped_column(String(64), nullable=True)
     chiffre: Mapped[str | None] = mapped_column(Text, nullable=True)
     spiegel: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    telefone: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    emails: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    adressen: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    #: ``[{"bezeichnung": "Blog", "url": "https://..."}]``
+    links: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    #: ``[{"art": "Schwester", "kontakt_id": "<id>" | null, "name": "..."}]``
+    beziehungen: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    #: Profilbild: Base64 (JPEG/PNG) oder, bei verschluesseltem Kontakt, das
+    #: Chiffrat davon. Eigene Spalte, damit die Liste es nicht mitschleppt.
+    bild: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: Wechselt mit jedem Bild; die Geraete halten das Bild unter dieser Kennung vor.
+    bild_stand: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: Hoechster Stand der Felder, mit dem der Kontakt geschrieben wurde (``schemas.FELDER_STAND``).
+    felder_stand: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Papierkorb: gesetzt = geloescht, nach ``papierkorb_tage`` endgueltig weg.
     geloescht_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=jetzt)

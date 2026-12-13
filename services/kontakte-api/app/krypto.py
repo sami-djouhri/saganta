@@ -53,13 +53,13 @@ def _aus_b64(text: object, feld: str, laenge: int | None = None) -> bytes:
     return roh
 
 
-def chiffre_pruefen(roh: str) -> str:
+def chiffre_pruefen(roh: str, max_laenge: int = CHIFFRE_MAX) -> str:
     """Form eines Chiffrats pruefen; gibt es unveraendert zurueck oder 422.
 
     Geprueft wird, was sich ohne Schluessel pruefen laesst: JSON, Version, Art,
     IV-Laenge, Base64, Mindestlaenge (ein GCM-Siegel hat 16 Byte).
     """
-    if len(roh) > CHIFFRE_MAX:
+    if len(roh) > max_laenge:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Chiffrat zu gross")
     try:
         d = json.loads(roh)

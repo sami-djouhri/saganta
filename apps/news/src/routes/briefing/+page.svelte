@@ -3,6 +3,7 @@
   import { Icon, LeerZustand, appUrlById, kalenderCaptureUrl } from '@saganta/ui';
   import type { BriefingItem } from '$lib/briefing-api';
   import { haKonfiguration } from '$lib/heimautomation';
+  import { markeBei, markenAus, zeit } from '$lib/sprungmarken';
   import type { PageData, ActionData } from './$types';
 
   interface Props {
@@ -18,6 +19,27 @@
   const currentInterests = $derived(
     new Map((data.configured ? (data.profile?.interests ?? []) : []).map((i) => [i.tag, i.weight])),
   );
+
+  // Sprungmarken im Ton, dieselbe Rechnung wie in der App ($lib/sprungmarken).
+  // Nur fuer heute: der Spieler spielt immer `/briefing/audio/today`.
+  let spieler = $state<HTMLAudioElement | null>(null);
+  let position = $state(0);
+  let dauer = $state(0);
+  const abschnitte = $derived(data.configured && !data.viewedDate ? (data.today?.content.abschnitte ?? []) : []);
+  const marken = $derived(markenAus(abschnitte, Number.isFinite(dauer) && dauer > 0 ? dauer * 1000 : null));
+  const laufend = $derived(markeBei(marken, position * 1000)?.nr ?? null);
+  const ARTEN: Record<string, string> = {
+    begruessung: 'Begrüßung', warnung: 'Warnung', wetter: 'Wetter', tag: 'Dein Tag', meldung: 'Meldung', schluss: 'Schluss',
+  };
+  function abschnittTitel(nr: number): string {
+    const a = abschnitte.find((x) => x.nr === nr);
+    return a?.titel?.trim() || ARTEN[a?.art ?? ''] || `Abschnitt ${nr}`;
+  }
+  function springe(startMs: number) {
+    if (!spieler) return;
+    spieler.currentTime = startMs / 1000;
+    void spieler.play();
+  }
 
   let showAdvanced = $state(false);
   let zeigeHa = $state(false);
@@ -106,7 +128,7 @@
           class="inline-flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs {item.bookmarked
             ? 'text-kupfer'
             : 'text-muted hover:text-text'}"
-          title={item.bookmarked ? 'Bookmark entfernen' : 'In News merken'}
+          title={item.bookmarked ? 'Bookmark entfernen' : 'Merken'}
         >
           <Icon name="bookmark" size={13} filled={item.bookmarked} />
           {item.bookmarked ? 'Gemerkt' : 'Merken'}
@@ -195,9 +217,37 @@
       <h2 class="font-display text-xl">Höre dein Briefing</h2>
 
       {#if data.today?.has_audio}
-        <audio controls preload="none" class="w-full" src="/briefing/audio/today">
+        <audio
+          bind:this={spieler}
+          bind:currentTime={position}
+          bind:duration={dauer}
+          controls
+          preload="none"
+          class="w-full"
+          src="/briefing/audio/today"
+        >
           <track kind="captions" />
         </audio>
+        {#if marken.length > 1}
+          <!-- Wie in der App: zu jedem Abschnitt springen, der laufende ist hervorgehoben. -->
+          <ol class="space-y-1 text-sm" aria-label="Abschnitte des Briefings">
+            {#each marken as m (m.nr)}
+              <li>
+                <button
+                  type="button"
+                  onclick={() => springe(m.startMs)}
+                  aria-current={laufend === m.nr ? 'true' : undefined}
+                  class="flex w-full items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface {laufend === m.nr
+                    ? 'bg-surface text-akzent'
+                    : ''}"
+                >
+                  <span class="w-12 shrink-0 font-mono text-xs text-muted">{zeit(m.startMs)}</span>
+                  <span class="min-w-0 flex-1 truncate">{abschnittTitel(m.nr)}</span>
+                </button>
+              </li>
+            {/each}
+          </ol>
+        {/if}
       {:else}
         <div class="flex flex-wrap items-center gap-3">
           <form method="POST" action="?/generateAudio" use:enhance>

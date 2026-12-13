@@ -17,6 +17,7 @@ from .config import settings
 from .db import Base, engine, get_db, init_db
 from . import morgenplan
 from .konto import PLAN as LOESCHPLAN
+from .belegung import fristen_alle_melden
 from .routes import papierkorb_bereinigen, router
 
 konto_router = loesch_mechanik.baue_router(LOESCHPLAN, Base.metadata, get_db, verify_jwt)
@@ -35,9 +36,11 @@ async def lebenszyklus(_app: FastAPI) -> AsyncIterator[None]:
     # Jeden Morgen den Tag mit den offenen Aufgaben belegen (vorher der Sekretaer
     # des Kalenders, der seit dem Umzug der Aufgaben eine leere Tabelle liest).
     morgen = asyncio.create_task(morgenplan.schleife())
+    fristen = asyncio.create_task(korb.taeglich(fristen_alle_melden, "aufgaben-api-fristen"))
     yield
     bereinigung.cancel()
     morgen.cancel()
+    fristen.cancel()
 
 
 app = FastAPI(

@@ -318,7 +318,7 @@
                 : 'text-muted hover:text-text'}"
             >
               <span class="ring-stand mr-1.5 inline-block align-middle" style="--gr: 0.9rem; --p: {buchRing(buch)}" aria-hidden="true"></span>{buch.name}
-              {#if buch.gemeinsam}<span class="ml-1 font-mono text-[0.6rem] uppercase tracking-wider text-akzent" title="Gemeinsam: Notizen darin dürfen im Klartext liegen">gemeinsam</span>{/if}
+              {#if buch.gemeinsam}<span class="ml-1 font-mono text-[0.75rem] uppercase tracking-wider text-akzent" title="Gemeinsam: Notizen darin dürfen im Klartext liegen">gemeinsam</span>{/if}
               <span class="ml-1 text-xs text-muted">{buch.anzahl_notizen}</span>
             </a>
             <form
@@ -330,7 +330,7 @@
               <input type="hidden" name="id" value={buch.id} />
               <button
                 type="submit"
-                class="text-muted hover:text-text"
+                class="grid size-6 place-items-center rounded text-muted hover:text-text"
                 aria-label="Notizbuch {buch.name} entfernen"
                 title="Entfernen, die Notizen darin bleiben"
               >
@@ -675,7 +675,7 @@
                           {#if gewaehlt.includes(notiz.id)}<Icon name="check" size={12} />{/if}
                         </span>
                       {:else if stand?.voll}
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-erfolg text-[0.7rem] font-bold text-surface shadow-[0_0_10px_rgb(124_240_168/0.5)]" title="Alle {stand.erledigt} Aufgaben erledigt">✓</span>
+                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-erfolg text-[0.75rem] font-bold text-surface shadow-[0_0_10px_rgb(124_240_168/0.5)]" title="Alle {stand.erledigt} Aufgaben erledigt">✓</span>
                       {:else if stand}
                         <span class="ring-stand" style="--p: {stand.prozent}%" title="{stand.erledigt} von {stand.offen + stand.erledigt} Aufgaben erledigt"></span>
                       {:else}
@@ -705,7 +705,7 @@
                           {/if}
                         </span>
                       </span>
-                      <span class="shrink-0 font-mono text-[0.68rem] text-muted">{wann(notiz.geaendert_am)}</span>
+                      <span class="shrink-0 font-mono text-[0.75rem] text-muted">{wann(notiz.geaendert_am)}</span>
                     </a>
                   </li>
                 {/each}

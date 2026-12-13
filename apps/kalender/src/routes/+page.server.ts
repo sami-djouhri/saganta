@@ -42,6 +42,8 @@ import type { Beleg, LaufenderTimer } from '$lib/handzeit';
 import type { Actions, PageServerLoad } from './$types';
 import { ausDeck, projektBaum, type BaumZeile } from '@saganta/ui';
 import { deckRuf, ladeDeckProjekte } from '$lib/server/projekte';
+import { ladeKontaktVerweise } from '$lib/server/kontakte';
+import { kontakteAmTermin, type KontaktVerweis } from '$lib/kontaktverweise';
 import { alsWochenbudget } from '$lib/wochenbudget';
 import { projektFeld } from '$lib/projektfeld';
 
@@ -92,6 +94,9 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   // vorhanden", und das wäre eine Aussage über einen ungelesenen Bestand.
   let notizenNach: Record<string, NotizKurz[]> = {};
   let notizenStumm = false;
+  // Kontakte je Termin-Kennung (wie die Notizen), nur fuer Termine, an denen
+  // jemand haengt; alle anderen fehlen im Objekt und zeigen nichts.
+  let kontakteNach: Record<string, KontaktVerweis[]> = {};
   let konflikte: Konflikt[] = [];
 
   // Heute in Haus-Zeitzone (Tagesziele + Default-Datum neuer Einträge). en-CA → YYYY-MM-DD.
@@ -124,6 +129,10 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   const deckeTag = /^\d{4}-\d{2}-\d{2}$/.test(deckeParam) ? deckeParam : today;
 
   const deckLauf = locals.user ? ladeDeckProjekte(locals.user, fetch) : Promise.resolve([]);
+  const kontakteLauf =
+    locals.user && url.searchParams.get('view') !== 'year'
+      ? ladeKontaktVerweise(locals.user, fetch)
+      : Promise.resolve({});
   const budgetLauf =
     locals.user && view === 'week'
       ? deckRuf(locals.user, fetch, 'GET', '/api/wochenbudget').then(alsWochenbudget, () => null)
@@ -337,6 +346,13 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   }
 
   const deck = await deckLauf;
+  const kontaktVerweise = await kontakteLauf;
+  if (Object.keys(kontaktVerweise).length > 0) {
+    for (const ev of [...(upcoming?.items ?? []), ...termineHeute]) {
+      const liste = kontakteAmTermin(ev, kontaktVerweise);
+      if (liste.length > 0) kontakteNach[terminKennung(ev)] = liste;
+    }
+  }
   const wochenbudget = await budgetLauf;
   // Auswahl: laufende Projekte, eingerueckt nach der Gliederung.
   const projektZeilen: BaumZeile[] = projektBaum(
@@ -361,6 +377,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     upcoming,
     notizenNach,
     notizenStumm,
+    kontakteNach,
     konflikte,
     calendars,
     todos,

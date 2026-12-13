@@ -8,7 +8,7 @@ haeufigste Art, aus Mandantentrennung ein Leck zu machen.
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -49,6 +49,11 @@ class Notizbuch(Base):
 
 class Notiz(Base):
     __tablename__ = "notizen"
+    __table_args__ = (
+        # Ein wiederholtes Anlegen (Antwort abgerissen, die Warteschlange der
+        # App schickt nochmal) trifft dieselbe Zeile statt eine zweite anzulegen.
+        Index("uq_notizen_anlege_schluessel", "owner_sub", "anlege_schluessel", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     owner_sub: Mapped[str] = mapped_column(String(128), index=True)
@@ -68,6 +73,7 @@ class Notiz(Base):
     # Wer die Notiz angelegt hat, wenn es nicht der Mensch selbst war (etwa
     # "Assistent" im gemeinsamen Buch). Eine sichtbare Angabe, keine Pruefung.
     herkunft: Mapped[str | None] = mapped_column(String(60), default=None)
+    anlege_schluessel: Mapped[str | None] = mapped_column(String(64), default=None)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=jetzt)
     geaendert_am: Mapped[datetime] = mapped_column(DateTime, default=jetzt, onupdate=jetzt)
 
@@ -320,3 +326,35 @@ class NotizTresor(Base):
     einwurf_priv: Mapped[str] = mapped_column(String(800))
     einwurf_priv_iv: Mapped[str] = mapped_column(String(40))
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=jetzt)
+
+
+# -- Keine Kennung zweimal, solange der Papierkorb sie haelt -------------------
+# SQLite ohne AUTOINCREMENT vergibt max(id)+1. Wird die hoechste Notiz
+# geloescht und danach eine neue angelegt, bekommt sie genau diese Kennung. Der
+# Papierkorb merkt sich aber Kennungen (`alte_id`, und in `daten.verbunden` die
+# verbundenen Notizen): holt man eine Notiz zurueck, die mit der geloeschten
+# verbunden war, haengte sie sich still an die fremde neue. Gleiche Loesung wie
+# im Lager (lager 61ee65f): beim Anlegen zaehlt die hoechste Kennung im Korb mit,
+# statt die Tabelle mit AUTOINCREMENT neu zu bauen. Nach 30 Tagen faellt der
+# Eintrag und gibt seine Kennung frei.
+
+from sqlalchemy import event, text  # noqa: E402
+
+
+def _kennung_nicht_wiedervergeben(mapper, connection, ziel) -> None:
+    if ziel.id is not None or connection.dialect.name != "sqlite":
+        return
+    korb = connection.execute(text(
+        "SELECT MAX(m) FROM ("
+        " SELECT MAX(alte_id) AS m FROM papierkorb"
+        " UNION ALL SELECT MAX(CAST(v.value AS INTEGER)) FROM papierkorb,"
+        " json_each(papierkorb.daten, '$.verbunden') AS v)"
+    )).scalar() or 0
+    if not korb:
+        return
+    hoch = connection.execute(text("SELECT MAX(id) FROM notizen")).scalar() or 0
+    if korb > hoch:
+        ziel.id = korb + 1
+
+
+event.listen(Notiz, "before_insert", _kennung_nicht_wiedervergeben)

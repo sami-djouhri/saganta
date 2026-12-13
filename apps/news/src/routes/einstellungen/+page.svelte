@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-  <title>Einstellungen · Nachrichten · Saganta</title>
+  <title>Einstellungen · Saganta Nachrichten</title>
 </svelte:head>
 
 <section class="space-y-6">

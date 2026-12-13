@@ -4,7 +4,9 @@
   import { page } from '$app/stores';
   import { Button, FehlerZustand, Icon, LeerZustand, NotizenBlock, appUrlById, projektUrl } from '@saganta/ui';
   import KontaktFormular from '$lib/components/KontaktFormular.svelte';
-  import { datumLang, gruppenStil, kuerzel, telAdresse } from '$lib/anzeige';
+  import Profilbild from '$lib/components/Profilbild.svelte';
+  import { datumLang, gruppenStil, telAdresse } from '$lib/anzeige';
+  import { ADRESS_ARTEN, MAIL_ARTEN, TELEFON_ARTEN, gegenrichtung } from '$lib/mehrfach';
   import { ansicht } from '$lib/sicht/kontakt';
   import { verschluesseltSpeichern } from '$lib/sicht/speichern';
   import { tresor } from '$lib/sicht/tresor.svelte';
@@ -16,6 +18,18 @@
     if (tresor.offen && data.kontakt.chiffre) void tresor.oeffnen(data.kontakt.chiffre);
   });
   const k = $derived(ansicht(data.kontakt, data.kontakt.chiffre ? tresor.klar[data.kontakt.chiffre] : null));
+  $effect(() => {
+    if (!tresor.offen) return;
+    for (const a of data.alle) if (a.chiffre) void tresor.oeffnen(a.chiffre);
+  });
+  const alle = $derived(data.alle.map((a) => ansicht(a, a.chiffre ? tresor.klar[a.chiffre] : null)));
+  const andere = $derived(alle.filter((a) => !a.gesperrt).map((a) => ({ id: a.id, name: a.name })));
+  const namen = $derived(new Map(alle.filter((a) => !a.gesperrt).map((a) => [a.id, a.name])));
+  const zurueck = $derived(gegenrichtung(k.id, alle));
+  const telArt = (a: string) => TELEFON_ARTEN[a as keyof typeof TELEFON_ARTEN] ?? 'Telefon';
+  const mailArt = (a: string) => MAIL_ARTEN[a as keyof typeof MAIL_ARTEN] ?? 'E-Mail';
+  const adrArt = (a: string) => ADRESS_ARTEN[a as keyof typeof ADRESS_ARTEN] ?? 'Adresse';
+  const knopf = 'inline-flex items-center gap-1.5 rounded-md border border-border-stark px-3 py-1.5 text-sm hover:bg-surface-2';
   // Andere Apps sehen den Namen eines verschluesselten Kontakts nicht; die
   // Beschriftung einer Notiz-Verknuepfung bleibt deshalb neutral.
   const notizLabel = $derived(data.kontakt.privat ? 'Kontakt (privat)' : k.name);
@@ -63,11 +77,15 @@
   <header class="space-y-3">
     <a href="/" class="text-sm text-muted hover:text-text">← Kontakte</a>
     <div class="flex items-center gap-4">
-      <span
-        class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border text-lg font-semibold"
-        style={k.gruppe ? gruppenStil(k.gruppe) : ''}
-        aria-hidden="true">{#if k.gesperrt}<Icon name="lock" size={18} />{:else}{kuerzel(k.name)}{/if}</span
-      >
+      <Profilbild
+        id={k.id}
+        name={k.name}
+        gruppe={k.gruppe}
+        gesperrt={k.gesperrt}
+        privat={data.kontakt.privat}
+        bildStand={data.kontakt.bild_stand}
+        geaendert={() => void invalidateAll()}
+      />
       <div class="min-w-0">
         <h1 class="truncate font-display text-3xl leading-tight">{k.name}</h1>
         {#if k.gruppe}
@@ -76,17 +94,45 @@
       </div>
     </div>
     <div class="flex flex-wrap gap-2">
-      {#if k.telefon}
-        <a href={telAdresse(k.telefon)} class="inline-flex items-center gap-1.5 rounded-md border border-border-stark px-3 py-1.5 text-sm hover:bg-surface-2">
-          <Icon name="smartphone" size={15} /> Anrufen
+      {#each k.telefone as t, i (i)}
+        <a href={telAdresse(t.wert)} class={knopf} title={t.wert}>
+          <Icon name="smartphone" size={15} /> {k.telefone.length > 1 ? telArt(t.art) : 'Anrufen'}
         </a>
-      {/if}
-      {#if k.email}
-        <a href="mailto:{k.email}" class="inline-flex items-center gap-1.5 rounded-md border border-border-stark px-3 py-1.5 text-sm hover:bg-surface-2">
-          <Icon name="mail" size={15} /> Mail
+      {/each}
+      {#each k.emails as m, i (i)}
+        <a href="mailto:{m.wert}" class={knopf} title={m.wert}>
+          <Icon name="mail" size={15} /> {k.emails.length > 1 ? mailArt(m.art) : 'Mail'}
         </a>
-      {/if}
+      {/each}
+      {#each k.links as l, i (i)}
+        <!-- Nur http(s): Dienst und mehrfach.ts lassen nichts anderes durch. -->
+        <a href={l.url} target="_blank" rel="noopener noreferrer" class={knopf}>
+          <Icon name="arrow-right" size={15} /> {l.bezeichnung || l.url.replace(/^https?:\/\//, '').split('/')[0]}
+        </a>
+      {/each}
     </div>
+    {#if !k.gesperrt && k.adressen.length > 1}
+      <ul class="space-y-0.5 text-sm">
+        {#each k.adressen as a, i (i)}<li><span class="text-muted">{adrArt(a.art)}:</span> {a.wert}</li>{/each}
+      </ul>
+    {/if}
+    {#if !k.gesperrt && (k.beziehungen.length || zurueck.length)}
+      <ul class="flex flex-wrap gap-2 text-sm" aria-label="Beziehungen">
+        {#each k.beziehungen as b, i (i)}
+          <li class="rounded-full border border-border px-2.5 py-0.5">
+            <span class="text-muted">{b.art}:</span>
+            {#if b.kontakt_id && namen.has(b.kontakt_id)}
+              <a href="/k/{b.kontakt_id}" class="hover:underline">{namen.get(b.kontakt_id)}</a>
+            {:else}{b.name || 'unbekannt'}{/if}
+          </li>
+        {/each}
+        {#each zurueck as z (z.von + z.art)}
+          <li class="rounded-full border border-border px-2.5 py-0.5">
+            <span class="text-muted">ist {z.art} von</span> <a href="/k/{z.von}" class="hover:underline">{z.name}</a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </header>
 
   {#if fehlermeldung}
@@ -108,6 +154,7 @@
         aktion="?/speichern"
         knopf="Speichern"
         abfangen={data.kontakt.privat ? speichern : null}
+        {andere}
       />
     {/key}
   {/if}
@@ -172,9 +219,9 @@
   <section class="space-y-3" aria-labelledby="projekte">
     <h2 id="projekte" class="flex items-center gap-2 font-medium"><Icon name="folder" size={16} /> Projekte</h2>
     {#if data.projekte.stumm}
-      <p class="text-sm text-warnung">Das ProjectDeck antwortet gerade nicht.</p>
+      <p class="text-sm text-warnung">Die App Projekte antwortet gerade nicht.</p>
     {:else if data.projekte.liste.length === 0}
-      <p class="text-sm text-muted">An keinem Projekt. Beteiligte trägst du im ProjectDeck am Projekt ein.</p>
+      <p class="text-sm text-muted">An keinem Projekt. Beteiligte trägst du in der App Projekte am Projekt ein.</p>
     {:else}
       <ul class="divide-y divide-border rounded-lg border border-border">
         {#each data.projekte.liste as p (p.id)}

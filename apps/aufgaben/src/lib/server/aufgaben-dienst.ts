@@ -17,9 +17,11 @@ export interface DienstAufgabe {
   ende: string | null;
   dauer_min: number | null;
   energie: 'niedrig' | 'mittel' | 'hoch' | null;
+  energie_vorbelegt?: 'niedrig' | 'mittel' | 'hoch' | null;
   erledigt: boolean;
   erledigt_am: string | null;
   verschoben: number;
+  erstellt_am?: string | null;
   tageszeit?: string | null;
   zeitfenster?: Zeitfenster[] | null;
   unteraufgaben?: Unteraufgabe[] | null;
@@ -65,11 +67,13 @@ export function alsAufgabe(d: DienstAufgabe): Aufgabe {
     scheduled_start: d.start,
     scheduled_end: d.ende,
     energy_required: d.energie ? ENERGIE_ZU_OBERFLAECHE[d.energie] : null,
+    energie_vorbelegt: d.energie_vorbelegt ? ENERGIE_ZU_OBERFLAECHE[d.energie_vorbelegt] : null,
     // Der Projekt-Slug ist die Kennung: `Projekt.id` ist hier der Slug.
     project_id: d.projekt ?? null,
     weitere_projekte: d.weitere_projekte ?? null,
     liste_id: d.liste_id ?? null,
     defer_count: d.verschoben,
+    angelegt_am: d.erstellt_am ?? null,
     tageszeit: d.tageszeit ?? null,
     zeitfenster: d.zeitfenster ?? null,
     unteraufgaben: d.unteraufgaben ?? null,

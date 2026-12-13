@@ -22,6 +22,8 @@ export const AUSGEBLENDET: ReadonlySet<string> = new Set([
 const NAV_ALLE = [
   { href: '/', label: 'Start', icon: 'layout-dashboard' },
   { href: '/projekte', label: 'Projekte', icon: 'layout-grid' },
+  // Leiste wie in der App (0.19.0): Start, Projekte, Zeitleiste.
+  { href: '/zeitleiste', label: 'Zeitleiste', icon: 'calendar' },
   { href: '/aufgaben', label: 'Offene Punkte', kurz: 'Offen', icon: 'square-check' },
   { href: '/deadlines', label: 'Fristen', icon: 'clock' },
   { href: '/fokus', label: 'Wochenfokus', icon: 'star' },

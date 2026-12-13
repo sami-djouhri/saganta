@@ -109,7 +109,7 @@
     {#each WEEKDAYS as wd, i (wd)}
       <div
         class="px-2 py-2 text-center text-xs uppercase tracking-wide {i >= 5
-          ? 'text-muted/60'
+          ? 'text-muted/80'
           : 'text-muted'}"
       >
         {wd}

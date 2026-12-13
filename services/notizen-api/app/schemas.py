@@ -111,6 +111,9 @@ class NotizAn(BaseModel):
     # leer und ``chiffre`` traegt alles (Aufbau in krypto.py).
     chiffre: str | None = None
     herkunft: str | None = Field(default=None, max_length=60)
+    # Kennung des Anlege-Auftrags (Warteschlange der App). Derselbe Schluessel
+    # ein zweites Mal liefert die schon angelegte Notiz statt einer neuen.
+    anlege_schluessel: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class NotizPatch(BaseModel):
