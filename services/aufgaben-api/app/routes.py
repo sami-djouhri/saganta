@@ -511,6 +511,12 @@ def _folgeaufgabe_zuruecknehmen(db: Session, me: Me, aufgabe: Aufgabe) -> None:
     ).scalar_one_or_none()
     if folge is None or folge.erledigt:
         return
+    if folge.revision is not None:
+        # Jede Bearbeitung zaehlt, auch eine binnen zwei Sekunden nach dem
+        # Anlegen (die Zeitregel unten liess sie durch und loeschte sie).
+        if folge.revision == 0:
+            db.delete(folge)
+        return
     angelegt, geaendert = folge.erstellt_am, folge.geaendert_am
     if angelegt is not None and geaendert is not None:
         if angelegt.tzinfo is None or geaendert.tzinfo is None:

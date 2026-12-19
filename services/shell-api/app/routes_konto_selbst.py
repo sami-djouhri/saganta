@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .auth import CurrentUser
@@ -48,28 +50,73 @@ def _aus(k: Koerper | None) -> KoerperAus:
     )
 
 
+def _etag(k: Koerper | None) -> str:
+    """Stand der Zeile fuer If-Match, aus `aktualisiert_am` (kein eigenes
+    Versionsfeld). Ohne Zeile ein fester Wert, damit auch das erste Anlegen
+    bedingt gehen kann."""
+    return f'"{k.aktualisiert_am.isoformat()}"' if k is not None and k.aktualisiert_am else '"leer"'
+
+
 @router.get("/me/koerper", response_model=KoerperAus)
-def koerper_lesen(user: Me = CurrentUser, db: Session = Depends(get_db)) -> KoerperAus:
+def koerper_lesen(
+    response: Response, user: Me = CurrentUser, db: Session = Depends(get_db)
+) -> KoerperAus:
     """Ohne Zeile kommen lauter leere Felder, kein 404: „nichts angegeben" ist ein Zustand."""
-    return _aus(db.get(Koerper, user.sub))
+    k = db.get(Koerper, user.sub)
+    response.headers["ETag"] = _etag(k)
+    return _aus(k)
 
 
 @router.patch("/me/koerper", response_model=KoerperAus)
 def koerper_setzen(
-    daten: KoerperDaten, user: Me = CurrentUser, db: Session = Depends(get_db)
+    daten: KoerperDaten,
+    response: Response,
+    user: Me = CurrentUser,
+    db: Session = Depends(get_db),
+    if_match: str | None = Header(default=None),
 ) -> KoerperAus:
     """Setzt nur die mitgeschickten Felder; ein ausdrueckliches `null` leert eines.
 
     PATCH und nicht PUT: Fitness schreibt nach einer Messung nur das Gewicht,
     MealPrep das ganze Formular. Mit PUT loeschte die Messung das Geburtsdatum.
+
+    Mit `If-Match` (ETag aus GET/PATCH) wird nur geschrieben, wenn die Zeile
+    seitdem unveraendert ist, sonst 412. Ein Nachreicher nach einem Fehler
+    drehte vorher einen neueren Wert zurueck. Ohne `If-Match` wie bisher.
     """
-    k = db.get(Koerper, user.sub) or Koerper(sub=user.sub)
-    for feld, wert in daten.model_dump(exclude_unset=True).items():
+    werte = daten.model_dump(exclude_unset=True)
+    k = db.get(Koerper, user.sub)
+    if if_match is not None:
+        if if_match.removeprefix("W/").strip() != _etag(k):
+            raise HTTPException(412, "Koerperdaten wurden inzwischen geaendert")
+        if k is not None:
+            # Vergleich und Schreiben in einem UPDATE: zwischen Lesen und
+            # Schreiben darf niemand anderes durchrutschen.
+            treffer = db.execute(
+                update(Koerper)
+                .where(Koerper.sub == user.sub, Koerper.aktualisiert_am == k.aktualisiert_am)
+                .values(**werte, aktualisiert_am=datetime.now(timezone.utc))
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            if treffer != 1:
+                db.rollback()
+                raise HTTPException(412, "Koerperdaten wurden inzwischen geaendert")
+            db.commit()
+            db.refresh(k)
+            response.headers["ETag"] = _etag(k)
+            return _aus(k)
+    k = k or Koerper(sub=user.sub)
+    for feld, wert in werte.items():
         setattr(k, feld, wert)
     k.aktualisiert_am = datetime.now(timezone.utc)
     db.add(k)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as fehler:  # paralleles erstes Anlegen
+        db.rollback()
+        raise HTTPException(409, "Koerperdaten wurden parallel angelegt") from fehler
     db.refresh(k)
+    response.headers["ETag"] = _etag(k)
     return _aus(k)
 
 

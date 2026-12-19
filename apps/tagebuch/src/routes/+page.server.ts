@@ -37,8 +37,12 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
 
   const [eintrag, tage, kontext] = await Promise.all([
     api<EintragAus>(user, `/api/eintraege/${gewaehlt}`, fetch).catch((e) => {
+      // Nur 404 heisst "an diesem Tag noch nichts". Jeder andere Fehler
+      // bricht die Seite ab: ein leerer Editor wuerde per Autosave den
+      // vorhandenen Eintrag ueberschreiben.
       if (e instanceof ApiFehler && e.status === 404) return null;
-      return null;
+      if (e instanceof ApiFehler) error(e.status >= 500 ? 502 : e.status, e.detail);
+      throw e;
     }),
     api<TagAus[]>(user, `/api/eintraege/tage?jahr=${jahr}`, fetch).catch(() => [] as TagAus[]),
     // Fail-soft: der Kalender ist eine Gedaechtnisstuetze, kein Wirt. Faellt er

@@ -6,7 +6,7 @@ IMAGE="${IMAGE:-saganta-notizen-api}"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "Image '$IMAGE' fehlt. Erst bauen:"
-  echo "  cd ../../infra && python3 interne Notiz compose notizen-api" -f docker-compose.yml -f docker-compose.override.lan.yml
+  echo "  cd ../../infra && python3 offload.py compose notizen-api" -f docker-compose.yml -f docker-compose.override.lan.yml
   exit 1
 fi
 

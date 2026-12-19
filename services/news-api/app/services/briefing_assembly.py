@@ -26,7 +26,6 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-import structlog
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
@@ -35,13 +34,11 @@ from ..config import settings
 from ..models import FeedItem, FeedSource, UserItemState
 from . import interest_taxonomy as tax
 from . import kalender_client
-from . import llm_client
 from . import plans
 from . import weather as weather_svc
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
-log = structlog.get_logger()
 
 _LENGTH_FACTOR = {"kurz": 0.6, "mittel": 1.0, "lang": 1.5}
 
@@ -603,8 +600,8 @@ def _build_spoken_text(
 
     Wird in assemble() gesetzt, damit /today nie auf das (CPU-langsame) LLM wartet.
     Beginnt tageszeit-abhängig, dann Wetter, dann „Dein Tag" (Termine/Lern-Routine),
-    dann die News. Die redaktionelle LLM-Fassung entsteht später im Audio-Pfad via
-    spoken_narration().
+    dann die News. (Die LLM-Erzaehlfassung spoken_narration() ist seit N5,
+    2026-12-13, entfernt; gesprochen werden die Abschnitte aus abschnitte.py.)
     """
     datum = for_date.strftime("%d.%m.%Y")
     lines = [f"{_greeting(now)} Hier ist dein Briefing für den {datum}."]
@@ -658,8 +655,6 @@ _ERZAEHLWORTE = frozenset({
     "eigenes", "kuenst", "intell", "wissen", "gesund", "politi", "wirtsc",
 })
 
-_ERFUNDEN_MAX = 0.25
-
 
 def erfundener_anteil(text: str, content: dict) -> float:
     """Anteil der Inhaltswörter einer Sprachfassung, die in keiner Quelle stehen."""
@@ -708,164 +703,6 @@ def behauptung_verloren(text: str, content: dict) -> list[str]:
     return sorted(set(verloren))
 
 
-def spoken_narration(content: dict) -> tuple[str, str]:
-    """Liefert den Text, der vertont wird, UND woher er kommt.
-
-    Rückgabe `(text, herkunft)` mit herkunft aus `llm`, `llm_ausweich`, `deterministisch`,
-    `deterministisch_llm_stumm`, `deterministisch_llm_unbrauchbar`,
-    `deterministisch_llm_behauptung` oder `deterministisch_llm_erfand`.
-
-    Die Herkunft ist Teil des Ergebnisses und nicht nur ein Logeintrag.
-    Vorher gab diese Funktion allein den Text zurück, und der Rückfall auf die
-    deterministische Fassung war von außen nicht zu erkennen: gespeichert wurde
-    nur `spoken_text` (immer die Baseline), vertont wurde etwas anderes, und
-    welche der beiden Fassungen der Hörer am Morgen bekam, stand nirgends. Am
-    16.10. fiel der Dienst in den Timeout des Modells und lieferte die
-    nüchterne Liste, ohne dass das irgendwo sichtbar wurde.
-
-    Latenz-/Kosten-relevant, also NICHT im /today-Request nutzen.
-    """
-    baseline = content.get("spoken_text", "")
-    headlines: list[str] = []
-    for d in content.get("top_items", []):
-        headlines.append(_quellzeile(d))
-    for sec in content.get("sections", []):
-        if sec.get("tag") == "weiteres":
-            continue
-        for d in sec.get("items", [])[:3]:
-            headlines.append(_quellzeile(d))
-    if not headlines:
-        return baseline, "deterministisch"
-
-    try:
-        datum = date.fromisoformat(content["date"]).strftime("%d.%m.%Y")
-    except (KeyError, ValueError):
-        datum = ""
-    day_lines = _day_passage(content.get("day"))
-    day_block = ("\n\nPersönlicher Tagesplan (Termine/Zeiten und Routine WÖRTLICH und "
-                 "unverändert übernehmen, nicht erfinden):\n" + "\n".join(day_lines)) if day_lines else ""
-    wetter_satz = weather_svc.spoken(content.get("weather"))
-    weather_block = ("\n\nWetter (Zahlen WÖRTLICH übernehmen, nichts dazuerfinden):\n"
-                     + wetter_satz) if wetter_satz else ""
-    if not llm_client.gateway_lebt():
-        return baseline, "deterministisch_llm_stumm"
-    system = (
-        "Du bist ein Nachrichten-Sprecher für ein persönliches Briefing zum Anhören. "
-        "Formuliere einen flüssigen gesprochenen Text auf Deutsch. "
-        "WICHTIGE REGELN: Antworte AUSSCHLIESSLICH mit dem Sprech-Text selbst. KEINE "
-        "Einleitung wie 'Hier ist...', KEINE Nummerierung, KEINE Aufzählungszeichen, KEINE "
-        "Klammer-Quellen, KEINE Sprecher-Vorstellung ('mein Name ist …') und NIEMALS "
-        "Platzhalter in eckigen Klammern. Sprich den Hörer mit DU an, nicht mit Sie. "
-        "Beginne mit einer kurzen Begrüßung samt Datum (nenne KEINEN "
-        "Wochentag, nur das Datum). Nenne danach, falls gegeben, kurz das Wetter "
-        "(Temperaturen exakt übernehmen). Falls ein persönlicher Tagesplan gegeben ist, nenne "
-        "danach kurz die Termine und die geplante Routine (Uhrzeiten exakt übernehmen) und, "
-        "falls ein Ausblick auf morgen dabei steht, auch diesen: er ist Teil des Tagesplans "
-        "und darf nicht wegfallen. Dann die wichtigsten Nachrichten in ganzen Sätzen, "
-        "thematisch gruppiert. Ca. 200 Wörter. Benutze keine langen Gedankenstriche, "
-        "sondern Komma, Doppelpunkt oder Punkt. "
-        # Der harte Teil. Er steht hier UND wird nachgemessen, weil eine
-        # Bitte im Prompt keine Zusicherung ist: beide lokalen Modelle
-        # erfanden am Messtag Gründe, Ergebnisse und Zeitformen dazu.
-        "ENTSCHEIDEND: Du darfst NUR das wiedergeben, was in den Meldungen steht. "
-        "Erfinde keine Gründe, keine Folgen, keine Zahlen und keine Ergebnisse. "
-        "Wandle KEINE geplante Sache in eine beschlossene um: steht 'stimmt ab', "
-        "dann ist nichts entschieden. Eine Behauptung bleibt eine Behauptung: "
-        "steht 'will belegt haben' oder 'soll', dann schreibe 'will' oder 'soll' "
-        "bzw. 'laut', nie 'hat belegt'. Weißt du zu einer Meldung nichts weiter, "
-        "nenne sie knapp in einem Satz."
-    )
-    user = (f"Datum: {datum}{weather_block}{day_block}\n\nMeldungen:\n"
-            + "\n".join(headlines[:14]))
-    llm = llm_client.chat(system=system, user=user, max_tokens=600)
-    if llm:
-        return _narration_pruefen(llm, content, baseline, "llm")
-    # Zweites Modell auf einem anderen Wirt. Es durchläuft dieselben Prüfungen
-    # und trägt eine eigene Herkunft, damit sichtbar bleibt, an wie vielen Tagen
-    # das Hauptmodell ausfiel.
-    log.warning("briefing.narration.ausweich", modell=settings.llm_model_ausweich)
-    llm = llm_client.chat(system=system, user=user, max_tokens=600,
-                          model=settings.llm_model_ausweich,
-                          timeout=settings.llm_ausweich_timeout)
-    if llm:
-        return _narration_pruefen(llm, content, baseline, "llm_ausweich")
-    return baseline, "deterministisch_llm_stumm"
-
-
-def _narration_pruefen(llm: str, content: dict, baseline: str, herkunft: str) -> tuple[str, str]:
-    """Die Prüfungen jeder Modellfassung; bei Befund die Baseline."""
-    cleaned = _ensure_greeting(_clean_narration(llm), content)
-    # Fail-safe: lieber der schlichte, korrekte Baseline-Text als eine Sprachfassung
-    # mit Platzhaltern. Das kleine lokale Modell produziert gelegentlich Vorspann wie
-    # „mein Name ist [Dein Name]": vorgelesen ist das schlimmer als nüchtern.
-    if _narration_is_broken(cleaned):
-        return baseline, "deterministisch_llm_unbrauchbar"
-    verloren = behauptung_verloren(cleaned, content)
-    if verloren:
-        log.warning("briefing.narration.behauptung_als_tatsache", worte=verloren)
-        return baseline, "deterministisch_llm_behauptung"
-    anteil = erfundener_anteil(cleaned, content)
-    if anteil > _ERFUNDEN_MAX:
-        log.warning("briefing.narration.erfunden", anteil=round(anteil, 3),
-                    grenze=_ERFUNDEN_MAX)
-        return baseline, "deterministisch_llm_erfand"
-    return cleaned, herkunft
-
-
-def _quellzeile(d: dict) -> str:
-    """Eine Meldung fürs Modell: Titel, Quelle und die Zusammenfassung."""
-    kopf = f"- {d.get('title') or ''} ({d.get('source', '')})"
-    zusammenfassung = (d.get("summary") or "").strip()
-    if not zusammenfassung:
-        return kopf
-    return f"{kopf}\n  {zusammenfassung[:300]}"
-
-
-# Muster, die eine Sprachfassung unbrauchbar machen (Vorlesetext!).
-_BROKEN_NARRATION = (
-    re.compile(r"\[[^\]]{1,40}\]"),            # [Dein Name], [Ort], …
-    re.compile(r"mein name ist", re.I),
-    re.compile(r"\b(ich (bin|heiße)|sprecher(in)?:)", re.I),
-)
-
-
-def _narration_is_broken(text: str) -> bool:
-    if not text or len(text) < 80:
-        return True
-    return any(p.search(text) for p in _BROKEN_NARRATION)
-
-
-_LABEL_ECHO = re.compile(
-    r"^\s*(datum|wetter|schlagzeilen|persönlicher tagesplan|tagesplan)\s*:\s*", re.I
-)
-_GREETINGS = ("guten morgen", "guten tag", "guten abend", "hallo", "moin")
-_FREMDE_BEGRUESSUNG = re.compile(
-    r"^(?:guten\s+(?:morgen|tag|abend)|hallo|moin)\b[\s,.!]*", re.I
-)
-
-
-def _ensure_greeting(text: str, content: dict) -> str:
-    """Label-Echo abschneiden und sicherstellen, dass der Text mit einer Begrüßung
-    beginnt, sonst startet das Audio mitten im Wetterbericht."""
-    if not text:
-        return text
-    previous = None
-    while previous != text:  # mehrere Labels hintereinander abtragen
-        previous = text
-        text = _LABEL_ECHO.sub("", text, count=1)
-        # Ein nach dem Label übriggebliebenes nacktes Datum ebenfalls weg.
-        text = re.sub(r"^\s*\d{1,2}\.\d{1,2}\.\d{4}\s*[.,]?\s*", "", text, count=1)
-    text = text.strip()
-    text = _FREMDE_BEGRUESSUNG.sub("", text, count=1).strip()
-    if text[:1].islower():
-        text = text[:1].upper() + text[1:]
-    try:
-        now = datetime.fromisoformat(content.get("generated_at", ""))
-    except (TypeError, ValueError):
-        now = None
-    return f"{_greeting(now)} {text}".strip()
-
-
 # Lange Gedankenstriche (en/em dash) sollen weder im angezeigten noch im
 # vorgelesenen Briefing vorkommen. Die Bitte im System-Prompt allein genuegt
 # dafuer nicht: ein Modell haelt sich daran oder eben nicht, und niemand merkt
@@ -881,24 +718,3 @@ def _ohne_gedankenstrich(line: str) -> str:
     line = _GEDANKENSTRICH.sub(", ", line)
     line = re.sub(r",\s*([,.;:!?])", r"\1", line)
     return re.sub(r"\s{2,}", " ", line).strip()
-
-
-def _clean_narration(text: str) -> str:
-    """Entfernt typische Kleinmodell-Artefakte (Meta-Vorspann, Listen-Marker), damit
-    das TTS sauberen Fließtext vorliest."""
-    lines = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        # Listen-Marker am Zeilenanfang entfernen (1. / 2) / - / * / •)
-        line = re.sub(r"^\s*(\d+[.)]|[-*•])\s+", "", line)
-        line = _ohne_gedankenstrich(line)
-        lines.append(line)
-    # Führende Meta-Einleitung (endet auf ":") verwerfen.
-    if lines and lines[0].rstrip().endswith(":"):
-        low = lines[0].lower()
-        if any(w in low for w in ("hier sind", "hier ist", "schlagzeile", "zusammenfass",
-                                  "sätze", "folgende", "briefing:")):
-            lines = lines[1:]
-    return " ".join(lines).strip()

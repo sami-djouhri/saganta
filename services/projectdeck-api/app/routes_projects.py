@@ -17,6 +17,7 @@ from .models import (
     ProjectReview,
     PublicReadiness,
     ShutdownChecklist,
+    SlugVergeben,
 )
 from .schemas import (
     AssetIn,
@@ -46,12 +47,19 @@ def _owned_project(db: Session, me: Me, project_id: int) -> Project:
     return p
 
 
-def _unique_slug(db: Session, base: str) -> str:
+def _unique_slug(db: Session, base: str, owner: str) -> str:
+    """Ein Slug, der nie vergeben war, auch nicht an ein geloeschtes Projekt.
+
+    Der gefundene wird sofort reserviert (``SlugVergeben``), das Loeschen des
+    Projekts gibt ihn nicht frei.
+    """
     slug = base
     i = 2
-    while db.query(Project).filter(Project.slug == slug).first():
+    while (db.query(Project).filter(Project.slug == slug).first()
+           or db.get(SlugVergeben, slug) is not None):
         slug = f"{base}-{i}"
         i += 1
+    db.add(SlugVergeben(slug=slug, owner=owner))
     return slug
 
 
@@ -99,7 +107,7 @@ def create_project(
     data = payload.model_dump()
     eltern_ids = data.pop("eltern_ids")
     base_slug = slugify(data.pop("slug") or data["name"])
-    p = Project(owner=me.sub, slug=_unique_slug(db, base_slug), **data)
+    p = Project(owner=me.sub, slug=_unique_slug(db, base_slug, me.sub), **data)
     db.add(p)
     db.flush()
     if eltern_ids:
@@ -151,6 +159,9 @@ def delete_project(project_id: int, me: Me = CurrentUser, db: Session = Depends(
     # sonst die Aufgaben des alten. Antwortet der Dienst nicht, bleibt das
     # Projekt stehen (503), statt Aufgaben mit einem toten Bezug zu hinterlassen.
     _durch(me, "POST", f"/api/projekte/{p.slug}/loesen")
+    # Projekte von vor der Reservierung: der Slug bleibt jetzt erst recht vergeben.
+    if db.get(SlugVergeben, p.slug) is None:
+        db.add(SlugVergeben(slug=p.slug, owner=p.owner))
     db.delete(p)
     db.commit()
 

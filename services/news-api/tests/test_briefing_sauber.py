@@ -18,7 +18,6 @@ from app.db import Base  # noqa: E402
 from app.models import FeedItem  # noqa: E402
 from app.services import interest_taxonomy as tax  # noqa: E402
 from app.services.briefing_assembly import (  # noqa: E402
-    _ensure_greeting,
     _hinter_bezahlschranke,
     _kerne,
     _ohne_klammer,
@@ -146,21 +145,6 @@ class TestVortage(unittest.TestCase):
         links, kerne = _vortags_meldungen(db, "a", date(2026, 11, 14))
         self.assertEqual(links, {"https://x.example.invalid/1"})
         self.assertEqual(len(kerne), 1)
-
-
-class TestBegruessung(unittest.TestCase):
-    def test_falsche_begruessung_wird_ersetzt(self):
-        """14.11.: 06:13 UTC = 07:13 Berlin, das Modell sagte „Guten Tag"."""
-        content = {"generated_at": "2026-11-14T06:13:05+00:00"}
-        self.assertEqual(_ensure_greeting("Guten Tag, 14.11.2026. Das Wetter ist neblig.", content),
-                         "Guten Morgen. 14.11.2026. Das Wetter ist neblig.")
-        self.assertTrue(_ensure_greeting("Hallo, heute ist der 13. November.", content)
-                        .startswith("Guten Morgen. Heute ist"))
-
-    def test_ohne_begruessung_kommt_eine_dazu(self):
-        content = {"generated_at": "2026-11-14T06:13:05+00:00"}
-        self.assertEqual(_ensure_greeting("Das Wetter ist neblig.", content),
-                         "Guten Morgen. Das Wetter ist neblig.")
 
 
 class TestBehauptung(unittest.TestCase):

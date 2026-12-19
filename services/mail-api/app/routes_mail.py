@@ -24,7 +24,13 @@ from .schemas import (
     StatePatch,
 )
 from .smtp import send_via_origin
-from .sync import fetch_body_blocking, sync_account, test_connection
+from .sync import (
+    UidvalidityWechsel,
+    fetch_body_blocking,
+    sync_account,
+    test_connection,
+    uid_zerlegen,
+)
 from .zugang import ZugangFehler, anmeldung_fuer
 
 log = structlog.get_logger()
@@ -55,7 +61,7 @@ def _message_out(m: MailMessage, account_email: str) -> MessageOut:
         account_id=m.account_id,
         account_email=account_email,
         folder=m.folder,
-        uid=m.uid,
+        uid=uid_zerlegen(m.uid)[1],
         subject=m.subject,
         from_addr=m.from_addr,
         from_name=m.from_name,
@@ -281,6 +287,10 @@ async def get_message_body(
             fetch_body_blocking,
             acct.imap_host, acct.imap_port, anmeldung, m.folder, m.uid,
         )
+    except UidvalidityWechsel as exc:
+        raise HTTPException(
+            409, "Ordner wurde auf dem Server neu nummeriert, bitte neu abgleichen"
+        ) from exc
     except Exception as exc:
         raise HTTPException(502, f"Body konnte nicht geladen werden: {str(exc)[:200]}") from exc
 

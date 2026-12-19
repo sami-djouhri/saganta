@@ -7,6 +7,7 @@ from datetime import date
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field as PydField
 from sqlalchemy.orm import Session
 
 from .auth import CurrentUser, Me
@@ -29,6 +30,7 @@ from . import briefing_sched
 from .config import settings
 from .db import get_db
 from .services import (
+    abschnitte,
     briefing_service,
     briefing_tts,
     delivery,
@@ -383,6 +385,28 @@ def get_own_audio(
     if not ub or not ub.audio_path:
         raise HTTPException(404, "Kein Audio vorhanden")
     return FileResponse(ub.audio_path, media_type=ub.audio_mime or "audio/mpeg")
+
+
+class AbschnittGehoert(BaseModel):
+    datum: date
+    nr: int = PydField(ge=1, le=60)
+
+
+@router.get("/abschnitt/{datum}/{nr}.wav")
+def get_abschnitt_ton(datum: date, nr: int, me: Me = CurrentUser) -> FileResponse:
+    pfad = abschnitte.audio_pfad(me.sub, datum, nr)
+    if nr < 1 or not pfad.is_file():
+        raise HTTPException(404, "Kein Ton")
+    return FileResponse(pfad, media_type="audio/wav")
+
+
+@router.post("/gehoert")
+def post_abschnitt_gehoert(body: AbschnittGehoert, me: Me = CurrentUser,
+                           db: Session = Depends(get_db)) -> dict:
+    """Ein Abschnitt lief in der App: wie am Lautsprecher, seine Artikel gelten als gelesen."""
+    if not briefing_service.gehoert(db, me.sub, body.datum, body.nr):
+        raise HTTPException(404, "Abschnitt unbekannt")
+    return {"ok": True}
 
 
 # ── Feedback ────────────────────────────────────────────────────────────────

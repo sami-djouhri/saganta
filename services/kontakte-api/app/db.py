@@ -56,6 +56,8 @@ _NACHZUZIEHEN: dict[str, list[tuple[str, str]]] = {"kontakte": [
     ("bild", "TEXT"),
     ("bild_stand", "VARCHAR(16)"),
     ("felder_stand", "INTEGER"),
+], "abgleich_offen": [
+    ("stand", "BIGINT"),
 ]}
 
 

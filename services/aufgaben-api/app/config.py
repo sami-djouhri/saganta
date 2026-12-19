@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     morgenplan: bool = True
     morgenplan_uhrzeit: time = time(6, 30)
 
+    # Nur lesender Dienst-Zugang fuer life-ops /today (app/lesezugang.py). Beide
+    # leer = die Route gibt es nicht. Das Konto steht hier, nie in der Anfrage.
+    lesezugang_token: str = ""
+    lesezugang_sub: str = ""
+
     @field_validator("cors_origins", "allowed_subs", mode="before")
     @classmethod
     def _split_liste(cls, v: object) -> object:

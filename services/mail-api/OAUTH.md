@@ -55,7 +55,7 @@ nötig, um Fremde anzuschließen, und sie dauert Wochen.
 
 Die Werte gehören in `services/mail-api/.env`. Weil Secret-Dateien hier gegen
 direkte Bearbeitung gesperrt sind, gibt es dafür das Werkzeug
-interne Notiz (Trockenlauf als Vorgabe):
+setzen.py (Trockenlauf als Vorgabe):
 
 ```
 OAUTH_REDIRECT_URL=https://post.<deine-domaene>/oauth/rueckleitung

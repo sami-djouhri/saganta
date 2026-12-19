@@ -56,6 +56,38 @@ def test_oauth_verbindung(host: str, port: int, benutzer: str, zugriffstoken: st
         pass
 
 
+class UidvalidityWechsel(Exception):
+    """Der Ordner wurde seit dem Abgleich neu nummeriert (UIDVALIDITY anders)."""
+
+
+def uid_schluessel(uidvalidity: int, uid: str) -> str:
+    """Gespeicherter Schluessel einer Nachricht: ``<UIDVALIDITY>:<UID>``.
+
+    Eine IMAP-UID ist nur zusammen mit der UIDVALIDITY ihres Ordners eindeutig
+    (RFC 3501, 2.3.1.1). Nummeriert der Server den Ordner neu, kann dieselbe UID
+    eine andere Nachricht meinen, und der gecachte Betreff stuende dann neben
+    fremdem Inhalt und fremdem Reply-To. Die UIDVALIDITY steht deshalb mit in der
+    Spalte `uid`, ohne neue Spalte.
+    """
+    return f"{uidvalidity}:{uid}"
+
+
+def uid_zerlegen(schluessel: str) -> tuple[int | None, str]:
+    """Gegenstueck zu `uid_schluessel`. Alte Eintraege ohne Praefix: (None, uid)."""
+    vorn, sep, hinten = schluessel.partition(":")
+    if sep and vorn.isdigit():
+        return int(vorn), hinten
+    return None, schluessel
+
+
+def _uidvalidity(mailbox: MailBox, ordner: str) -> int:
+    """UIDVALIDITY des Ordners. Fehlt sie, ist kein UID-Bezug verlaesslich: Fehler."""
+    wert = mailbox.folder.status(ordner, ["UIDVALIDITY"]).get("UIDVALIDITY")
+    if wert is None:
+        raise RuntimeError(f"Server nennt keine UIDVALIDITY fuer {ordner}")
+    return int(wert)
+
+
 def _sync_account_blocking(account_id: int, host: str, port: int,
                            anmeldung: Anmeldung) -> tuple[int, str | None]:
     """Synchroner IMAP-Teil (läuft im Thread). Gibt (#neu, error) zurück.
@@ -67,12 +99,21 @@ def _sync_account_blocking(account_id: int, host: str, port: int,
     error: str | None = None
     folder = "INBOX"
     try:
-        seen: set[str] = {
-            u for (u,) in db.query(MailMessage.uid)
-            .filter(MailMessage.account_id == account_id, MailMessage.folder == folder)
-            .all()
-        }
         with _anmelden(host, port, anmeldung, folder) as mailbox:
+            uv = _uidvalidity(mailbox, folder)
+            # Ordner-Cache verwerfen, der zu einer anderen (oder unbekannten)
+            # UIDVALIDITY gehoert: seine UIDs meinen nicht mehr dieselben Mails.
+            seen: set[str] = set()
+            for zeile in (
+                db.query(MailMessage)
+                .filter(MailMessage.account_id == account_id, MailMessage.folder == folder)
+                .all()
+            ):
+                if uid_zerlegen(zeile.uid)[0] == uv:
+                    seen.add(zeile.uid)
+                else:
+                    db.delete(zeile)
+            db.flush()
             for msg in mailbox.fetch(
                 reverse=True,
                 limit=settings.sync_max_messages,
@@ -80,8 +121,11 @@ def _sync_account_blocking(account_id: int, host: str, port: int,
                 mark_seen=False,
                 bulk=True,
             ):
-                uid = str(msg.uid or "")
-                if not uid or uid in seen:
+                roh = str(msg.uid or "")
+                if not roh:
+                    continue
+                uid = uid_schluessel(uv, roh)
+                if uid in seen:
                     continue
                 seen.add(uid)
                 msg_date = msg.date
@@ -199,6 +243,10 @@ def fetch_body_blocking(host: str, port: int, anmeldung: Anmeldung,
                         folder: str, uid: str) -> dict[str, object]:
     """Holt EINE Nachricht live (Thread). Cacht nichts.
 
+    `uid` ist der gespeicherte Schluessel (`uid_schluessel`). Passt seine
+    UIDVALIDITY nicht mehr zum Ordner, wirft das `UidvalidityWechsel`, statt
+    unter derselben UID womoeglich eine fremde Nachricht zu liefern.
+
     Liefert neben Text/HTML die Felder, die eine **Antwort** braucht: die
     Message-ID fuer `In-Reply-To`/`References`, das `Reply-To` des Absenders und
     die Mitempfaenger fuer "Allen antworten".
@@ -212,8 +260,11 @@ def fetch_body_blocking(host: str, port: int, anmeldung: Anmeldung,
     setzen genau dafuer diesen Kopf; wer stattdessen an `From` antwortet,
     schreibt an eine Adresse, die niemand liest (`noreply@`).
     """
+    erwartet, roh = uid_zerlegen(uid)
     with _anmelden(host, port, anmeldung, folder) as mailbox:
-        for msg in mailbox.fetch(AND(uid=uid), mark_seen=False, bulk=True):
+        if erwartet is None or erwartet != _uidvalidity(mailbox, folder):
+            raise UidvalidityWechsel(folder)
+        for msg in mailbox.fetch(AND(uid=roh), mark_seen=False, bulk=True):
             kopf = msg.headers.get("message-id", ())
             return {
                 "text": msg.text or None,

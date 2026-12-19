@@ -66,15 +66,15 @@ async function ladeNotizen(
   const base = env.NOTIZEN_API_BASE_URL;
   if (!base) return null;
   const token = issueBackendToken({ user, secret, audience: 'notizen-api', ttlSeconds: 60 });
-  // `limit` deckelt nur die Antwortgroesse; gezaehlt wird, was zurueckkommt.
-  // Archivierte sind standardmaessig aus (routes_notizen.py: archivierte=False).
-  const res = await fetcher(`${base.replace(/\/$/, '')}/api/notizen?limit=100`, {
+  // Der Zaehler zaehlt ueber den ganzen Bestand; die Liste mit `limit=100`
+  // zeigte bei 101 aktiven Notizen 100. Archivierte sind wie in der Liste aus.
+  const res = await fetcher(`${base.replace(/\/$/, '')}/api/notizen/zaehler`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
-  if (!res.ok) throw new Error(`notizen-api /api/notizen: ${res.status}`);
-  const liste: unknown = await res.json();
-  if (!Array.isArray(liste)) return null;
-  return { anzahl: liste.length };
+  if (!res.ok) throw new Error(`notizen-api /api/notizen/zaehler: ${res.status}`);
+  const zaehler = (await res.json()) as { alle?: unknown } | null;
+  if (!zaehler || typeof zaehler.alle !== 'number') return null;
+  return { anzahl: zaehler.alle };
 }
 
 async function loadBriefkastenStats(fetcher: typeof fetch): Promise<BriefkastenStats | null> {

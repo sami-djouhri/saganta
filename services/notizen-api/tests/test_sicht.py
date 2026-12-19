@@ -260,3 +260,22 @@ def test_pruefvektoren_aus_webcrypto():
     dek = base64.b64decode(v["tagebuch"]["dek"])
     nk = AESGCM(dek).decrypt(base64.b64decode(v["notizen"]["nk_iv"]), base64.b64decode(v["notizen"]["nk_wrap"]), None)
     assert nk == g.nk
+
+
+def test_privaten_stand_zurueckholen_versiegelt_reste(client, kopf, geraet):
+    _einrichten(client, kopf, geraet)
+    n = client.post("/api/notizen", json={"chiffre": geraet.verschluesseln("T", "alt")}, headers=kopf).json()
+    client.patch(f"/api/notizen/{n['id']}", json={
+        "privat": False, "titel": "Offen", "inhalt": MARKE, "notizbuch_id": _homelab(client, kopf),
+        "neuer_stand": True,
+    }, headers=kopf)
+    f = client.post(f"/api/freigaben/notizen/{n['id']}", json={"modus": "offen"}, headers=kopf).json()
+    staende = client.get(f"/api/notizen/{n['id']}/staende", headers=kopf).json()
+    privat = [s for s in staende if s["chiffre"]][0]
+    r = client.post(f"/api/notizen/{n['id']}/staende/{privat['id']}/wiederherstellen", headers=kopf).json()
+    assert r["privat"] and r["titel"] == ""
+    # Der eben abgelegte Klartext-Stand ist versiegelt, die offene Freigabe zu.
+    for s in client.get(f"/api/notizen/{n['id']}/staende", headers=kopf).json():
+        assert s["chiffre"] and s["titel"] == ""
+    alle = client.get("/api/freigaben", headers=kopf).json()
+    assert [x["zustand"] for x in alle if x["id"] == f["id"]] == ["widerrufen"]

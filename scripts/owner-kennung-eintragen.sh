@@ -90,14 +90,14 @@ setzen() {
 
 Naechster Schritt:
 
-  cd /home/user/docker/lager    && python3 interne Notiz bau
-  cd /home/user/docker/mealprep && python3 interne Notiz bau
-  cd /home/user/docker/fitness  && python3 interne Notiz bau
+  cd /home/user/docker/lager    && python3 offload.py bau
+  cd /home/user/docker/mealprep && python3 offload.py bau
+  cd /home/user/docker/fitness  && python3 offload.py bau
 
   # ⚠️ Nur zwischen 09:00 und 20:00, und day-type/today plus /tomorrow vorher
   # und nachher vergleichen. Daran haengt das 05:35-Weckfenster.
-  cd /home/user/docker/kalender && python3 interne Notiz bau
-  cd /home/user/docker/saganta/infra && python3 interne Notiz bau \
+  cd /home/user/docker/kalender && python3 offload.py bau
+  cd /home/user/docker/saganta/infra && python3 offload.py bau \
     -f docker-compose.yml -f docker-compose.override.lan.yml \
     --force-recreate saganta-shell
 

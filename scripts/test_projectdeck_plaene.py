@@ -39,6 +39,23 @@ def test_ohne_beschreibung_ist_neu():
     assert plaene.umbenannte_aufgabe({"title": "y"}, [{"title": "x", "description": None}]) is None
 
 
+
+
+def test_wartefelder_gehen_an_den_dienst():
+    aus = plaene.dienstform({"wartet_bis": "2027-01-15", "wartet_grund": "g"}, teil=True)
+    assert aus == {"wartet_bis": "2027-01-15", "wartet_grund": "g"}
+
+
+def test_leere_aenderung_bricht_mit_klarer_meldung_ab():
+    deck = plaene.Deck("http://x.invalid", "t")
+    try:
+        deck.aufgabe_aendern(1, "abc", {"unbekannt": 1})
+    except SystemExit as fehler:
+        assert "nichts zu aendern" in str(fehler)
+    else:
+        raise AssertionError("kein Abbruch")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

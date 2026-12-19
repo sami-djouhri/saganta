@@ -210,3 +210,30 @@ def test_abgleich_schickt_einen_wachsenden_stand(kal, client, kopf):
     assert len(staende) >= 2
     assert all(isinstance(s, int) for s in staende)
     assert staende == sorted(staende) and staende[0] < staende[-1]
+
+
+def test_alter_erfolg_loescht_den_merker_eines_neueren_fehlers_nicht(monkeypatch):
+    from app import abgleich
+    from app.auth import Me
+    from app.db import SessionLocal
+
+    me = Me(sub="nutzer-eins", email="nutzer-eins@example.invalid")
+    # Der alte Lauf nimmt seinen Stand, dann scheitert ein neuerer, dann kommt
+    # der alte erst an.
+    staende = iter([100, 200])
+    monkeypatch.setattr(abgleich.time, "time_ns", lambda: next(staende))
+    with SessionLocal() as db:
+        alt = Me(sub=me.sub, email=me.email)
+
+        def aufruf_alt(m, methode, pfad, json=None):
+            # Waehrend der alte Lauf unterwegs ist, scheitert der neuere.
+            monkeypatch.setattr(kalender, "aufruf", aufruf_weg)
+            with SessionLocal() as db2:
+                assert abgleich.abgleichen(db2, me) is False
+
+        def aufruf_weg(*a, **k):
+            raise kalender.KalenderNichtErreichbar("weg")
+
+        monkeypatch.setattr(kalender, "aufruf", aufruf_alt)
+        assert abgleich.abgleichen(db, alt) is True
+        assert abgleich.offen(db, me.sub) is True

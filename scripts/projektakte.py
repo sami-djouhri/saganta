@@ -129,6 +129,11 @@ def akte_zeigen(a: dict) -> None:
         g = b["gesamt"]
         print(f"\n## Budget\n  Budget {euro(g['budget_cent'])}, ausgegeben {euro(g['ausgaben_cent'])}, "
               f"Rest {euro(g['rest_cent'])}")
+    if b.get("lehrgeld"):
+        t = b["lehrgeld"]
+        print(f"\n## Lehrgeld-Topf\n  Stand {euro(t['stand_cent'])} (zugeteilt {euro(t['zufluss_cent'])}, "
+              f"ausgegeben {euro(t['abfluss_cent'])}, {t['anteil_bp'] / 100:g} % aus {t['monate']} Monaten "
+              f"bis {t['bis_monat'] or '-'})")
     if a["notizen"]:
         je_n: dict[str, int] = {}
         for n in a["notizen"]:

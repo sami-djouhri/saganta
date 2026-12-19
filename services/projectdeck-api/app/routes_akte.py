@@ -267,6 +267,9 @@ def akte(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -
         stand = nachbarn.budget_stand(me, p.slug)
         if stand:
             budget["letzte"] = stand.get("letzte") or []
+            # Nur an Lehrgeld-Projekten (finanzen `app/lehrgeld.py`): der Topf.
+            if stand.get("lehrgeld"):
+                budget["lehrgeld"] = stand["lehrgeld"]
 
     # Notizen der Projekte selbst (am Slug).
     notiz_je_projekt = nachbarn.notizen_zu(me, "projekt", slugs)

@@ -101,6 +101,19 @@ const NUR_DOWNLOAD: AppDownload[] = [
     web: '',
     plattformen: ['android'],
   },
+  {
+    // Eigenes Spiel (Godot, Repo games/spaceclone), keine Web-App und deshalb
+    // nicht in apps.ts. Die PC-Fassungen liegen im Gitea-Release des Repos,
+    // die Ablage hier gibt nur APKs und Arch-Pakete heraus.
+    id: 'spaceclone',
+    release: 'spaceclone',
+    name: 'Spaceclone',
+    description:
+      'Raketen aus Teilen bauen, starten, Stufen abwerfen und in die Umlaufbahn um Aurel fliegen. Läuft ganz ohne Netz.',
+    icon: 'rocket',
+    web: '',
+    plattformen: ['android'],
+  },
 ];
 
 /**

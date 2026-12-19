@@ -55,6 +55,7 @@ _NACHZUZIEHEN: dict[str, list[tuple[str, str]]] = {
         ("turnus_tage", "INTEGER"),
         ("weitere_projekte", "JSON"),
         ("anlege_schluessel", "VARCHAR(64)"),
+        ("revision", "INTEGER"),
     ],
     "listen": [
         ("vertraulich", "BOOLEAN NOT NULL DEFAULT 0"),

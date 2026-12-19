@@ -45,7 +45,7 @@ from . import sprechtext as st
 log = structlog.get_logger()
 BERLIN = ZoneInfo("Europe/Berlin")
 
-WORTE_JE_SEKUNDE = 2.4
+WORTE_JE_SEKUNDE = 2.0
 MELDUNG_WORTE_SCHAETZUNG = 30
 
 _TAGESTYP_SATZ = {
@@ -70,8 +70,9 @@ _GRAVIEREND_MAX = 1
 PLAETZE = _GRAVIEREND_MAX + sum(_GRUPPE_MAX.values())
 _THEMA_MAX = 2
 _DOPPELUNG_AB = 0.30
-_WIEDERHOLUNG_TAGE = 3
-_GLEICHES_THEMA_TAGE = 0.76
+_RUECKFALL_REGEL = {"frisch_tage": 1.0, "sperrfrist_tage": 3, "thema_aehnlich_ab": 0.76}
+_REGEL_GUELTIG_S = 900
+_regel_stand: dict = {"zeit": 0.0, "werte": None}
 _GLEICHES_THEMA_HEUTE = 0.68
 # Eine lokale Wettermeldung sagt, was Warnung und Wetter schon sagen.
 _LOKAL_WETTER = re.compile(r"wetter|unwetter|warnung|glätte|glaette|frost|sturm|gewitter", re.I)
@@ -129,12 +130,43 @@ def _utc(t: datetime | None) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def briefing_regel() -> dict:
+    """Regel `briefing` aus der Engine, 15 min zwischengespeichert, sonst Rueckfall.
+
+    Nur Zahlen mit plausiblem Bereich werden uebernommen; ein Feld, das fehlt
+    oder unsinnig ist, behaelt den Rueckfallwert (eine leere Antwort darf das
+    Briefing nicht auf 0 Tage Frische stellen)."""
+    jetzt = time.monotonic()
+    if _regel_stand["werte"] is not None and jetzt - _regel_stand["zeit"] < _REGEL_GUELTIG_S:
+        return _regel_stand["werte"]
+    werte = dict(_RUECKFALL_REGEL)
+    try:
+        with httpx.Client(timeout=5.0) as c:
+            r = c.get(f"{settings.nachrichten_url}/api/regeln")
+        r.raise_for_status()
+        roh = (r.json().get("konsumenten") or {}).get("briefing") or {}
+        grenzen = {"frisch_tage": (0.25, 14), "sperrfrist_tage": (0, 30), "thema_aehnlich_ab": (0.5, 0.99)}
+        for feld, (lo, hi) in grenzen.items():
+            v = roh.get(feld)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi:
+                werte[feld] = v
+            else:
+                log.warning("briefing.regel.feld", feld=feld, wert=str(v)[:40])
+    except Exception as exc:
+        log.warning("briefing.regel.error", error=str(exc)[:160])
+        # Kurz merken, damit ein Ausfall nicht jeden Aufruf 5 s kostet.
+        _regel_stand.update(zeit=jetzt - _REGEL_GUELTIG_S + 60, werte=werte)
+        return werte
+    _regel_stand.update(zeit=jetzt, werte=werte)
+    return werte
+
+
 def schon_gesendet(db: Session, sub: str, tag: date) -> tuple[set[int], list[tuple[float, ...]]]:
     """(Story-IDs, Zentroide) der Meldungen dieses Kontos aus den letzten Tagen."""
     ids: set[int] = set()
     for ub in db.query(UserBriefing).filter(
             UserBriefing.sub == sub,
-            UserBriefing.briefing_date >= tag - timedelta(days=_WIEDERHOLUNG_TAGE),
+            UserBriefing.briefing_date >= tag - timedelta(days=int(briefing_regel()["sperrfrist_tage"])),
             UserBriefing.briefing_date < tag).all():
         inhalt = ub.content or {}
         for a in inhalt.get("abschnitte") or []:
@@ -164,7 +196,8 @@ _NUR_APP = frozenset(k for k, (_, app, briefing) in lt.THEMEN.items() if app and
 def kandidaten(db: Session, sub: str, jetzt: datetime, themen_an: set[str],
                gewichte: dict[str, float]) -> list[Kandidat]:
     jetzt_utc = jetzt.astimezone(timezone.utc)
-    seit = jetzt_utc - timedelta(hours=settings.briefing_fenster_stunden)
+    regel = briefing_regel()
+    seit = jetzt_utc - timedelta(days=regel["frisch_tage"])
     stories = db.query(EngineStory).filter(EngineStory.zuletzt >= seit).all()
     if not stories:
         return []
@@ -182,7 +215,7 @@ def kandidaten(db: Session, sub: str, jetzt: datetime, themen_an: set[str],
         if s.id in gesendet:
             continue
         vektor = vektor_von(s.zentroid)
-        if any(_aehnlich(vektor, v) >= _GLEICHES_THEMA_TAGE for v in gesendet_vektoren):
+        if any(_aehnlich(vektor, v) >= regel["thema_aehnlich_ab"] for v in gesendet_vektoren):
             continue
         themen: set[str] = set()
         wohnort = None
@@ -418,6 +451,17 @@ def tag_saetze(day: dict | None, ab: datetime) -> list[str]:
 
 # ── Erzeugen ──────────────────────────────────────────────────────────
 
+def meldungsbudget(minuten: int, fest_worte: int) -> tuple[float, int]:
+    """(Worte fuer Meldungen, hoechstens so viele Meldungen) bei `minuten` Laenge.
+
+    `fest_worte` sind Begruessung, Warnung, Wetter, Dein Tag und Schluss. Drei
+    Meldungen gibt es immer, auch wenn der Tag voll ist.
+    """
+    budget = max(0.0, minuten * 60 * WORTE_JE_SEKUNDE - fest_worte)
+    return budget, min(PLAETZE, max(3, int(budget // MELDUNG_WORTE_SCHAETZUNG)))
+
+
+
 def audio_pfad(sub: str, tag: date, nr: int) -> Path:
     return Path(settings.audio_dir) / sub / "abschnitte" / tag.isoformat() / f"{nr:02d}.wav"
 
@@ -460,8 +504,7 @@ def erzeuge(db: Session, sub: str, tag: date, start: datetime, jetzt: datetime |
         abschnitte.append({"art": "tag", "text": tag_text})
 
     fest = sum(st.wortzahl(a["text"]) for a in abschnitte) + 8
-    budget = max(0, minuten * 60 * WORTE_JE_SEKUNDE - fest)
-    meldungen_max = min(PLAETZE, max(3, int(budget // MELDUNG_WORTE_SCHAETZUNG)))
+    budget, meldungen_max = meldungsbudget(minuten, fest)
     kands = kandidaten(db, sub, jetzt, themen_an, gewichte)
     gewaehlt = auswahl(kands, meldungen_max)
     stat.update(kandidaten=len(kands), gewaehlt=len(gewaehlt), meldungen_max=meldungen_max)

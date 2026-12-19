@@ -111,6 +111,14 @@ class TestAkte(unittest.TestCase):
         self.assertEqual([k["projekt"] for k in a["kontakte"]], [tresor["slug"]])
         self.assertEqual(a["budget"]["gesamt"]["ausgaben_cent"], 3500)
         self.assertEqual(a["budget"]["gesamt"]["budget_cent"], 10000)
+        self.assertNotIn("lehrgeld", a["budget"])
+        topf = {"stand_cent": 1200, "zufluss_cent": 1500, "abfluss_cent": 300}
+        nachbarn.budget_stand = lambda me, slug: {"letzte": [], "lehrgeld": topf}
+        try:
+            mit = client.get(f"/api/projects/{medien['id']}/akte").json()
+        finally:
+            nachbarn.budget_stand = lambda me, slug: {"letzte": []}
+        self.assertEqual(mit["budget"]["lehrgeld"], topf)
         kacheln = {k["slug"]: k for k in a["kinder"]}
         self.assertEqual(set(kacheln), {jelly["slug"], tresor["slug"]})
         self.assertEqual(kacheln[jelly["slug"]]["offen"], 2)  # eigene + geteilte

@@ -14,7 +14,7 @@ import unittest
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
-from app.services.briefing_assembly import _clean_narration, _ohne_gedankenstrich  # noqa: E402
+from app.services.briefing_assembly import _ohne_gedankenstrich  # noqa: E402
 
 LANG = chr(0x2014)   # em dash
 KURZ = chr(0x2013)   # en dash
@@ -51,18 +51,6 @@ class TestOhneGedankenstrich(unittest.TestCase):
     def test_minuszeichen_in_temperatur_bleibt(self):
         satz = "Nachts -3 bis 0 Grad."
         self.assertEqual(_ohne_gedankenstrich(satz), satz)
-
-
-class TestCleanNarration(unittest.TestCase):
-    def test_ganzer_text_bleibt_strichfrei(self):
-        roh = (
-            f"Guten Morgen. Hier ist dein Briefing {LANG} kurz und knapp.\n"
-            f"- Erste Meldung {KURZ} mit Nachtrag.\n"
-        )
-        sauber = _clean_narration(roh)
-        self.assertNotIn(LANG, sauber)
-        self.assertNotIn(KURZ, sauber)
-        self.assertIn("Erste Meldung, mit Nachtrag.", sauber)
 
 
 if __name__ == "__main__":

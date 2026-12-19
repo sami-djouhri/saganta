@@ -25,8 +25,8 @@ dort der Gewohnheits-Planer samt Benachrichtigung haengt.
 from datetime import date, datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, Text, event
+from sqlalchemy.orm import Mapped, mapped_column, object_session
 
 from .db import Base
 
@@ -131,6 +131,18 @@ class Aufgabe(Base):
     geaendert_am: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=jetzt, onupdate=jetzt
     )
+    #: Zaehlt jede Aenderung ueber das ORM (``_revision_hochzaehlen``). 0 heisst
+    #: unberuehrt seit dem Anlegen; daran haengt das Zuruecknehmen einer
+    #: Folgeaufgabe. NULL = Zeile von vor der Spalte (dann gilt die Zeitregel).
+    revision: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
+
+
+@event.listens_for(Aufgabe, "before_update")
+def _revision_hochzaehlen(_mapper, _verbindung, ziel: Aufgabe) -> None:
+    # before_update kommt auch fuer Zeilen ohne echte Aenderung.
+    sitzung = object_session(ziel)
+    if sitzung is not None and sitzung.is_modified(ziel, include_collections=False):
+        ziel.revision = (ziel.revision or 0) + 1
 
 
 class Liste(Base):

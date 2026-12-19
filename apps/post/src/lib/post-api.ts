@@ -467,17 +467,24 @@ export async function snoozeLetter(
 // Datei-Streams laufen als Proxy über den BFF (briefkasten ist nur intern erreichbar).
 // range wird durchgereicht: briefkasten (Starlette FileResponse) beantwortet Range
 // nativ mit 206 → Inline-PDF-Viewer/Seek funktionieren im Browser.
+/**
+ * Datei eines Briefs, ungeprueft: der Status kommt so zurueck, wie der
+ * Briefkasten ihn sendet (200, 206, 404, 416 ...). Nicht ueber
+ * `briefkastenFetch`, das wirft bei jedem Nicht-2xx, und der Proxy machte aus
+ * einem 416 oder 404 dann ein 502. Ein Wurf heisst hier nur noch: kein Transport.
+ */
 export function fetchLetterFile(
   fetcher: typeof fetch,
   letterId: number,
   fileId: number,
   range?: string,
 ): Promise<Response> {
-  return briefkastenFetch(
-    `/api/internal/letters/${letterId}/files/${fileId}`,
-    fetcher,
-    range ? { headers: { Range: range } } : {},
-  );
+  const base = env.BRIEFKASTEN_BASE_URL;
+  const token = env.BRIEFKASTEN_INTERNAL_TOKEN;
+  if (!base || !token) return Promise.reject(new Error('briefkasten nicht konfiguriert'));
+  return fetcher(`${base.replace(/\/$/, '')}/api/internal/letters/${letterId}/files/${fileId}`, {
+    headers: { Authorization: `Bearer ${token}`, ...(range ? { Range: range } : {}) },
+  });
 }
 
 // ---------------------------------------------------------------------------

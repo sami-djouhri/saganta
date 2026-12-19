@@ -26,6 +26,7 @@ PLAN = loeschen.Plan(
     dienst="projectdeck",
     schritte=(
         loeschen.eigene("weekly_focus", spalte="owner", warum="Wochenfokus"),
+        loeschen.eigene("slugs_vergeben", spalte="owner", warum="Reservierte Slugs geloeschter Projekte"),
         loeschen.eigene(
             "projects",
             spalte="owner",

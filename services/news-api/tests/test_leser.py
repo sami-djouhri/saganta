@@ -126,6 +126,21 @@ class TestZustand(Basis):
         self.assertAlmostEqual(g["thema:allgemein"], 0.15 + 0.02)
         self.assertTrue(all(a["gelesen"] for a in self.artikel()["artikel"]))
 
+    def test_story_daumen_nach_wechsel_des_hauptartikels(self):
+        """Entfernen nimmt den Daumen am frueheren Hauptartikel zurueck, neu setzen zaehlt einmal."""
+        from app.models import FeedItem
+
+        self.pool(_artikel(1, story_id=7, grundwert=50), _artikel(2, story_id=7, grundwert=30))
+        rl.story_zustand(7, rl.ZustandPatch(daumen=1), me=A, db=self.db)
+        self.db.query(FeedItem).filter(FeedItem.engine_id == 2).update({"grundwert": 60})
+        self.db.commit()
+        rl.story_zustand(7, rl.ZustandPatch(daumen=0), me=A, db=self.db)
+        g = rl.profil_lesen(me=A, db=self.db)["gewichte"]
+        self.assertAlmostEqual(g.get("thema:allgemein", 0.0), 0.0)
+        rl.story_zustand(7, rl.ZustandPatch(daumen=1), me=A, db=self.db)
+        g = rl.profil_lesen(me=A, db=self.db)["gewichte"]
+        self.assertAlmostEqual(g["thema:allgemein"], 0.15)
+
     def test_gemerktes_bleibt_ueber_das_fenster_hinaus(self):
         """Befund 2026-12-12: die App fragt die Merkliste mit 7 Tagen ab,
         und das Fenster schnitt aeltere gemerkte Artikel vor dem Filter ab."""
@@ -163,3 +178,35 @@ class TestZustand(Basis):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVolltext(Basis):
+    """`/api/leser/artikel/{id}/volltext` reicht den Volltext der Engine durch."""
+
+    def _engine(self, status, daten=None):
+        from unittest import mock
+        antwort = mock.Mock(status_code=status)
+        antwort.json.return_value = daten or {}
+        client = mock.MagicMock()
+        client.__enter__.return_value.get.return_value = antwort
+        return mock.patch.object(rl.httpx, "Client", return_value=client)
+
+    def test_bekannter_artikel_mit_volltext(self):
+        self.pool(_artikel(501))
+        with self._engine(200, {"volltext": "Ganzer Text.", "url": "https://example.invalid/501"}):
+            r = rl.artikel_volltext(501, me=A, db=self.db)
+        self.assertEqual(r["volltext"], "Ganzer Text.")
+
+    def test_engine_ohne_volltext_ist_404(self):
+        self.pool(_artikel(502))
+        with self._engine(404):
+            with self.assertRaises(HTTPException) as e:
+                rl.artikel_volltext(502, me=A, db=self.db)
+        self.assertEqual(e.exception.status_code, 404)
+
+    def test_gegenprobe_fremder_artikel_fragt_die_engine_nicht(self):
+        with self._engine(200, {"volltext": "x"}) as client:
+            with self.assertRaises(HTTPException) as e:
+                rl.artikel_volltext(999, me=A, db=self.db)
+        self.assertEqual(e.exception.status_code, 404)
+        client.assert_not_called()

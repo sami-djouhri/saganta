@@ -71,6 +71,39 @@ class KontoSelbstTest(unittest.TestCase):
         self.c.patch("/api/me/koerper", headers=_kopf("a"), json={"gewicht_kg": 70})
         self.assertIsNone(self.c.get("/api/me/koerper", headers=_kopf("b")).json()["gewicht_kg"])
 
+    def test_bedingtes_patch_mit_etag(self):
+        """If-Match mit dem Stand aus dem GET: passt er nicht mehr, hat jemand
+        dazwischen geschrieben, und der aeltere Schreiber bekommt 412 statt den
+        neueren Wert zu ueberschreiben."""
+        leer = self.c.get("/api/me/koerper", headers=_kopf("a"))
+        etag_leer = leer.headers["ETag"]
+        r = self.c.patch("/api/me/koerper", headers={**_kopf("a"), "If-Match": etag_leer},
+                         json={"gewicht_kg": 80})
+        self.assertEqual(r.status_code, 200)
+        etag_alt = r.headers["ETag"]
+        self.assertNotEqual(etag_alt, etag_leer)
+        self.assertEqual(self.c.get("/api/me/koerper", headers=_kopf("a")).headers["ETag"], etag_alt)
+        # parallel schreibt jemand anderes (ohne Bedingung, wie bisher)
+        self.c.patch("/api/me/koerper", headers=_kopf("a"), json={"gewicht_kg": 83})
+        r = self.c.patch("/api/me/koerper", headers={**_kopf("a"), "If-Match": etag_alt},
+                         json={"gewicht_kg": 81})
+        self.assertEqual(r.status_code, 412)
+        self.assertEqual(self.c.get("/api/me/koerper", headers=_kopf("a")).json()["gewicht_kg"], 83)
+        # leerer Stand gilt nicht mehr, sobald eine Zeile existiert
+        r = self.c.patch("/api/me/koerper", headers={**_kopf("a"), "If-Match": etag_leer},
+                         json={"gewicht_kg": 81})
+        self.assertEqual(r.status_code, 412)
+        # mit dem aktuellen Stand klappt es, und nur das genannte Feld aendert sich
+        self.c.patch("/api/me/koerper", headers=_kopf("a"), json={"groesse_cm": 180})
+        g = self.c.get("/api/me/koerper", headers=_kopf("a"))
+        r = self.c.patch("/api/me/koerper", headers={**_kopf("a"), "If-Match": g.headers["ETag"]},
+                         json={"gewicht_kg": 84})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.json()["gewicht_kg"], r.json()["groesse_cm"]), (84, 180))
+        self.assertNotEqual(r.headers["ETag"], g.headers["ETag"])
+        self.assertEqual(self.c.get("/api/me/koerper", headers=_kopf("a")).headers["ETag"],
+                         r.headers["ETag"])
+
     def test_unsinn_abgewiesen(self):
         r = self.c.patch("/api/me/koerper", headers=_kopf("a"), json={"geschlecht": "x"})
         self.assertEqual(r.status_code, 422)

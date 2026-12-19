@@ -50,7 +50,7 @@ for dienst in "${ZIELE[@]}"; do
     schluessel="$(docker inspect "saganta-$dienst" \
       --format '{{index .Config.Labels "com.docker.compose.service"}}' 2>/dev/null)"
     # Bau auf app-offload (113 C1b); `compose` baut und laedt nur, startet nichts.
-    python3 interne Notiz compose "${schluessel:-$dienst}" --dir "$WURZEL/infra" \
+    python3 offload.py compose "${schluessel:-$dienst}" --dir "$WURZEL/infra" \
         -f docker-compose.yml -f docker-compose.override.lan.yml >/dev/null 2>&1 \
       || { echo "   Bau fehlgeschlagen"; BERICHT+=("$dienst  --  Bau fehlgeschlagen"); GESAMT_FEHLER=1; continue; }
   fi

@@ -141,9 +141,6 @@ class Settings(BaseSettings):
     # Gesamtfrist fuer alle Modellaufrufe eines Briefings; danach Textvorlage.
     briefing_modell_frist_s: float = 1200.0
     briefing_minuten: int = 2
-    # Wie viele Stunden zurueck eine Story fuer das Briefing frisch ist.
-    briefing_fenster_stunden: int = 24
-    # Startzeit fuer den Lautsprecher: Aufstehzeit plus diese Minuten.
     briefing_nach_aufstehen_min: int = 15
     briefing_push_rueckfall_min: int = 30
     # Welches Konto der Lautsprecher spielt. Leer: das einzige aktive Profil mit

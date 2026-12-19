@@ -8,25 +8,12 @@ Jede Gruppe hat eine Gegenprobe.
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest import mock
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
 from app import briefing_sched  # noqa: E402
 from app.services import briefing_assembly as ba  # noqa: E402
 
-INHALT = {
-    "date": "2026-11-15",
-    "spoken_text": "Guten Morgen. Hier ist dein Briefing.",
-    "top_items": [{"title": "KI hat Windpark in unter zwei Stunden von Stromnetz getrennt",
-                   "summary": "Ein KI-System hat einen Windpark vom Netz getrennt.",
-                   "source": "heise online"}],
-    "sections": [],
-}
-# Nur Wörter aus Titel und Kurztext, sonst verwirft `erfundener_anteil` die
-# Fassung (zu Recht) und der Test prüft die Erfindungsprüfung statt des Wegs.
-MODELLTEXT = ("KI hat Windpark in unter zwei Stunden von Stromnetz getrennt. "
-              "Ein KI-System hat einen Windpark vom Netz getrennt.")
 
 
 class TestTextvorlage(unittest.TestCase):
@@ -75,37 +62,6 @@ class TestThemenbremse(unittest.TestCase):
                  "KI hat Windpark in unter zwei Stunden von Stromnetz getrennt",
                  "Trauerfeier - Angehörige nehmen Abschied von Aiwanger"]
         self.assertEqual(self._auswahl(titel), titel)
-
-
-class TestAusweichmodell(unittest.TestCase):
-    def test_gateway_stumm_wartet_nicht_auf_den_chat(self):
-        with mock.patch.object(ba.llm_client, "gateway_lebt", return_value=False), \
-             mock.patch.object(ba.llm_client, "chat") as chat:
-            text, herkunft = ba.spoken_narration(INHALT)
-        self.assertEqual(herkunft, "deterministisch_llm_stumm")
-        self.assertEqual(text, INHALT["spoken_text"])
-        chat.assert_not_called()
-
-    def test_hauptmodell_stumm_ausweichmodell_spricht(self):
-        with mock.patch.object(ba.llm_client, "gateway_lebt", return_value=True), \
-             mock.patch.object(ba.llm_client, "chat", side_effect=[None, MODELLTEXT]) as chat:
-            text, herkunft = ba.spoken_narration(INHALT)
-        self.assertEqual(herkunft, "llm_ausweich")
-        self.assertIn("Windpark", text)
-        self.assertEqual(chat.call_args_list[1].kwargs["model"], ba.settings.llm_model_ausweich)
-
-    def test_gegenprobe_hauptmodell_spricht_kein_zweiter_aufruf(self):
-        with mock.patch.object(ba.llm_client, "gateway_lebt", return_value=True), \
-             mock.patch.object(ba.llm_client, "chat", return_value=MODELLTEXT) as chat:
-            _text, herkunft = ba.spoken_narration(INHALT)
-        self.assertEqual(herkunft, "llm")
-        self.assertEqual(chat.call_count, 1)
-
-    def test_beide_stumm(self):
-        with mock.patch.object(ba.llm_client, "gateway_lebt", return_value=True), \
-             mock.patch.object(ba.llm_client, "chat", return_value=None):
-            _text, herkunft = ba.spoken_narration(INHALT)
-        self.assertEqual(herkunft, "deterministisch_llm_stumm")
 
 
 class TestNachholen(unittest.TestCase):

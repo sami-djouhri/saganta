@@ -703,8 +703,16 @@ def stand_wiederherstellen(
     stand_ablegen(db, notiz, erzwingen=True)
     if chiffre is not None:
         # Strenger gewinnt: ein privater Stand macht die Notiz wieder privat.
+        tresor = tresor_von(db, me.sub)
+        if tresor is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Noch kein Notiz-Tresor eingerichtet")
+        war_offen = not notiz.privat
         notiz.titel, notiz.inhalt, notiz.tags = "", "", ""
         notiz.chiffre, notiz.privat = chiffre, True
+        if war_offen:
+            # Wie beim Privatstellen per PATCH: der eben abgelegte Klartext-Stand
+            # und offene Freigaben duerfen nicht offen zurueckbleiben.
+            reste_versiegeln(db, notiz, tresor.einwurf_pub)
     else:
         notiz.titel, notiz.inhalt, notiz.tags = titel, inhalt, tags
         if notiz.privat:

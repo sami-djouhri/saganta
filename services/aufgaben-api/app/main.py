@@ -18,6 +18,7 @@ from .db import Base, engine, get_db, init_db
 from . import morgenplan
 from .konto import PLAN as LOESCHPLAN
 from .belegung import fristen_alle_melden
+from .lesezugang import router as lesezugang_router
 from .routes import papierkorb_bereinigen, router
 
 konto_router = loesch_mechanik.baue_router(LOESCHPLAN, Base.metadata, get_db, verify_jwt)
@@ -88,3 +89,4 @@ def health_ready() -> JSONResponse:
 
 app.include_router(router, prefix="/api", tags=["aufgaben"])
 app.include_router(konto_router, prefix="/api/konto", tags=["konto"])
+app.include_router(lesezugang_router, prefix="/intern", tags=["intern"])

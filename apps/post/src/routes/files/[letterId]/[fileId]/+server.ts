@@ -14,6 +14,18 @@ export const GET: RequestHandler = async ({ locals, params, request, fetch }) =>
   const range = request.headers.get('range') ?? undefined;
   const upstream = await fetchLetterFile(fetch, letterId, fileId, range).catch(() => null);
   if (!upstream) throw error(502, 'briefkasten nicht erreichbar');
+  if (upstream.status === 404) throw error(404, 'not found');
+  if (upstream.status === 416) {
+    // Bereich ausserhalb der Datei: 416 mit `Content-Range: bytes */<groesse>`,
+    // damit der Browser neu ansetzt, statt einen Serverfehler zu zeigen.
+    const kopf = new Headers();
+    const cr = upstream.headers.get('content-range');
+    if (cr) kopf.set('content-range', cr);
+    return new Response(null, { status: 416, headers: kopf });
+  }
+  if (upstream.status !== 200 && upstream.status !== 206) {
+    throw error(502, `briefkasten ${upstream.status}`);
+  }
 
   // Content-Length/Accept-Ranges/Content-Range weiterreichen, damit der Browser
   // Fortschritt anzeigt und Range/Seek (206) funktioniert.

@@ -79,6 +79,17 @@ def test_wieder_offen_laesst_eine_bearbeitete_runde_stehen(client, kopf, monkeyp
     assert [x["id"] for x in _offen(client, kopf)] == [folge["id"]]
 
 
+def test_sofort_bearbeitete_runde_bleibt_beim_wieder_offen(client, kopf):
+    """Binnen zwei Sekunden ueber die API bearbeitet: zaehlt trotzdem als bearbeitet."""
+    a = _neu(client, kopf, turnus_tage=7)
+    client.post(f"/api/aufgaben/{a['id']}/erledigt", headers=kopf)
+    [folge] = _offen(client, kopf)
+    r = client.put(f"/api/aufgaben/{folge['id']}", json={"notiz": "Fugen mit Essig"}, headers=kopf)
+    assert r.status_code == 200, r.text
+    client.post(f"/api/aufgaben/{a['id']}/offen", headers=kopf)
+    assert {x["id"] for x in _offen(client, kopf)} == {a["id"], folge["id"]}
+
+
 def test_turnus_aendern_und_leeren(client, kopf):
     a = _neu(client, kopf)
     b = client.put(f"/api/aufgaben/{a['id']}", json={"turnus_tage": 30}, headers=kopf).json()

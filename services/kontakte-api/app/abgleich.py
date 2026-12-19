@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from . import kalender
@@ -41,18 +41,24 @@ def abgleichen(db: Session, me: Me) -> bool:
         kalender.aufruf(me, "PUT", "/api/contacts/abgleich", json={"eintraege": zeilen, "stand": stand})
     except Exception as exc:  # Netz, 5xx und 4xx: alles heisst "nicht angekommen"
         fehler = str(exc)[:300]
-        merker = db.get(AbgleichOffen, me.sub)
+        merker = db.get(AbgleichOffen, me.sub, populate_existing=True)
         if merker is None:
-            db.add(AbgleichOffen(owner_sub=me.sub, email=me.email or "", fehler=fehler))
+            db.add(AbgleichOffen(owner_sub=me.sub, email=me.email or "", fehler=fehler, stand=stand))
         else:
             merker.fehler = fehler
+            merker.stand = max(merker.stand or 0, stand)
         db.commit()
         log.warning("kontakte.abgleich_fehlgeschlagen", fehler=fehler, zeilen=len(zeilen))
         return False
-    merker = db.get(AbgleichOffen, me.sub)
-    if merker is not None:
-        db.delete(merker)
-        db.commit()
+    # Nur bis zum bestaetigten Stand loeschen: ist inzwischen ein neuerer
+    # Versuch gescheitert (groesserer ``stand``), bleibt sein Merker stehen.
+    db.execute(
+        delete(AbgleichOffen).where(
+            AbgleichOffen.owner_sub == me.sub,
+            or_(AbgleichOffen.stand.is_(None), AbgleichOffen.stand <= stand),
+        )
+    )
+    db.commit()
     log.info("kontakte.abgleich", zeilen=len(zeilen))
     return True
 

@@ -7,6 +7,7 @@ vorgelesen, die DWD-Warnung ein zweites Mal als Lokalmeldung.
 import base64
 import io
 import os
+import time
 import unittest
 import wave
 from array import array
@@ -61,9 +62,12 @@ class Basis(unittest.TestCase):
         Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
         self.db = SessionLocal()
+        # Kein Netz im Test: die Engine-Regel steht auf dem Rueckfall.
+        ab._regel_stand.update(zeit=time.monotonic(), werte=dict(ab._RUECKFALL_REGEL))
 
     def tearDown(self):
         self.db.close()
+        ab._regel_stand.update(zeit=0.0, werte=None)
 
     def pool(self, artikel, stories):
         uebernehmen(self.db, {"artikel": artikel, "stories": stories, "gesamt": len(artikel)}, {})
@@ -178,6 +182,46 @@ def _wav(n=2400):
     return out.getvalue()
 
 
+class TestRegelAusDerEngine(unittest.TestCase):
+    """Frische, Sperrfrist und Schwelle kommen aus GET /api/regeln der Engine."""
+
+    def setUp(self):
+        ab._regel_stand.update(zeit=0.0, werte=None)
+
+    def tearDown(self):
+        ab._regel_stand.update(zeit=0.0, werte=None)
+
+    def _antwort(self, briefing, status=200):
+        a = mock.Mock(status_code=status)
+        a.json.return_value = {"konsumenten": {"briefing": briefing}}
+        a.raise_for_status.side_effect = None if status == 200 else RuntimeError(status)
+        c = mock.MagicMock()
+        c.__enter__.return_value.get.return_value = a
+        return mock.patch.object(ab.httpx, "Client", return_value=c)
+
+    def test_werte_der_engine(self):
+        with self._antwort({"frisch_tage": 2.0, "sperrfrist_tage": 5, "thema_aehnlich_ab": 0.8}):
+            r = ab.briefing_regel()
+        self.assertEqual((r["frisch_tage"], r["sperrfrist_tage"], r["thema_aehnlich_ab"]), (2.0, 5, 0.8))
+
+    def test_unsinn_behaelt_rueckfall(self):
+        with self._antwort({"frisch_tage": 0, "sperrfrist_tage": "drei", "thema_aehnlich_ab": True}):
+            r = ab.briefing_regel()
+        self.assertEqual(r, ab._RUECKFALL_REGEL)
+
+    def test_engine_weg_rueckfall_und_kurz_gemerkt(self):
+        with mock.patch.object(ab.httpx, "Client", side_effect=OSError("weg")) as c:
+            self.assertEqual(ab.briefing_regel(), ab._RUECKFALL_REGEL)
+            ab.briefing_regel()
+        self.assertEqual(c.call_count, 1)
+
+    def test_zwischenspeicher(self):
+        with self._antwort({"frisch_tage": 1.5, "sperrfrist_tage": 3, "thema_aehnlich_ab": 0.76}) as c:
+            ab.briefing_regel()
+            ab.briefing_regel()
+        self.assertEqual(c.call_count, 1)
+
+
 class TestErzeugen(Basis):
     def test_reihenfolge_und_text(self):
         self.pool([_artikel(1, "Regierung einigt sich auf Rentenpaket", 30, grundwert=60)],
@@ -249,6 +293,40 @@ class TestPushUndGehoert(Basis):
         self.assertFalse(bs.rueckfall_push_faellig(ub.content, start + timedelta(hours=2)))
 
 
+class TestAppWege(Basis):
+    """Ton je Abschnitt und „gehoert“ aus der App, je angemeldetem Konto."""
+
+    _briefing = TestPushUndGehoert._briefing
+
+    def test_gehoert_aus_der_app_wie_am_lautsprecher(self):
+        from fastapi import HTTPException
+        from app import routes_briefing as rb
+        from app.auth import Me
+        start = datetime.now(BERLIN)
+        self._briefing(start, [{"nr": 1, "art": "begruessung"}])
+        self.assertEqual(rb.post_abschnitt_gehoert(rb.AbschnittGehoert(datum=start.date(), nr=1),
+                                                    me=Me(sub=SUB), db=self.db), {"ok": True})
+        with self.assertRaises(HTTPException):
+            rb.post_abschnitt_gehoert(rb.AbschnittGehoert(datum=start.date(), nr=1),
+                                      me=Me(sub="anderes-konto"), db=self.db)
+
+    def test_ton_nur_aus_dem_eigenen_ordner(self):
+        import tempfile
+        from fastapi import HTTPException
+        from app import routes_briefing as rb
+        from app.auth import Me
+        tag = date(2031, 1, 2)
+        with tempfile.TemporaryDirectory() as ordner, \
+                mock.patch.object(ab.settings, "audio_dir", ordner):
+            pfad = ab.audio_pfad(SUB, tag, 1)
+            pfad.parent.mkdir(parents=True)
+            pfad.write_bytes(b"RIFF")
+            self.assertEqual(str(rb.get_abschnitt_ton(tag, 1, me=Me(sub=SUB)).path), str(pfad))
+            for sub, nr in ((SUB, 2), ("anderes-konto", 1), (SUB, -1)):
+                with self.assertRaises(HTTPException):
+                    rb.get_abschnitt_ton(tag, nr, me=Me(sub=sub))
+
+
 class TestNurVomWirt(unittest.TestCase):
     def test_wirt_ja_reverse_proxy_und_lan_nein(self):
         self.assertTrue(rs.vom_wirt("127.0.0.1"))
@@ -273,3 +351,21 @@ class TestSprechtext(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLaenge(unittest.TestCase):
+    """Die Planung muss mit dem gemessenen Sprechtempo in die Minuten passen."""
+
+    def test_voller_tag_bleibt_in_zwei_minuten(self):
+        # 70 feste Worte (Begruessung, Wetter, drei Termine, Schluss)
+        budget, anzahl = ab.meldungsbudget(2, 70)
+        self.assertLessEqual((budget + 70) / 2.0, 120.0)
+        self.assertEqual(anzahl, 5)
+
+    def test_ohne_termine_alle_plaetze(self):
+        _budget, anzahl = ab.meldungsbudget(2, 30)
+        self.assertEqual(anzahl, ab.PLAETZE)
+
+    def test_gegenprobe_mindestens_drei_meldungen(self):
+        budget, anzahl = ab.meldungsbudget(1, 200)
+        self.assertEqual((budget, anzahl), (0.0, 3))

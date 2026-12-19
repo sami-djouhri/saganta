@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
+import httpx
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -24,10 +26,12 @@ from sqlalchemy.orm import Session
 
 from . import leser_themen as lt
 from .auth import CurrentUser, Me
+from .config import settings
 from .db import get_db
 from .models import EngineStory, FeedItem, FeedSource, LeserProfil, UserItemState
 
 router = APIRouter()
+_log = structlog.get_logger()
 
 FENSTER_STUNDEN = 48
 _TAGESTYPEN = ("Arbeit", "Schule", "Urlaub", "Feiertag", "Wochenende")
@@ -205,6 +209,30 @@ def artikel(
             "gesamt": len(zeilen)}
 
 
+@router.get("/artikel/{article_id}/volltext")
+def artikel_volltext(article_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)):
+    """Volltext zur Leseansicht der App, aus der Engine (`/api/saganta/artikeltext`).
+
+    Nur fuer Artikel, die Saganta News kennt; die Engine gibt ihn nur bei frei
+    lesbaren Seiten heraus und nur 7 Tage lang. 404 heisst: Kurztext und Verweis.
+    """
+    if db.query(FeedItem.id).filter(FeedItem.engine_id == article_id).first() is None:
+        raise HTTPException(404, "Artikel unbekannt")
+    try:
+        with httpx.Client(timeout=10.0) as c:
+            r = c.get(f"{settings.nachrichten_url}/api/saganta/artikeltext",
+                      params={"article_id": article_id})
+    except httpx.HTTPError as exc:
+        _log.warning("leser.volltext.engine", artikel=article_id, error=str(exc)[:160])
+        raise HTTPException(502, "Engine nicht erreichbar")
+    if r.status_code == 404:
+        raise HTTPException(404, "Kein Volltext")
+    if r.status_code != 200:
+        raise HTTPException(502, f"Engine antwortete {r.status_code}")
+    d = r.json()
+    return {"id": article_id, "volltext": d.get("volltext") or "", "url": d.get("url")}
+
+
 @router.get("/stories")
 def stories(
     me: Me = CurrentUser, db: Session = Depends(get_db),
@@ -316,6 +344,16 @@ def story_zustand(story_id: int, body: ZustandPatch, me: Me = CurrentUser,
         raise HTTPException(404, "Story nicht gefunden")
     artikel.sort(key=lambda a: a.grundwert or 0, reverse=True)
     ohne_daumen = ZustandPatch(gelesen=body.gelesen, gemerkt=body.gemerkt)
+    if body.daumen is not None:
+        # Der Hauptartikel kann wechseln (neue Quelle mit hoeherem Grundwert).
+        # Ein Daumen, der noch an einem frueheren Hauptartikel haengt, wird hier
+        # einmal zurueckgenommen; sonst bliebe er nach "entfernen" stehen und
+        # ein neuer Daumen zaehlte doppelt. Je Story gilt genau eine Stimme.
+        for item in artikel[1:]:
+            z = db.query(UserItemState).filter(UserItemState.sub == me.sub,
+                                               UserItemState.item_id == item.id).one_or_none()
+            if z is not None and (z.daumen or 0) != 0:
+                _zustand_setzen(db, me.sub, item, _quelle(db, item), ZustandPatch(daumen=0))
     for i, item in enumerate(artikel):
         _zustand_setzen(db, me.sub, item, _quelle(db, item), body if i == 0 else ohne_daumen,
                         lernen=i == 0)

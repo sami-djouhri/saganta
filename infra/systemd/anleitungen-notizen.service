@@ -9,7 +9,7 @@ Type=oneshot
 WorkingDirectory=/home/user/docker/saganta
 ExecStart=/usr/bin/python3 /home/user/docker/saganta/scripts/anleitungen-in-notizen.py --anwenden
 Nice=10
-StandardOutput=append:/home/user/interne Notiz
-StandardError=append:/home/user/interne Notiz
+StandardOutput=append:/home/user/anleitungen-notizen.log
+StandardError=append:/home/user/anleitungen-notizen.log
 
 # Bewusst ohne [Install], den Dienst startet der Timer.

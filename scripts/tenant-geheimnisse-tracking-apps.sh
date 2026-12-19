@@ -89,10 +89,10 @@ setzen() {
 
 Naechster Schritt, verhaltensneutral (ENFORCE steht ueberall auf 0):
 
-  cd /home/user/docker/lager    && python3 interne Notiz bau
-  cd /home/user/docker/mealprep && python3 interne Notiz bau
-  cd /home/user/docker/fitness  && python3 interne Notiz bau
-  cd /home/user/docker/saganta/infra && python3 interne Notiz bau \
+  cd /home/user/docker/lager    && python3 offload.py bau
+  cd /home/user/docker/mealprep && python3 offload.py bau
+  cd /home/user/docker/fitness  && python3 offload.py bau
+  cd /home/user/docker/saganta/infra && python3 offload.py bau \
     -f docker-compose.yml -f docker-compose.override.lan.yml \
     --force-recreate saganta-lager saganta-mealprep saganta-fitness
 

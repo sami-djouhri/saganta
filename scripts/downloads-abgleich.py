@@ -334,7 +334,7 @@ def herzschlag(befunde: list[str], start: float) -> None:
 
     Ohne diese Zeilen ist ein Pruefer, der nicht mehr laeuft, von einem
     Pruefer ohne Befund nicht zu unterscheiden. Beide schweigen. Das Register
-    in interne Notiz fuehrt dafuer das
+    in waechter.yaml fuehrt dafuer das
     **Soll**: dort steht, dass es diesen Waechter geben muss, und daraus kommt
     die Alarmierung, ohne dass hier eine eigene Regel noetig waere.
 

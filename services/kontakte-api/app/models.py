@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, Float, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Date, DateTime, Float, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -112,3 +112,6 @@ class AbgleichOffen(Base):
     email: Mapped[str] = mapped_column(String(300), default="")
     seit: Mapped[datetime] = mapped_column(DateTime, default=jetzt)
     fehler: Mapped[str] = mapped_column(String(300), default="")
+    #: Stand (time_ns) des juengsten gescheiterten Versuchs. Ein Erfolg mit
+    #: kleinerem Stand darf den Merker nicht loeschen.
+    stand: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

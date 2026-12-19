@@ -358,3 +358,20 @@ class ProjectLogEintrag(Base):
     alt: Mapped[str | None] = mapped_column(String(500), nullable=True)
     neu: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class SlugVergeben(Base):
+    """Jeder je vergebene Projekt-Slug, auch nach dem Loeschen des Projekts.
+
+    Notizbuch (notizen-api) und Verknuepfungen haengen am Slug. Wuerde ein
+    frei gewordener Slug neu vergeben, uebernaehme das neue Projekt das
+    Notizbuch und die Verknuepfungen des alten. Deshalb bleibt er reserviert,
+    bis das Konto selbst geloescht wird (der Slug traegt den Projektnamen und
+    gehoert zum Bestand des Mandanten).
+    """
+
+    __tablename__ = "slugs_vergeben"
+
+    slug: Mapped[str] = mapped_column(String(120), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(100), index=True)
+    vergeben_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

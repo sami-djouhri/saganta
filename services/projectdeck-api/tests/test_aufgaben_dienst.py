@@ -128,6 +128,13 @@ class TestProjektLoeschen(Grundlage):
         self.assertEqual(client.delete(f"/api/projects/{p['id']}").status_code, 204)
         self.assertIsNone(self.dienst.aufgaben[a["id"]]["projekt"])
 
+    def test_slug_eines_geloeschten_projekts_wird_nicht_wieder_vergeben(self):
+        """Notizbuch und Verknuepfungen haengen am Slug: ein neues Projekt erbt sie nicht."""
+        p = self.projekt()
+        self.assertEqual(client.delete(f"/api/projects/{p['id']}").status_code, 204)
+        neu = client.post("/api/projects", json={"name": p["name"], "slug": p["slug"]}).json()
+        self.assertNotEqual(neu["slug"], p["slug"])
+
     def test_ohne_dienst_bleibt_das_projekt_stehen(self):
         p = self.projekt()
         self.dienst.aus = True
