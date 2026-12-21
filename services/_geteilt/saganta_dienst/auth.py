@@ -18,11 +18,11 @@ from __future__ import annotations
 from contextvars import ContextVar
 from typing import Any, Protocol
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Header, HTTPException, status
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 
-from . import tarife
+from . import dienstschluessel, tarife
 
 AUSSTELLER = "saganta"
 
@@ -71,6 +71,7 @@ def pruefe_bearer(
     algorithmus: str,
     zielgruppe: str,
     erlaubte_subs: list[str] | tuple[str, ...] = (),
+    schluesselbund: dienstschluessel.Schluesselbund | None = None,
 ) -> dict[str, Any]:
     """Prueft den ``Authorization``-Kopf und gibt die Token-Nutzlast zurueck.
 
@@ -84,6 +85,11 @@ def pruefe_bearer(
     if not authorization.startswith("Bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
     token = authorization.removeprefix("Bearer ").strip()
+    if dienstschluessel.ist_dienstschluessel(token):
+        nutzlast = _pruefe_dienstschluessel(token, schluesselbund, zielgruppe)
+        if erlaubte_subs and nutzlast["sub"] not in erlaubte_subs:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not authorized")
+        return nutzlast
     try:
         nutzlast = jwt.decode(
             token,
@@ -100,6 +106,24 @@ def pruefe_bearer(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token without sub")
     if erlaubte_subs and sub not in erlaubte_subs:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not authorized")
+    return nutzlast
+
+
+def _pruefe_dienstschluessel(token, schluesselbund, zielgruppe) -> dict[str, Any]:
+    """Dienstschluessel statt JWT (``saganta_dienst.dienstschluessel``).
+
+    Ohne eingetragenen Schluesselbund gibt es diesen Weg nicht: 401 wie bei
+    jedem unbrauchbaren Token, damit ein Dienst ohne Datei nichts verraet.
+    """
+    if schluesselbund is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+    try:
+        nutzlast = schluesselbund.pruefe(token, zielgruppe)
+    except dienstschluessel.Gesperrt as e:
+        dienstschluessel.log.warning("gesperrter Dienstschluessel benutzt: %s", e.name)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Service key revoked") from e
+    if nutzlast is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
     return nutzlast
 
 
@@ -124,6 +148,7 @@ def baue_pruefer(
             algorithmus=einstellungen.jwt_algorithm,
             zielgruppe=zielgruppe,
             erlaubte_subs=getattr(einstellungen, "allowed_subs", ()) or (),
+            schluesselbund=_bund(einstellungen),
         )
         sub = nutzlast["sub"]
         aktueller_sub.set(sub)
@@ -143,6 +168,7 @@ def baue_pruefer(
     return verify_jwt
 
 
-def baue_abhaengigkeit(**kwargs):
-    """``baue_pruefer`` fertig als ``Depends``, fuer ``me: Me = AktuellerNutzer``."""
-    return Depends(baue_pruefer(**kwargs))
+def _bund(einstellungen) -> dienstschluessel.Schluesselbund | None:
+    """Schluesselbund aus ``dienstschluessel_datei``; leer oder fehlend = aus."""
+    pfad = getattr(einstellungen, "dienstschluessel_datei", "") or ""
+    return dienstschluessel.bund_fuer(pfad) if pfad else None

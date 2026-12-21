@@ -9,6 +9,7 @@
     byStart,
     dayKeyOf,
     dayTypeKeyOf,
+    endMinuteOfDay,
     eventColor,
     fmtTime,
     inclusiveEndKey,
@@ -27,7 +28,8 @@
     calMeta: Map<string, CalMeta>;
     nowMs: number | null;
     onSelectEvent: (ev: KalenderEvent) => void;
-    onCreateAt: (dayKey: string, hour: number) => void;
+    /** Neuer Termin von bis (Minuten im Tag; 1440 = Mitternacht danach). */
+    onCreateAt: (dayKey: string, vonMin: number, bisMin: number) => void;
     onMoveEvent?: (ev: KalenderEvent, tage: number, minuten: number) => void;
     onResizeEvent?: (ev: KalenderEvent, minuten: number) => void;
     konfliktIds?: Set<string>;
@@ -142,7 +144,64 @@
     if (aktiv && minuten !== 0) onResizeEvent?.(ev, minuten);
   }
   const dauerVon = (ev: KalenderEvent) =>
-    Math.max(15, minutesOfDay(ev.end_at ?? ev.end ?? '') - minutesOfDay(ev.start_at ?? ev.start ?? ''));
+    Math.max(15, endMinuteOfDay(ev) - minutesOfDay(ev.start_at ?? ev.start ?? ''));
+
+  let aufzug = $state<{ tag: string; von: number; bis: number } | null>(null);
+  let aufzugStart: { tag: string; y: number; min: number; top: number; aktiv: boolean; finger: boolean } | null = null;
+  let aufzugWarte: ReturnType<typeof setTimeout> | undefined;
+  const RASTER = 15;
+  function minuteBei(y: number, top: number): number {
+    const roh = layout.startHour * 60 + ((y - top) / HOUR_H) * 60;
+    return Math.min(layout.endHour * 60, Math.max(layout.startHour * 60, roh));
+  }
+  function aufzugSetzen(y: number) {
+    if (!aufzugStart) return;
+    const jetzt = Math.round(minuteBei(y, aufzugStart.top) / RASTER) * RASTER;
+    const a = aufzugStart.min;
+    aufzug = jetzt >= a + RASTER
+      ? { tag: aufzugStart.tag, von: a, bis: jetzt }
+      : { tag: aufzugStart.tag, von: Math.min(jetzt, a), bis: a + RASTER };
+  }
+  function aufzugRunter(e: PointerEvent, tag: string) {
+    if (e.button !== 0) return;
+    const spalte = (e.currentTarget as HTMLElement).parentElement!;
+    const top = spalte.getBoundingClientRect().top;
+    const finger = e.pointerType === 'touch';
+    const min = Math.floor(minuteBei(e.clientY, top) / RASTER) * RASTER;
+    aufzugStart = { tag, y: e.clientY, min, top, aktiv: false, finger };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (finger) {
+      aufzugWarte = setTimeout(() => {
+        if (aufzugStart) { aufzugStart.aktiv = true; aufzugSetzen(aufzugStart.y); }
+      }, 400);
+    }
+  }
+  function aufzugBewegen(e: PointerEvent) {
+    if (!aufzugStart) return;
+    if (!aufzugStart.aktiv) {
+      const weg = Math.abs(e.clientY - aufzugStart.y);
+      if (aufzugStart.finger) {
+        if (weg > 8) { clearTimeout(aufzugWarte); aufzugStart = null; }
+        return;
+      }
+      if (weg < 6) return;
+      aufzugStart.aktiv = true;
+    }
+    e.preventDefault();
+    aufzugSetzen(e.clientY);
+  }
+  function aufzugHoch() {
+    clearTimeout(aufzugWarte);
+    const s = aufzugStart;
+    const z = aufzug;
+    aufzugStart = null;
+    aufzug = null;
+    if (!s?.aktiv || !z) return;
+    klickSperre = true;
+    setTimeout(() => (klickSperre = false), 0);
+    onCreateAt(z.tag, z.von, z.bis);
+  }
+  const uhrzeit = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
   interface Block {
     ev: KalenderEvent;
@@ -208,7 +267,7 @@
 
       if (!set.has(dk)) continue;
       const s = minutesOfDay(ev.start_at ?? ev.start ?? '');
-      const e = Math.max(s + 15, minutesOfDay(ev.end_at ?? ev.end ?? ''));
+      const e = Math.max(s + 15, endMinuteOfDay(ev));
 
       if (dtype) {
         // Arbeit/Schule → schattiertes Hintergrund-Band.
@@ -293,6 +352,9 @@
     wischer.scrollLeft = Math.max(0, idx * spalte - spalte / 2);
   });
   const GUTTER_PX = 48;
+
+  const langerTag = (d: string): string =>
+    new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
   const isWeekendCol = (d: string): boolean => {
     const dow = new Date(d + 'T12:00:00Z').getUTCDay();
@@ -395,12 +457,29 @@
         {#each layout.hours as h (h)}
           <button
             type="button"
-            onclick={() => onCreateAt(d, h)}
-            aria-label="Termin um {h}:00 anlegen"
+            onclick={() => {
+              if (klickSperre) return;
+              onCreateAt(d, h * 60, h * 60 + 60);
+            }}
+            onpointerdown={(e) => aufzugRunter(e, d)}
+            onpointermove={aufzugBewegen}
+            onpointerup={aufzugHoch}
+            onpointercancel={() => { clearTimeout(aufzugWarte); aufzugStart = null; aufzug = null; }}
+            aria-label="Termin am {langerTag(d)} um {h}:00 anlegen"
+            title="Klicken: eine Stunde · Ziehen: Spanne"
             class="absolute inset-x-0 border-t border-border/40 hover:bg-accent-500/[0.05]"
             style="top:{(h - layout.startHour) * HOUR_H}px; height:{HOUR_H}px"
           ></button>
         {/each}
+
+        {#if aufzug?.tag === d}
+          <div
+            class="pointer-events-none absolute inset-x-0.5 z-10 rounded-md border border-dashed border-accent-500 bg-accent-500/20 px-1 py-0.5 text-xs tabular-nums text-text"
+            style="top:{((aufzug.von - layout.startHour * 60) / 60) * HOUR_H}px; height:{((aufzug.bis - aufzug.von) / 60) * HOUR_H}px"
+          >
+            {uhrzeit(aufzug.von)}–{aufzug.bis >= 1440 ? '24:00' : uhrzeit(aufzug.bis)}
+          </div>
+        {/if}
 
         <!-- Arbeit/Schule-Bänder (Hintergrund) -->
         {#each cell?.bands ?? [] as b (b.ev.id + d)}

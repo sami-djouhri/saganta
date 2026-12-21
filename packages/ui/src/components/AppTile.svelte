@@ -20,7 +20,7 @@
       <Icon name={icon} size={28} />
     </span>
     {#if badge !== undefined && badge !== ''}
-      <span class="rounded-full bg-accent-600 px-2 py-0.5 text-xs font-medium text-white">{badge}</span>
+      <span class="rounded-full bg-accent-500 px-2 py-0.5 text-xs font-semibold text-accent-ink">{badge}</span>
     {/if}
   </div>
   <!-- Am Handy zwei Kacheln nebeneinander, nur Sinnbild und Name: die

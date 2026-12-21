@@ -16,6 +16,7 @@
   import RueckblickKarte from '$lib/RueckblickKarte.svelte';
   import YearGrid from '$lib/YearGrid.svelte';
   import { rueckblickMoeglich } from '$lib/rueckblick';
+  import { dauerKurzText, tageszeit } from '$lib/tageszeit';
   import { notizKennung } from '$lib/terminkennung';
   import MonthGrid from '$lib/MonthGrid.svelte';
   import WeekGrid from '$lib/WeekGrid.svelte';
@@ -54,6 +55,11 @@
     weekGridDays,
     AUFGABEN_KALENDER,
     istAufgabe,
+    localYmd,
+    monthLabel,
+    isoWoche,
+    minutesOfDay,
+    weekStart,
   } from '$lib/cal';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -64,6 +70,11 @@
   let nowMs = $state<number | null>(null);
   onMount(() => {
     nowMs = Date.now();
+    const uhr = setInterval(() => {
+      nowMs = Date.now();
+      if (localYmd(new Date(nowMs)) !== data.today && !modalOpen && !karte) void invalidateAll();
+    }, 30_000);
+    return () => clearInterval(uhr);
   });
 
   // --- Tagesdecke -------------------------------------------------------
@@ -178,6 +189,7 @@
   );
   const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
   const kontakteBasis = $derived(appUrlById('kontakte', $page.url.host));
+  const kartenBasis = $derived(appUrlById('karten', $page.url.host));
   const notizenZumTermin = $derived(editing ? (data.notizenNach[notizKennung(editing)] ?? []) : []);
 
   // ── Feierabend heute ──
@@ -277,7 +289,7 @@
   }
   async function karteLoeschen(ev: KalenderEvent, modus: 'serie' | 'vorkommen' | 'ab_hier'): Promise<void> {
     const felder: Record<string, string> = { id: ev.id, modus };
-    if (modus !== 'serie' && ev.id.includes('::')) felder.tag = ev.id.split('::')[1]!.slice(0, 10);
+    if (modus !== 'serie') felder.tag = ev.id.includes('::') ? ev.id.split('::')[1]!.slice(0, 10) : dayKeyOf(ev);
     const erg = await deckeAktion('eventDelete', felder);
     if (!deckeFehler) {
       karte = null;
@@ -294,10 +306,10 @@
     // Erst nach dem Router-Start: direkt in onMount kann replaceState werfen.
     setTimeout(() => replaceState(ohne, {}), 0);
   });
-  function onCreateAt(dayKey: string, hour: number): void {
-    const h = String(hour).padStart(2, '0');
-    const h2 = String(Math.min(23, hour + 1)).padStart(2, '0');
-    openCreate(dayKey, `${h}:00`, `${h2}:00`);
+  function onCreateAt(dayKey: string, vonMin: number, bisMin: number): void {
+    const uhr = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const ende = bisMin >= 24 * 60 ? `${shiftDay(dayKey, 1)}T00:00` : uhr(bisMin);
+    openCreate(dayKey, uhr(vonMin), ende);
   }
 
   // ── Ausgewählter Tag (Tages-Detail) ───────────────────────────────────
@@ -313,6 +325,13 @@
           .sort(byStart)
       : [],
   );
+  const selectedDayZeit = $derived.by(() => {
+    if (!selectedDay) return null;
+    const heuteBrowser = nowMs === null ? data.today : localYmd(new Date(nowMs));
+    if (selectedDay < heuteBrowser) return { ...tageszeit(selectedDayEvents, selectedDay), vergangen: true };
+    const jetzt = selectedDay === heuteBrowser && nowMs !== null ? minutesOfDay(new Date(nowMs).toISOString()) : null;
+    return { ...tageszeit(selectedDayEvents, selectedDay, jetzt), vergangen: false };
+  });
   const selectedDayType = $derived.by(() => {
     if (!selectedDay) return null;
     for (const ev of items) {
@@ -370,7 +389,7 @@
   const timeStats = $derived.by(() => {
     const mins = new Map<string, number>();
     for (const ev of items) {
-      if (dayTypeKeyOf(ev) || ev.all_day) continue;
+      if (dayTypeKeyOf(ev) || ev.all_day || istAufgabe(ev) || !imZeitraum(dayKeyOf(ev))) continue;
       const s = Date.parse(startOf(ev));
       const e = Date.parse(endOf(ev));
       if (Number.isNaN(s) || Number.isNaN(e) || e <= s) continue;
@@ -390,14 +409,40 @@
   });
   const fmtH = (min: number): string =>
     min >= 60 ? `${Math.round((min / 60) * 10) / 10} h` : `${Math.round(min)} min`;
+  function imZeitraum(tag: string): boolean {
+    if (data.view === 'week') return weekDays.includes(tag);
+    if (data.view === 'month') return tag.slice(0, 7) === data.month;
+    return true;
+  }
+  // Der angesehene Zeitraum, nicht der laufende: „diese Woche“ stand auch an jeder anderen.
   const rangeLabel = $derived(
-    data.view === 'week' ? 'diese Woche' : data.view === 'month' ? 'dieser Monat' : 'sichtbar',
+    data.view === 'week'
+      ? weekDays.includes(data.today) ? 'diese Woche' : `KW ${isoWoche(weekDays[0]!)}`
+      : data.view === 'month'
+        ? data.month === data.today.slice(0, 7) ? 'dieser Monat' : monthLabel(data.month)
+        : `nächste ${data.days} Tage`,
   );
 </script>
 
 <svelte:document
   onclick={(e) => {
     if (kopfMenue?.open && !kopfMenue.contains(e.target as Node)) kopfMenue.open = false;
+  }}
+/>
+<!-- Strg+Z (Mac: Cmd+Z) nimmt die letzte Aenderung zurueck, solange die Leiste
+     steht; Escape schliesst sie. In Eingabefeldern bleibt Strg+Z beim Feld. -->
+<svelte:window
+  onkeydown={(e) => {
+    if (!rueckweg || modalOpen || karte) return;
+    const ziel = e.target as HTMLElement | null;
+    if (ziel?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      void rueckgaengig();
+    } else if (e.key === 'Escape') {
+      clearTimeout(rueckwegUhr);
+      rueckweg = null;
+    }
   }}
 />
 
@@ -437,6 +482,8 @@
           <div
             class="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-border-stark bg-surface py-1 shadow-lg"
           >
+            <!-- Assistent (Chat) seit 2026-12-20, wie das Blatt in der App. -->
+            <a href="/assistent" class="block px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-text">Assistent</a>
             <!-- Orte (Zuhause, Arbeit) seit 2026-11-01: daraus entstehen die Wege. -->
             <a href="/orte" class="block px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-text">Orte</a>
             <!-- Urlaubskonto und Zeitkonto seit 2026-11-07. -->
@@ -493,7 +540,10 @@
           >
           <a
             href="/?view=year"
-            class="rounded-md border border-border px-3 py-1.5 text-sm text-muted hover:text-text">Heute</a
+            aria-current={data.jahr === Number(data.today.slice(0, 4)) ? 'date' : undefined}
+            class="rounded-md border px-3 py-1.5 text-sm {data.jahr === Number(data.today.slice(0, 4))
+              ? 'border-border text-muted/60 hover:text-text'
+              : 'border-accent-500/60 text-akzent hover:bg-accent-500/10'}">Heute</a
           >
           <a
             href="/?view=year&jahr={data.jahr + 1}"
@@ -511,7 +561,10 @@
           >
           <a
             href="/?view=month"
-            class="rounded-md border border-border px-3 py-1.5 text-sm text-muted hover:text-text">Heute</a
+            aria-current={data.month === data.today.slice(0, 7) ? 'date' : undefined}
+            class="rounded-md border px-3 py-1.5 text-sm {data.month === data.today.slice(0, 7)
+              ? 'border-border text-muted/60 hover:text-text'
+              : 'border-accent-500/60 text-akzent hover:bg-accent-500/10'}">Heute</a
           >
           <a
             href="/?view=month&month={shiftMonth(data.month, 1)}"
@@ -529,7 +582,10 @@
           >
           <a
             href="/?view=week"
-            class="rounded-md border border-border px-3 py-1.5 text-sm text-muted hover:text-text">Heute</a
+            aria-current={weekStart(data.week) === weekStart(data.today) ? 'date' : undefined}
+            class="rounded-md border px-3 py-1.5 text-sm {weekStart(data.week) === weekStart(data.today)
+              ? 'border-border text-muted/60 hover:text-text'
+              : 'border-accent-500/60 text-akzent hover:bg-accent-500/10'}">Heute</a
           >
           <a
             href="/?view=week&week={shiftDay(data.week, 7)}"
@@ -595,6 +651,10 @@
           onSelectDay={selectDay}
           {onSelectEvent}
           projektNamen={data.projektNamen}
+          onNeuAmTag={(tag) => {
+            selectedDay = tag;
+            openCreate(tag);
+          }}
         />
       {:else if data.view === 'week'}
         {#if data.wochenbudget && data.wochenbudget.projekte.length > 0 && weekDays.includes(data.today)}
@@ -621,6 +681,9 @@
       {:else}
         <AgendaList
           {items}
+          von={data.today}
+          bis={shiftDay(data.today, data.days - 1)}
+          onLoeschen={karteLoeschen}
           selectedCalendar={data.selectedCalendar}
           {calMeta}
           {nowMs}
@@ -658,6 +721,12 @@
               aria-label="Schließen"><Icon name="x" size={16} /></button
             >
           </div>
+          {#if selectedDayZeit && selectedDayEvents.length > 0}
+            <p class="mb-2 text-xs text-muted">
+              {dauerKurzText(selectedDayZeit.verplant)} verplant{#if !selectedDayZeit.vergangen}
+                · {dauerKurzText(selectedDayZeit.frei)} frei bis 21 Uhr{/if}
+            </p>
+          {/if}
           {#if selectedDayEvents.length === 0}
             <LeerZustand kompakt text="Keine Termine." />
           {:else}
@@ -990,6 +1059,7 @@
       notizen={data.notizenNach[notizKennung(k)] ?? []}
       kontakte={data.kontakteNach?.[notizKennung(k)] ?? []}
       {kontakteBasis}
+      {kartenBasis}
       {notizenBasis}
       notizenStumm={data.notizenStumm}
       {notizFehler}
@@ -1016,6 +1086,7 @@
         class="min-h-9 shrink-0 rounded-lg px-3 font-medium text-akzent hover:bg-white/5 disabled:opacity-50"
         >Rückgängig</button
       >
+      <span class="hidden shrink-0 font-mono text-xs text-muted [@media(hover:hover)]:inline">Strg+Z</span>
     </div>
   {/if}
 </section>

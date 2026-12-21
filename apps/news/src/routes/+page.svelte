@@ -45,7 +45,7 @@
     }`;
   }
   const knopf =
-    'inline-flex items-center gap-1.5 rounded border border-border-stark px-2 py-1 text-xs transition-colors duration-fast ease-saganta';
+    'inline-flex min-h-11 items-center gap-1.5 rounded border border-border-stark px-2 py-1 text-xs transition-colors duration-fast ease-saganta sm:min-h-0';
 </script>
 
 <svelte:head>
@@ -103,8 +103,9 @@
     </form>
     <a
       href={kalenderCaptureUrl(titel)}
-      class="{knopf} text-muted hover:text-akzent-stark"
+      class="{knopf} min-w-11 justify-center text-muted hover:text-akzent-stark sm:min-w-0"
       title="Im Kalender notieren"
+      aria-label="Im Kalender notieren"
     >
       <Icon name="calendar" size={13} />
     </a>

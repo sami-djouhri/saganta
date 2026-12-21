@@ -107,3 +107,17 @@ export function wiederholungText(rrule: string | null | undefined): string | nul
   if (bis) text += ` bis ${bis[3]}.${bis[2]}.${bis[1]}`;
   return text;
 }
+
+/** Ein Treffer der Adresssuche (`/orte/adressen`, Dienst der Karten im Haus). */
+export interface AdressTreffer {
+  text: string;
+  lat: number;
+  lon: number;
+  genauigkeit?: 'hausnummer' | 'strasse' | 'ort' | string;
+}
+
+export function kartenLink(basis: string, t: AdressTreffer | null | undefined): string | null {
+  if (!basis || !t || !Number.isFinite(t.lat) || !Number.isFinite(t.lon)) return null;
+  const zoom = t.genauigkeit === 'hausnummer' ? 18 : t.genauigkeit === 'strasse' ? 16 : 13;
+  return `${basis.replace(/\/$/, '')}/#${zoom}/${t.lat}/${t.lon}`;
+}

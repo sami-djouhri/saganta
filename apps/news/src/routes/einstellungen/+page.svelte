@@ -59,23 +59,29 @@
             {#each Object.entries(p.themen_namen) as [id, name] (id)}
               <tr class="border-t border-border">
                 <td class="py-2">{name}</td>
-                <td class="py-2 text-center">
-                  <input
-                    type="checkbox"
-                    name="app:{id}"
-                    checked={p.themen[id]?.app}
-                    aria-label="{name} in der App"
-                    class="size-4 accent-accent-500"
-                  />
+                <td class="py-0.5 text-center">
+                  <!-- Das Label ist die Tippflaeche (44 px), das Kaestchen bleibt klein. -->
+                  <label class="inline-grid size-11 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      name="app:{id}"
+                      checked={p.themen[id]?.app}
+                      aria-label="{name} in der App"
+                      class="size-4 accent-accent-500"
+                    />
+                  </label>
                 </td>
-                <td class="py-2 text-center">
-                  <input
-                    type="checkbox"
-                    name="briefing:{id}"
-                    checked={p.themen[id]?.briefing}
-                    aria-label="{name} am Lautsprecher"
-                    class="size-4 accent-accent-500"
-                  />
+                <td class="py-0.5 text-center">
+                  <!-- Das Label ist die Tippflaeche (44 px), das Kaestchen bleibt klein. -->
+                  <label class="inline-grid size-11 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      name="briefing:{id}"
+                      checked={p.themen[id]?.briefing}
+                      aria-label="{name} am Lautsprecher"
+                      class="size-4 accent-accent-500"
+                    />
+                  </label>
                 </td>
               </tr>
             {/each}

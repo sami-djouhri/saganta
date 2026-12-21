@@ -20,6 +20,8 @@ Kalender, und der plant betroffene Wochen neu (Sekunden bei 0,25 CPU).
 """
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timedelta
 
 import structlog
@@ -37,6 +39,36 @@ PFAD = "/api/planung/belegungen/aufgaben"
 PFAD_FRISTEN = "/api/planung/faelligkeiten/aufgaben"
 HOECHSTENS = 500  # wie der Kalender annimmt
 NEUTRAL = "privater Termin"
+
+# Reihenfolge der Meldungen (Befund abb1d114): jede Meldung ist ein Vollstand,
+# geschickt aus dem Threadpool. Zwei kurz nacheinander konnten sich ueberholen,
+# dann ersetzte die aeltere im Kalender die neuere bis zur naechsten Aenderung.
+# Jetzt traegt jeder Schnappschuss einen Stand (monotone Uhr), gesendet wird je
+# Art und Konto nacheinander, und ein Stand, der aelter ist als der zuletzt
+# gesendete, faellt weg. Reicht bei einem Prozess (uvicorn ohne --workers).
+_sperren: dict[tuple[str, str], threading.Lock] = {}
+_gesendet: dict[tuple[str, str], int] = {}
+_sperren_sperre = threading.Lock()
+
+
+def stand() -> int:
+    return time.monotonic_ns()
+
+
+def _der_reihe_nach(art: str, me: Me, stand_ns: int, senden) -> bool:
+    """``senden()`` nur, wenn kein neuerer Stand derselben Art schon draussen ist.
+    Der Stand gilt mit dem Versuch als gesendet, auch wenn er scheitert: der aeltere
+    Inhalt waere ohnehin falsch, und die naechste Aenderung heilt."""
+    schluessel = (art, me.sub)
+    with _sperren_sperre:
+        sperre = _sperren.setdefault(schluessel, threading.Lock())
+    with sperre:
+        if stand_ns <= _gesendet.get(schluessel, -1):
+            log.info("belegung.ueberholt", art=art)
+            return False
+        _gesendet[schluessel] = stand_ns
+        senden()
+        return True
 
 
 def ende_von(a: Aufgabe) -> datetime | None:
@@ -75,18 +107,21 @@ def liste(db: Session, me: Me) -> list[dict]:
     return eintraege
 
 
-def _senden(me: Me, eintraege: list[dict]) -> None:
-    try:
-        antwort = kalender.aufruf(me, "PUT", PFAD, json={"eintraege": eintraege})
-        log.info("belegung.gemeldet", anzahl=len(eintraege),
-                 neu_geplant=(antwort or {}).get("wochen_neu_geplant"))
-    except Exception as exc:  # noqa: BLE001 - fail-soft, die naechste Meldung heilt
-        log.warning("belegung.nicht_gemeldet", fehler=repr(exc)[:200], anzahl=len(eintraege))
+def _senden(me: Me, eintraege: list[dict], stand_ns: int | None = None) -> None:
+    def los() -> None:
+        try:
+            antwort = kalender.aufruf(me, "PUT", PFAD, json={"eintraege": eintraege})
+            log.info("belegung.gemeldet", anzahl=len(eintraege),
+                     neu_geplant=(antwort or {}).get("wochen_neu_geplant"))
+        except Exception as exc:  # noqa: BLE001 - fail-soft, die naechste Meldung heilt
+            log.warning("belegung.nicht_gemeldet", fehler=repr(exc)[:200], anzahl=len(eintraege))
+    _der_reihe_nach("belegung", me, stand() if stand_ns is None else stand_ns, los)
 
 
 def vormerken(hintergrund: BackgroundTasks, db: Session, me: Me) -> None:
     """Liste jetzt lesen (die Sitzung endet mit der Anfrage), senden danach."""
-    hintergrund.add_task(_senden, me, liste(db, me))
+    eintraege = liste(db, me)
+    hintergrund.add_task(_senden, me, eintraege, stand())  # Stand NACH dem Lesen
 
 
 def fristen(db: Session, me: Me) -> list[dict]:
@@ -116,13 +151,15 @@ def fristen(db: Session, me: Me) -> list[dict]:
     } for a in zeilen]
 
 
-def _fristen_senden(me: Me, eintraege: list[dict]) -> None:
-    try:
-        antwort = kalender.aufruf(me, "PUT", PFAD_FRISTEN, json={"eintraege": eintraege})
-        log.info("fristen.gemeldet", anzahl=len(eintraege), **{
-            k: (antwort or {}).get(k) for k in ("neu", "geaendert", "entfernt")})
-    except Exception as exc:  # noqa: BLE001 - fail-soft, die naechste Meldung heilt
-        log.warning("fristen.nicht_gemeldet", fehler=repr(exc)[:200], anzahl=len(eintraege))
+def _fristen_senden(me: Me, eintraege: list[dict], stand_ns: int | None = None) -> None:
+    def los() -> None:
+        try:
+            antwort = kalender.aufruf(me, "PUT", PFAD_FRISTEN, json={"eintraege": eintraege})
+            log.info("fristen.gemeldet", anzahl=len(eintraege), **{
+                k: (antwort or {}).get(k) for k in ("neu", "geaendert", "entfernt")})
+        except Exception as exc:  # noqa: BLE001 - fail-soft, die naechste Meldung heilt
+            log.warning("fristen.nicht_gemeldet", fehler=repr(exc)[:200], anzahl=len(eintraege))
+    _der_reihe_nach("fristen", me, stand() if stand_ns is None else stand_ns, los)
 
 
 def melden(hintergrund: BackgroundTasks, db: Session, me: Me, *, zeit: bool, frist: bool) -> None:
@@ -130,7 +167,8 @@ def melden(hintergrund: BackgroundTasks, db: Session, me: Me, *, zeit: bool, fri
     if zeit:
         vormerken(hintergrund, db, me)
     if frist:
-        hintergrund.add_task(_fristen_senden, me, fristen(db, me))
+        eintraege = fristen(db, me)
+        hintergrund.add_task(_fristen_senden, me, eintraege, stand())
 
 
 def fristen_alle_melden() -> int:
@@ -157,8 +195,11 @@ def fristen_alle_melden() -> int:
             | set(db.execute(select(Papierkorb.owner_sub).distinct()).scalars())
             | set(db.execute(select(ListenAngelegt.owner_sub)).scalars())
         )
-        listen = [(sub, fristen(db, Me(sub=sub, email=""))) for sub in konten]
-    for sub, eintraege in listen:
-        _fristen_senden(Me(sub=sub, email=""), eintraege)
+        listen = []
+        for sub in konten:
+            eintraege = fristen(db, Me(sub=sub, email=""))
+            listen.append((sub, stand(), eintraege))
+    for sub, s, eintraege in listen:
+        _fristen_senden(Me(sub=sub, email=""), eintraege, s)
     log.info("fristen.alle_gemeldet", konten=len(listen))
     return 0

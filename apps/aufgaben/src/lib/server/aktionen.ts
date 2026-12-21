@@ -10,6 +10,7 @@ import { notizDazuAusFormular } from '@saganta/notizen-anschluss';
 import { bffCtx, bffFetch, type Planung } from '$lib/aufgaben-bff';
 import { unteraufgabenNach } from '$lib/ordnen';
 import { weitereAus, zuordnungAus } from '$lib/zuordnung';
+import { woAus } from '$lib/wo';
 import {
   alsPlanung,
   dienstCtx,
@@ -196,6 +197,8 @@ export const aufgabenAktionen: Actions = {
       return fail(400, { fehler: 'Wiederholen: ganze Tage zwischen 1 und 730.' });
     const wann = wannFelder(fd);
     if ('fehler' in wann) return fail(400, { fehler: wann.fehler });
+    const woFelder = woAus(optional(fd, 'wo'), optional(fd, 'ort_name'));
+    if ('fehler' in woFelder) return fail(400, { fehler: woFelder.fehler });
     // Plantag: ein geaenderter Tag nimmt die alte Uhrzeit mit weg, sie galt
     // fuer den alten Tag (wie beim Verschieben, nur ohne Zaehler: das hier ist
     // Planen, nicht Schieben).
@@ -228,6 +231,7 @@ export const aufgabenAktionen: Actions = {
           dauer_min: dauer ? Number(dauer) : null,
           energie: energieZumDienst(optional(fd, 'energie')),
           turnus_tage: turnusTage,
+          ...woFelder,
           ...wann,
           ...tagFelder,
           ...zuordnungFelder,

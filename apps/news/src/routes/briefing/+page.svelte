@@ -151,22 +151,23 @@
     <form method="POST" action="?/feedback" use:enhance>
       <input type="hidden" name="link" value={item.link} />
       <input type="hidden" name="signal" value="1" />
-      <button type="submit" class="rounded border border-border px-2 py-1 text-xs text-muted hover:text-akzent-stark" title="Mehr davon">
+      <button type="submit" class="inline-grid min-h-11 min-w-11 place-items-center rounded border border-border px-2 py-1 text-xs text-muted sm:min-h-0 sm:min-w-0 hover:text-akzent-stark" title="Mehr davon" aria-label="Mehr davon">
         <Icon name="thumbs-up" size={13} />
       </button>
     </form>
     <form method="POST" action="?/feedback" use:enhance>
       <input type="hidden" name="link" value={item.link} />
       <input type="hidden" name="signal" value="-1" />
-      <button type="submit" class="rounded border border-border px-2 py-1 text-xs text-muted hover:text-kupfer" title="Weniger davon">
+      <button type="submit" class="inline-grid min-h-11 min-w-11 place-items-center rounded border border-border px-2 py-1 text-xs text-muted sm:min-h-0 sm:min-w-0 hover:text-kupfer" title="Weniger davon" aria-label="Weniger davon">
         <Icon name="thumbs-down" size={13} />
       </button>
     </form>
     <!-- Cross-App: Artikel als Notiz/Aufgabe in den Kalender übernehmen. -->
     <a
       href={kalenderCaptureUrl(item.title)}
-      class="rounded border border-border px-2 py-1 text-xs text-muted hover:text-akzent-stark"
+      class="inline-grid min-h-11 min-w-11 place-items-center rounded border border-border px-2 py-1 text-xs text-muted sm:min-h-0 sm:min-w-0 hover:text-akzent-stark"
       title="Im Kalender notieren"
+      aria-label="Im Kalender notieren"
     >
       <Icon name="calendar" size={13} />
     </a>

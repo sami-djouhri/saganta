@@ -75,8 +75,9 @@
     zustand = 'laedt';
     (async () => {
       if (!paket) {
-        inhalt = { text: '', stimmung: null, energie: null, schlaf: null };
-        geladenerStand = JSON.stringify(inhalt);
+        const leer = { text: '', stimmung: null, energie: null, schlaf: null };
+        inhalt = leer;
+        geladenerStand = JSON.stringify(leer);
         zustand = 'bereit';
         return;
       }

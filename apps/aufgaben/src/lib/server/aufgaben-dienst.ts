@@ -29,6 +29,8 @@ export interface DienstAufgabe {
   weitere_projekte?: string[] | null;
   liste_id?: string | null;
   turnus_tage?: number | null;
+  wo?: 'rechner' | 'telefon' | 'unterwegs' | 'ort' | null;
+  ort_name?: string | null;
 }
 
 export interface DienstPlan {
@@ -78,6 +80,8 @@ export function alsAufgabe(d: DienstAufgabe): Aufgabe {
     zeitfenster: d.zeitfenster ?? null,
     unteraufgaben: d.unteraufgaben ?? null,
     turnus_tage: d.turnus_tage ?? null,
+    wo: d.wo ?? null,
+    ort_name: d.ort_name ?? null,
   };
 }
 

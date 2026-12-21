@@ -73,7 +73,7 @@
 {#snippet entfernen(label: string, weg: () => void)}
     <button
       type="button"
-      class="grid min-h-9 w-9 shrink-0 place-items-center rounded-md border border-border text-muted hover:text-text"
+      class="grid min-h-11 w-11 shrink-0 place-items-center rounded-md border border-border text-muted hover:text-text"
       aria-label={label}
       onclick={weg}><Icon name="x" size={14} /></button
     >
@@ -157,7 +157,7 @@
         <input name="jt_datum" type="date" bind:value={j.datum} aria-label="Datum" class="{feldKlasse} max-w-44" />
         <button
           type="button"
-          class="rounded-md border border-border px-2 text-muted hover:text-text"
+          class="grid min-h-11 w-11 shrink-0 place-items-center rounded-md border border-border text-muted hover:text-text"
           aria-label="Jahrestag entfernen"
           onclick={() => (jahrestage = jahrestage.filter((_, k) => k !== i))}><Icon name="x" size={14} /></button
         >

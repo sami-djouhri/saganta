@@ -70,7 +70,7 @@
       <button
         type="button"
         onclick={reload}
-        class="rounded-md bg-accent-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-500"
+        class="rounded-md bg-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-400"
       >
         Jetzt aktualisieren
       </button>
@@ -89,7 +89,7 @@
         <button
           type="button"
           onclick={schliessen}
-          class="rounded-md bg-accent-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-500"
+          class="rounded-md bg-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-400"
         >
           Alles klar
         </button>

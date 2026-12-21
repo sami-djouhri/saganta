@@ -1,6 +1,7 @@
 <script lang="ts">
   import { FehlerZustand, ursacheVon } from '@saganta/ui';
   import GewohnheitenListe from '$lib/GewohnheitenListe.svelte';
+  import Zeitbudget from '$lib/Zeitbudget.svelte';
   import type { ActionData, PageData } from './$types';
 
   interface Props {
@@ -36,6 +37,11 @@
   {/if}
   {#if form?.gespeichert}
     <p class="text-sm text-erfolg">{form.gespeichert}: gespeichert.</p>
+  {/if}
+
+  {#if !data.fehler}
+    <!-- Ueber allen Gewohnheiten, auch denen fuers Lernen: die Woche wird als Ganzes verteilt. -->
+    <Zeitbudget />
   {/if}
 
   <GewohnheitenListe gewohnheiten={data.gewohnheiten} {form} fehler={data.fehler} />

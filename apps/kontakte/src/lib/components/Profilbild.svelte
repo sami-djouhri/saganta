@@ -78,12 +78,12 @@
   {/if}
   {#if !gesperrt}
     <div class="flex gap-2 text-xs">
-      <label class="cursor-pointer text-muted hover:text-text">
+      <label class="inline-flex min-h-11 cursor-pointer items-center px-2 text-muted hover:text-text focus-within:text-text focus-within:underline">
         {arbeitet ? '…' : bildStand ? 'Ändern' : 'Bild'}
         <input bind:this={wahl} type="file" accept="image/*" class="sr-only" disabled={arbeitet} onchange={gewaehlt} />
       </label>
       {#if bildStand}
-        <button type="button" class="text-muted hover:text-fehler" disabled={arbeitet} onclick={entfernen}>Entfernen</button>
+        <button type="button" class="inline-flex min-h-11 items-center px-2 text-muted hover:text-fehler" disabled={arbeitet} onclick={entfernen}>Entfernen</button>
       {/if}
     </div>
   {/if}

@@ -27,8 +27,11 @@
     onSelectDay: (day: string) => void;
     onSelectEvent: (ev: KalenderEvent) => void;
     projektNamen?: Record<string, string>;
+    onNeuAmTag?: (day: string) => void;
   }
-  let { month, today, events, calMeta, selectedDay, onSelectDay, onSelectEvent, projektNamen = {} }: Props = $props();
+  let { month, today, events, calMeta, selectedDay, onSelectDay, onSelectEvent, projektNamen = {}, onNeuAmTag }: Props = $props();
+  const tagName = (d: string) =>
+    new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
   const gridDays = $derived(monthGridDays(month));
 
@@ -133,8 +136,14 @@
       <div
         role="button"
         tabindex="0"
-        aria-label="Tag {day}"
+        aria-label={tagName(day)}
+        title={onNeuAmTag ? 'Doppelklick: neuer Termin' : undefined}
         onclick={() => onSelectDay(day)}
+        ondblclick={(e) => {
+          // Auf einem Termin-Chip bleibt der Doppelklick beim Termin.
+          if ((e.target as HTMLElement).closest('button')) return;
+          onNeuAmTag?.(day);
+        }}
         onkeydown={(e) => {
           if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();

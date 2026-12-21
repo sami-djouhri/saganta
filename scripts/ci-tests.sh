@@ -5,7 +5,7 @@ WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-python3}"
 
 declare -A MINDEST=(
-  [_geteilt]=88
+  [_geteilt]=97
   [assistent-api]=32
   [aufgaben-api]=137
   [kalender-bff]=136

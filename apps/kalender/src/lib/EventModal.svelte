@@ -117,7 +117,8 @@
     quelle ? toLocalInput(startOf(quelle)) : `${dateBase}T${prefillStart || '09:00'}`,
   );
   const endValue = $derived(
-    quelle ? toLocalInput(endOf(quelle)) : `${dateBase}T${prefillEnd || '10:00'}`,
+    // Ein Ende mit Datum (Mitternacht des Folgetags) bleibt, wie es kommt.
+    quelle ? toLocalInput(endOf(quelle)) : prefillEnd.includes('T') ? prefillEnd : `${dateBase}T${prefillEnd || '10:00'}`,
   );
 
   let titel = $state('');

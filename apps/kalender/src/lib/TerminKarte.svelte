@@ -10,8 +10,10 @@
     erinnerungText,
     kartenDatum,
     schnellgriffe,
+    kartenLink,
     terminRechte,
     wiederholungText,
+    type AdressTreffer,
     type Schnellgriff,
   } from '$lib/terminkarte';
   import ProjektMarke from '$lib/ProjektMarke.svelte';
@@ -31,6 +33,8 @@
     kontakte?: KontaktVerweis[];
     /** Adresse der Kontakte-App im Raum des Aufrufers. */
     kontakteBasis?: string;
+    /** Adresse der Karten-App im Raum des Aufrufers; leer = kein Link am Ort. */
+    kartenBasis?: string;
     laeuft?: boolean;
     onSchnellgriff: (g: Schnellgriff) => void;
     onBearbeiten: () => void;
@@ -49,6 +53,7 @@
     notizFehler = null,
     kontakte = [],
     kontakteBasis = '',
+    kartenBasis = '',
     laeuft = false,
     onSchnellgriff,
     onBearbeiten,
@@ -61,7 +66,6 @@
   const istVorkommen = $derived(String(ev.id).includes('::'));
   const zeilen = $derived(
     [
-      ['Ort', ev.location],
       ['Kalender', kalenderName],
       ['Wiederholung', wiederholungText(ev.recurrence_rule)],
       ['Art', artText(ev.activity_type)],
@@ -69,6 +73,21 @@
     ].filter(([, wert]) => !!wert) as [string, string][],
   );
   let loeschenOffen = $state(false);
+
+  let ortLink = $state<string | null>(null);
+  $effect(() => {
+    const ort = (ev.location ?? '').trim();
+    ortLink = null;
+    if (!kartenBasis || ort.length < 3) return;
+    let gilt = true;
+    fetch(`/orte/adressen?q=${encodeURIComponent(ort)}`)
+      .then((a) => (a.ok ? a.json() : null))
+      .then((d: { treffer?: AdressTreffer[] } | null) => {
+        if (gilt) ortLink = kartenLink(kartenBasis, d?.treffer?.[0]);
+      })
+      .catch(() => {});
+    return () => (gilt = false);
+  });
 
   function onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') onClose();
@@ -106,8 +125,18 @@
         <div class="text-lg font-semibold">{ev.all_day ? 'ganztägig' : timeCol(ev)}</div>
       </div>
 
-      {#if zeilen.length > 0}
+      {#if zeilen.length > 0 || ev.location}
         <dl class="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+          {#if ev.location}
+            <dt class="text-muted">Ort</dt>
+            <dd class="min-w-0 break-words">
+              {#if ortLink}
+                <a href={ortLink} target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-akzent hover:underline"
+                  ><Icon name="map" size={13} class="shrink-0" />{ev.location}</a
+                >
+              {:else}{ev.location}{/if}
+            </dd>
+          {/if}
           {#each zeilen as [was, wert] (was)}
             <dt class="text-muted">{was}</dt>
             <dd class="min-w-0 break-words">{wert}</dd>

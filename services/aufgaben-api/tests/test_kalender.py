@@ -375,3 +375,31 @@ def test_vertrauliche_liste_aufloesen_meldet_titel_wieder(kal, client, kopf):
     gesehen.clear()
     assert client.delete(f"/api/listen/{liste['id']}", headers=kopf).status_code == 204
     assert [e["titel"] for e in _fristen(gesehen)[-1]] == ["Zahnarzt"]
+
+
+def test_aeltere_meldung_ueberholt_die_neuere_nicht(kal):
+    """abb1d114: zwei Vollstaende aus dem Threadpool, der aeltere kommt zuletzt an."""
+    from app import belegung
+    from app.auth import Me
+    gesehen, _ = kal
+    me = Me(sub="reihenfolge-probe", email="")
+    alt, neu = belegung.stand(), belegung.stand()
+    belegung._senden(me, [{"id": "neu"}], neu)
+    belegung._senden(me, [{"id": "alt"}], alt)
+    assert _belegungen(gesehen) == [[{"id": "neu"}]], "der aeltere Stand faellt weg"
+    belegung._fristen_senden(me, [], alt)
+    assert len([1 for m, p, *_ in gesehen if p.endswith("/faelligkeiten/aufgaben")]) == 1, \
+        "je Art eine eigene Reihe: Fristen haengen nicht an den Belegungen"
+
+
+def test_gescheiterter_neuer_stand_laesst_den_aelteren_trotzdem_weg(kal):
+    from app import belegung
+    from app.auth import Me
+    gesehen, antworten = kal
+    me = Me(sub="reihenfolge-probe-2", email="")
+    alt, neu = belegung.stand(), belegung.stand()
+    antworten[("PUT", "/api/planung/belegungen/aufgaben")] = kalender.KalenderNichtErreichbar("weg")
+    belegung._senden(me, [{"id": "neu"}], neu)
+    antworten.pop(("PUT", "/api/planung/belegungen/aufgaben"))
+    belegung._senden(me, [{"id": "alt"}], alt)
+    assert _belegungen(gesehen) == [[{"id": "neu"}]]

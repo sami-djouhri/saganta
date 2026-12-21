@@ -119,13 +119,13 @@
           aria-selected={i === selected}
           data-idx={i}
           class="flex w-full items-center justify-between rounded px-3 py-2 text-left"
-          class:bg-accent-600={i === selected}
-          class:text-white={i === selected}
+          class:bg-accent-500={i === selected}
+          class:text-accent-ink={i === selected}
           onmousemove={() => (selected = i)}
           onclick={() => runAt(i)}
         >
           <span>{cmd.label}</span>
-          {#if cmd.hint}<kbd class="text-xs" class:text-muted={i !== selected} class:text-white={i === selected}>{cmd.hint}</kbd>{/if}
+          {#if cmd.hint}<kbd class="text-xs" class:text-muted={i !== selected} class:text-accent-ink={i === selected}>{cmd.hint}</kbd>{/if}
         </button>
       </li>
     {/each}

@@ -19,7 +19,6 @@ Dateien zu einem MP3 zusammengefuegt.
 """
 from __future__ import annotations
 
-import base64
 import json
 import math
 import operator
@@ -107,15 +106,6 @@ def vektor_von(zentroid: bytes | None) -> tuple[float, ...] | None:
     v.frombytes(zentroid)
     n = math.sqrt(sum(x * x for x in v))
     return tuple(x / n for x in v) if n else None
-
-
-def zentroid_aus_text(text: str | None) -> bytes | None:
-    if not text:
-        return None
-    try:
-        return base64.b64decode(text)
-    except (ValueError, TypeError):
-        return None
 
 
 def _aehnlich(a: tuple[float, ...] | None, b: tuple[float, ...] | None) -> float:

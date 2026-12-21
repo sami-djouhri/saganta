@@ -12,6 +12,7 @@
   import type { Aufgabe, Liste, Projekt } from '$lib/aufgaben-bff';
   import { ENERGIEN, ENERGIE_STIL, PRIORITAETEN, PRIO_STIL, tagePlus } from '$lib/ordnen';
   import { zuordnungVon } from '$lib/zuordnung';
+  import { WO_STIL, WO_WERTE } from '$lib/wo';
   import { fristVorschlaege } from '$lib/ueberblick';
   import { fokus } from '$lib/fokus-speicher.svelte';
   import ZuordnungAuswahl from './ZuordnungAuswahl.svelte';
@@ -301,6 +302,31 @@
             <span class="block text-xs text-muted"
               >Beim Abhaken entsteht die nächste Runde, fällig so viele Tage später.</span
             >
+          </label>
+          <!-- Wo (seit 2026-12-20): „unterwegs“ und ein bestimmter Ort kommen nicht
+               in den Tagesplan, der Kalender zeigt sie im Heimweg-Hinweis. -->
+          <label class="block space-y-1">
+            <span class="text-xs uppercase tracking-wider text-muted">Wo</span>
+            <select
+              name="wo"
+              class="w-full rounded-md border border-border-stark bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent-500"
+            >
+              <option value="">egal</option>
+              {#each WO_WERTE as w (w)}
+                <option value={w} selected={aufgabe.wo === w}>{WO_STIL[w].label}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs uppercase tracking-wider text-muted">Ort (nur bei bestimmtem Ort)</span>
+            <input
+              type="text"
+              name="ort_name"
+              maxlength="100"
+              value={aufgabe.ort_name ?? ''}
+              placeholder="z. B. Baumarkt"
+              class="w-full rounded-md border border-border-stark bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent-500"
+            />
           </label>
         </div>
 

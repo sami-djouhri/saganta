@@ -3,6 +3,7 @@
   import { Icon } from '@saganta/ui';
   import type { Aufgabe, Liste, Projekt } from '$lib/aufgaben-bff';
   import type { NotizKurz } from '$lib/server/notizen';
+  import { woEtikett } from '$lib/wo';
   import { LIEGT_AB_TAGEN, PRIO_STIL, datumsEtikett, dauer, istOffen, istUeberfaellig, liegtSeit, turnusEtikett, unterFortschritt } from '$lib/ordnen';
   import { fristEtikett, istHoch } from '$lib/ueberblick';
   import { fokus } from '$lib/fokus-speicher.svelte';
@@ -74,6 +75,8 @@
     if (offen && aufgabe.estimated_minutes) t.push({ text: dauer(aufgabe.estimated_minutes) });
     if (aufgabe.turnus_tage)
       t.push({ text: `↻ ${turnusEtikett(aufgabe.turnus_tage)}`, titel: `wiederholt sich ${aufgabe.turnus_tage} Tage nach dem Abhaken` });
+    const wo = woEtikett(aufgabe.wo, aufgabe.ort_name);
+    if (offen && wo) t.push({ text: wo, titel: 'wo zu erledigen; kommt nicht in den Tagesplan, wenn unterwegs oder an einem Ort' });
     if (offen && unter) t.push({ text: `${unter.erledigt}/${unter.gesamt} Schritte` });
     if (notizen.length) t.push({ text: notizen.length === 1 ? '1 Notiz' : `${notizen.length} Notizen` });
     // Bleibt liegen. Nicht als Vorwurf, sondern damit „machen oder streichen" sichtbar wird.

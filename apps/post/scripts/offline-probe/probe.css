@@ -1,0 +1,4 @@
+/* Ersetzt das '../app.css' des Layouts (Alias in vite.config.ts): EINE Kopie
+   des CSS, dazu @source, damit Tailwind alle Seiten der App liest. */
+@import '../../src/app.css';
+@source '../../src';

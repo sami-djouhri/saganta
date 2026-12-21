@@ -58,6 +58,9 @@ export interface Aufgabe {
   unteraufgaben?: Unteraufgabe[] | null;
   /** Turnus ab Erledigung in Tagen: beim Abhaken legt der Dienst die naechste Runde an. */
   turnus_tage?: number | null;
+  wo?: string | null;
+  /** Name des Orts, nur bei `wo = ort`. */
+  ort_name?: string | null;
 }
 
 export interface Unteraufgabe {

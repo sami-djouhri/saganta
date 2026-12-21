@@ -607,7 +607,7 @@
       </div>
       <a
         href={hrefWith({ offen: null, verfassen: null })}
-        class="shrink-0 text-muted transition-colors hover:text-text"
+        class="-m-[13px] grid size-11 shrink-0 place-items-center rounded-md text-muted transition-colors hover:text-text"
         aria-label="Schließen"
       >
         <Icon name="x" size={18} />
@@ -675,7 +675,7 @@
       </div>
       <a
         href={hrefWith({ offen: null })}
-        class="shrink-0 text-muted transition-colors hover:text-text"
+        class="-m-[13px] grid size-11 shrink-0 place-items-center rounded-md text-muted transition-colors hover:text-text"
         aria-label="Schließen"
       >
         <Icon name="x" size={18} />

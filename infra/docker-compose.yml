@@ -386,8 +386,13 @@ services:
       SAGANTA_FREMDFELDER: ablehnen
       LLM_BASE_URL: https://192.0.2.10:8448/v1
       OHNE_NAECHSTE_AKTION: homelab-owner
+      # Dienstschluessel (nur Hashes), angelegt von der Freigabe
+      # konto-claude-aufgaben-schluessel. Verzeichnis statt Einzeldatei: ein
+      # os.replace auf dem Wirt erreicht eine eingehaengte Einzeldatei nicht.
+      DIENSTSCHLUESSEL_DATEI: /dienstschluessel/schluessel.json
     volumes:
       - projectdeck-data:/data
+      - ./dienstschluessel/projectdeck-api:/dienstschluessel:ro
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]

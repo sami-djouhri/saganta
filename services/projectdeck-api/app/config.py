@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
 
+    # Dauerhafte, sperrbare Dienstschluessel neben dem JWT (Automatik-Konto, ZIELBILD
+    # 113 B1; saganta_dienst/dienstschluessel.py). Die Datei traegt nur Hashes und
+    # wird bei jeder Aenderung neu gelesen; leer oder fehlend = kein Schluessel gilt.
+    dienstschluessel_datei: str = ""
+
     allowed_subs: Annotated[list[str], NoDecode] = []
 
     cors_origins: Annotated[list[str], NoDecode] = [

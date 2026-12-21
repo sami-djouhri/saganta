@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KalenderEvent } from './kalender-bff';
-import { artText, erinnerungText, kartenDatum, schnellgriffe, terminRechte, WEGE_KALENDER, wiederholungText } from './terminkarte';
+import { artText, erinnerungText, kartenDatum, kartenLink, schnellgriffe, terminRechte, WEGE_KALENDER, wiederholungText } from './terminkarte';
 
 const termin = (x: Partial<KalenderEvent> = {}): KalenderEvent => ({
   id: 't1',
@@ -45,5 +45,21 @@ describe('terminkarte', () => {
     expect(wiederholungText('FREQ=WEEKLY;BYDAY=MO,TH')).toBe('Wöchentlich am Mo, Do');
     expect(wiederholungText('FREQ=WEEKLY;INTERVAL=2;UNTIL=20261113T145959Z')).toBe('Alle 2 Wochen bis 13.11.2026');
     expect(wiederholungText('FREQ=DAILY')).toBe('Täglich');
+  });
+});
+
+describe('kartenLink', () => {
+  it('setzt Lage und Naehe in den Hash der Karten-App', () => {
+    expect(kartenLink('https://karten.home.arpa', { text: 'x', lat: 51.5, lon: 7.4, genauigkeit: 'hausnummer' })).toBe(
+      'https://karten.home.arpa/#18/51.5/7.4',
+    );
+    expect(kartenLink('https://karten.home.arpa/', { text: 'x', lat: 51.5, lon: 7.4, genauigkeit: 'ort' })).toBe(
+      'https://karten.home.arpa/#13/51.5/7.4',
+    );
+  });
+  it('gibt ohne Treffer, ohne Basis oder mit kaputten Zahlen keinen Link', () => {
+    expect(kartenLink('https://karten.home.arpa', undefined)).toBeNull();
+    expect(kartenLink('', { text: 'x', lat: 1, lon: 2 })).toBeNull();
+    expect(kartenLink('https://k', { text: 'x', lat: Number.NaN, lon: 2 })).toBeNull();
   });
 });

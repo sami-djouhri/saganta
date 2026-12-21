@@ -137,10 +137,29 @@ export function inclusiveEndKey(ev: KalenderEvent): string {
   return endKey;
 }
 
+/**
+ * Endet ein Termin genau um Mitternacht des Folgetags (22:00 bis 24:00), gehoert
+ * er ganz zum Starttag. Ohne diese Ausnahme galt er als mehrtaegig: die Woche
+ * legte ihn in die Ganztags-Zeile, und ueberall stand „ab 22:00“.
+ */
+export function endetUmMitternachtDanach(ev: KalenderEvent): boolean {
+  if (ev.all_day) return false;
+  const start = dayKeyOf(ev);
+  const ende = endOf(ev);
+  if (!start || !ende || endDayKey(ev) !== shiftDay(start, 1)) return false;
+  const uhr = fmtTime(ende);
+  return uhr === '00:00' || uhr === '24:00';
+}
+
 export function isMultiDay(ev: KalenderEvent): boolean {
   if (ev.all_day) return false;
   const ek = endDayKey(ev);
-  return !!ek && ek !== dayKeyOf(ev);
+  return !!ek && ek !== dayKeyOf(ev) && !endetUmMitternachtDanach(ev);
+}
+
+/** Endminute im Tag (Berlin); ein Ende um Mitternacht danach zaehlt als 1440. */
+export function endMinuteOfDay(ev: KalenderEvent): number {
+  return endetUmMitternachtDanach(ev) ? 24 * 60 : minutesOfDay(endOf(ev));
 }
 
 export function fmtDate(iso: string): string {
