@@ -100,7 +100,7 @@ class Beziehung(BaseModel):
         return self
 
 
-FELDER_STAND = 2
+FELDER_STAND = 3
 
 
 class _Felder(BaseModel):

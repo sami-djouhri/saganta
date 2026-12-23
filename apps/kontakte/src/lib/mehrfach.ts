@@ -19,8 +19,7 @@ export interface Beziehung {
   name: string;
 }
 
-/** Stand der Felder, den dieses Web kennt (`schemas.FELDER_STAND` im Dienst). */
-export const FELDER_STAND = 2;
+export const FELDER_STAND = 3;
 
 export const TELEFON_ARTEN: Record<TelefonArt, string> = { mobil: 'Mobil', privat: 'Privat', arbeit: 'Arbeit', sonst: 'Telefon' };
 export const MAIL_ARTEN: Record<MailArt, string> = { privat: 'Privat', arbeit: 'Arbeit', sonst: 'E-Mail' };

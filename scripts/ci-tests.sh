@@ -6,7 +6,7 @@ PY="${PYTHON:-python3}"
 
 declare -A MINDEST=(
   [_geteilt]=97
-  [assistent-api]=32
+  [assistent-api]=78
   [aufgaben-api]=137
   [kalender-bff]=136
   [kontakte-api]=56

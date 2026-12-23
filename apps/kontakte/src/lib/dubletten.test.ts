@@ -4,7 +4,7 @@
  * Ergebnis bauen. Wer hier einen Fall ändert, ändert ihn dort mit.
  */
 import { describe, expect, it } from 'vitest';
-import { finden, rufnummerVergleichbar, zusammen, type DublettenKontakt } from './dubletten';
+import { alsFormular, finden, paarSchluessel, rufnummerVergleichbar, verschiedenLaden, verschiedenMerken, zusammen, type DublettenKontakt } from './dubletten';
 import { lesen, schonDa, schreiben } from './vcard';
 
 function k(teil: Partial<DublettenKontakt> & { id: string }): DublettenKontakt {
@@ -24,11 +24,37 @@ describe('Dubletten', () => {
       k({ id: 'e', name: 'Zora Z', email: ' Z@example.invalid ' }),
       k({ id: 'g', name: 'Verschlüsselt', gesperrt: true }),
     ]).map((p) => [p.a.id, p.b.id, p.grund]);
+    // Sichere Paare zuerst, gleicher Name allein danach als Frage.
     expect(paare).toEqual([
       ['a', 'b', 'gleiche Nummer'],
-      ['a', 'c', 'gleicher Name'],
       ['d', 'e', 'gleiche Mail'],
+      ['a', 'c', 'gleicher Name: dieselbe Person?'],
     ]);
+  });
+
+  it('gleicher Name ist nur eine Frage; Marke und verschiedene Zusätze nehmen sie weg', () => {
+    const a = k({ id: 'a', name: 'Anna', zusatz: 'Arbeit' });
+    const b = k({ id: 'b', name: 'Anna', zusatz: 'Nachbarin' });
+    const c = k({ id: 'c', name: 'Anna' });
+    const paare = finden([a, b, c]);
+    expect(paare.map((p) => paarSchluessel(p.a.id, p.b.id))).toEqual(['a|c', 'b|c']);
+    expect(paare.every((p) => !p.sicher && p.zusatzHilft)).toBe(true);
+    expect(finden([a, b, c], new Set(['a|c'])).map((p) => paarSchluessel(p.a.id, p.b.id))).toEqual(['b|c']);
+    const nachname = finden([k({ id: 'x', name: 'Anna Berg' }), k({ id: 'y', name: 'Anna Berg' })]);
+    expect(nachname[0]!.zusatzHilft).toBe(false);
+    // Gleiche Nummer bleibt sicher doppelt, auch mit verschiedenen Zusätzen.
+    expect(finden([{ ...a, telefon: '0151 1' }, { ...b, telefon: '0151 1' }])[0]!.sicher).toBe(true);
+    expect(zusammen(c, a).entwurf.zusatz).toBe('Arbeit');
+    expect(alsFormular(zusammen(c, a).entwurf).get('zusatz')).toBe('Arbeit');
+  });
+
+  it('merkt verschiedene Personen nur in der Ablage des Browsers', () => {
+    const daten = new Map<string, string>();
+    const ablage = { getItem: (s: string) => daten.get(s) ?? null, setItem: (s: string, v: string) => void daten.set(s, v) };
+    expect(verschiedenLaden(ablage).size).toBe(0);
+    verschiedenMerken(ablage, paarSchluessel('b', 'a'));
+    expect([...verschiedenLaden(ablage)]).toEqual(['a|b']);
+    expect(verschiedenLaden({ getItem: () => 'kaputt' }).size).toBe(0);
   });
 
   it('füllt Lücken aus dem zweiten und vereinigt Tage, Termine und Notizen', () => {

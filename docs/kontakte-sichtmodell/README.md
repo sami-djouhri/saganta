@@ -51,8 +51,15 @@ Klartext darin (UTF-8-JSON, fehlende Felder gelten als leer):
  "emails": [{"art": "privat|arbeit|sonst", "wert": "..."}],
  "adressen": [{"art": "wohnung|arbeit|sonst", "wert": "..."}],
  "links": [{"bezeichnung": "...", "url": "https://..."}],
- "beziehungen": [{"art": "Schwester", "kontakt_id": "<id>|null", "name": "..."}]}
+ "beziehungen": [{"art": "Schwester", "kontakt_id": "<id>|null", "name": "..."}],
+ "zusatz": "Arbeit|null"}
 ```
+
+- Seit 2026-12-23 (Feldstand 3): `zusatz` unterscheidet Menschen mit gleichem
+  Namen („Anna (Arbeit)“), höchstens 60 Zeichen. Es steht **nur im Chiffrat**;
+  offene Kontakte haben keinen, der Dienst kennt das Feld nicht. Zwei
+  verschiedene Zusätze nehmen ein Paar aus der Dubletten-Frage. Ins
+  Geräte-Adressbuch geht nur der Name: der Abgleich läuft in beide Richtungen.
 
 - Seit 2026-12-13 (Feldstand 2): die Listen tragen alle Nummern, Mails und
   Adressen; `telefon`/`email` sind ihr erster Eintrag, `adresse` die erste

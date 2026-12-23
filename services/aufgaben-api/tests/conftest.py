@@ -53,3 +53,11 @@ def kopf():
 @pytest.fixture
 def kopf_zwei():
     return {"Authorization": f"Bearer {token_fuer('nutzer-zwei')}"}
+
+
+@pytest.fixture(autouse=True)
+def ohne_projekte_dienst(monkeypatch):
+    """Kein Test spricht den echten Projekte-Dienst an; wer Fristen braucht, setzt sie."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "projectdeck_api_url", "")

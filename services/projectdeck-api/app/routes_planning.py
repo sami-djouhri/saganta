@@ -7,10 +7,9 @@ from starlette.concurrency import run_in_threadpool
 from . import ai, aufgaben_dienst
 from .auth import CurrentUser, Me
 from .db import get_db
-from .focus import set_focus
 from .gliederung import eltern_und_kinder
 from .models import Project
-from .schemas import AISuggestOut, WeeklyFocusIn, WeeklyFocusOut
+from .schemas import AISuggestOut
 
 router = APIRouter()
 
@@ -21,24 +20,6 @@ def _owned(db: Session, me: Me, project_id: int) -> Project:
         raise HTTPException(404, "project not found")
     return p
 
-
-# ---------- Weekly Focus ----------
-@router.get("/focus", response_model=WeeklyFocusOut)
-def get_focus(week: str | None = None, me: Me = CurrentUser, db: Session = Depends(get_db)) -> WeeklyFocusOut:
-    from .focus import lesen
-
-    return WeeklyFocusOut.model_validate(lesen(db, me.sub, week))
-
-
-@router.put("/focus", response_model=WeeklyFocusOut)
-def put_focus(payload: WeeklyFocusIn, me: Me = CurrentUser, db: Session = Depends(get_db)) -> WeeklyFocusOut:
-    # nur eigene Projekte zulassen
-    for pid in payload.project_ids + payload.maintenance_project_ids:
-        _owned(db, me, pid)
-    wf = set_focus(
-        db, me.sub, payload.project_ids, payload.maintenance_project_ids, payload.week_iso
-    )
-    return WeeklyFocusOut.model_validate(wf)
 
 
 

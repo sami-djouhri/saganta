@@ -91,7 +91,6 @@ class TestAkte(unittest.TestCase):
         client.post(f"/api/projects/{jelly['id']}/aufgaben", json={"titel": "Plugin pruefen", "faellig": "2027-01-10"})
         client.post(f"/api/projects/{geteilt['id']}/aufgaben", json={"titel": "Geteilte Aufgabe", "tag": "2027-03-01"})
         client.post(f"/api/projects/{medien['id']}/aufgaben", json={"titel": "Uebergreifend"})
-        client.post(f"/api/projects/{tresor['id']}/milestones", json={"title": "Tresor-Zentrale", "target_date": "2027-02-01"})
         client.post(f"/api/projects/{tresor['id']}/kontakte", json={"kontakt_id": "k-1", "rolle": "Helferin"})
         TERMINE.append({"id": "t1", "title": "Abnahme", "start": "2027-01-05T10:00:00",
                         "end": "2027-01-05T11:00:00", "projekt": jelly["slug"]})
@@ -105,7 +104,7 @@ class TestAkte(unittest.TestCase):
         self.assertEqual(titel, ["Geteilte Aufgabe", "Plugin pruefen", "Uebergreifend"])
         arten = [(z["art"], z["titel"]) for z in a["zeitleiste"]]
         self.assertEqual(arten, [("termin", "Abnahme"), ("frist", "Plugin pruefen"),
-                                 ("projektfrist", "Frist: Akte Medien"), ("meilenstein", "Tresor-Zentrale"),
+                                 ("projektfrist", "Frist: Akte Medien"),
                                  ("geplant", "Geteilte Aufgabe")])
         self.assertEqual(a["zeitleiste"][0]["uhrzeit"], "10:00")
         self.assertEqual([k["projekt"] for k in a["kontakte"]], [tresor["slug"]])

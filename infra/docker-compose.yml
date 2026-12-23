@@ -58,9 +58,11 @@ services:
       - ../downloads:/app/downloads:ro
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   saganta-shell-api:
@@ -77,9 +79,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   auth-proxy:
@@ -94,9 +98,11 @@ services:
     networks: [kern-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Saganta Kalender: eigene Sub-App (ersetzt das frühere Edge-Routing zum nativen kalender:8085).
@@ -119,9 +125,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   kalender-bff:
@@ -138,9 +146,11 @@ services:
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   news:
@@ -162,9 +172,11 @@ services:
       - ./secrets/certs/saganta.crt:/certs/saganta.crt:ro
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # news-api ist der erste Saganta-Backend mit ausgehendem Internet-Zugriff (RSS-Fetch).
@@ -188,9 +200,11 @@ services:
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem fitness (SPA+API).
@@ -209,9 +223,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem mealprep (SPA+API).
@@ -229,9 +245,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Auth-Gating Reverse-Proxy (apps/app-proxy) vor nativem lager (SPA+API).
@@ -249,9 +267,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   saganta-einkaufsliste:
@@ -271,9 +291,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Post-Aggregations-BFF: mail-api (IMAP) + briefkasten (Briefe/Vertraege).
@@ -299,9 +321,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # --- Auth (better-auth): ersetzt Authelia/Zitadel-OIDC ---
@@ -324,9 +348,11 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   saganta-auth-db:
@@ -344,9 +370,11 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U saganta_auth -d saganta_auth"]
-      interval: 10s
+      interval: 2m
       timeout: 5s
       retries: 5
+      start_period: 60s
+      start_interval: 5s
 
   # Saganta ProjectDeck: Portfolio-/Entscheidungszentrale für alle Projekte.
   # apps/projectdeck (SvelteKit) → services/projectdeck-api (FastAPI, eigene DB) +
@@ -368,9 +396,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   projectdeck-api:
@@ -396,9 +426,11 @@ services:
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   # Saganta Notizen: Notizbuecher, Markdown-Notizen mit Anhaengen, Verknuepfungen
@@ -427,9 +459,11 @@ services:
     networks: [eingang-net, kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   notizen-api:
@@ -448,9 +482,11 @@ services:
     networks: [kern-net, tagebuch-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   aufgaben:
@@ -470,9 +506,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   kontakte:
@@ -495,9 +533,11 @@ services:
     networks: [eingang-net, kern-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   tagebuch:
@@ -517,9 +557,11 @@ services:
     networks: [eingang-net, kern-net, app-net, tagebuch-net]
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   tagebuch-api:
@@ -536,9 +578,11 @@ services:
     networks: [tagebuch-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   aufgaben-api:
@@ -557,9 +601,11 @@ services:
     networks: [kern-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   kontakte-api:
@@ -579,9 +625,11 @@ services:
     networks: [kern-net, tagebuch-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   assistent-api:
@@ -601,9 +649,11 @@ services:
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
   mail-api:
@@ -621,9 +671,11 @@ services:
     networks: [kern-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
-      interval: 30s
+      interval: 2m
       timeout: 5s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     <<: *hardening
 
 volumes:

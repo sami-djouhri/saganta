@@ -22,6 +22,41 @@
     liste?.scrollTo({ top: liste.scrollHeight, behavior: 'smooth' });
   }
 
+  /** Sekunden, seit die laufende Frage gestartet ist (Anzeige). */
+  let gewartet = $state(0);
+  /** Laenger wartet die Seite nicht; der kalender-bff gibt nach 180 s auf. */
+  const WARTEN_MAX_S = 200;
+
+  /**
+   * Startet die Frage als Auftrag und fragt nach, bis sie fertig ist
+   * (`$lib/server/auftraege.ts`). Erst nach 250 ms, dann alle 2 s: feste
+   * Regeln antworten sofort, das Modell braucht bis zu drei Minuten.
+   */
+  async function fragen(text: string, verlauf: { rolle: string; text: string }[]): Promise<AssistentAntwort> {
+    const r = await fetch('/assistent/frage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nachricht: text, verlauf }),
+    });
+    const s = (await r.json().catch(() => ({}))) as { auftrag?: string; fehler?: string };
+    if (!r.ok || !s.auftrag) throw new Error(s.fehler ?? `Antwort ${r.status}`);
+    const beginn = Date.now();
+    let pause = 250;
+    for (;;) {
+      await new Promise((w) => setTimeout(w, pause));
+      pause = 2000;
+      gewartet = Math.round((Date.now() - beginn) / 1000);
+      const a = await fetch(`/assistent/frage?auftrag=${encodeURIComponent(s.auftrag)}`);
+      const j = (await a.json().catch(() => ({}))) as {
+        zustand?: string; antwort?: AssistentAntwort; fehler?: string;
+      };
+      if (!a.ok) throw new Error(j.fehler ?? `Antwort ${a.status}`);
+      if (j.zustand === 'fertig' && j.antwort && typeof j.antwort.antwort === 'string') return j.antwort;
+      if (j.zustand === 'fehler') throw new Error(j.fehler ?? 'unbekannter Fehler');
+      if (gewartet > WARTEN_MAX_S) throw new Error('keine Antwort nach über drei Minuten');
+    }
+  }
+
   async function senden(e: SubmitEvent) {
     e.preventDefault();
     const text = eingabe.trim();
@@ -30,16 +65,11 @@
     zeilen.push({ vomNutzer: true, text, karten: [], verworfen: [] });
     eingabe = '';
     laedt = true;
+    gewartet = 0;
     fehler = null;
     nachUnten();
     try {
-      const r = await fetch('/assistent/frage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nachricht: text, verlauf }),
-      });
-      const j = (await r.json().catch(() => ({}))) as Partial<AssistentAntwort> & { fehler?: string };
-      if (!r.ok || typeof j.antwort !== 'string') throw new Error(j.fehler ?? `Antwort ${r.status}`);
+      const j = await fragen(text, verlauf);
       // Karten-Kennungen sind je Antwort k1, k2, ...; mit der Zeilennummer im ganzen Verlauf eindeutig.
       const nummer = zeilen.length;
       zeilen.push({
@@ -151,7 +181,9 @@
       </div>
     {/each}
     {#if laedt}
-      <p class="text-sm text-muted">Der Assistent denkt nach, das dauert bis zu einer Minute …</p>
+      <p class="text-sm text-muted" aria-live="polite">
+        Der Assistent denkt nach{gewartet >= 2 ? ` (${gewartet} s)` : ''} … Mit dem Modell dauert es bis zu drei Minuten.
+      </p>
     {/if}
   </div>
 

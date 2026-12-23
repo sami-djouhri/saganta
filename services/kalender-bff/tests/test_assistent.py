@@ -325,6 +325,28 @@ class AssistentTest(unittest.TestCase):
         self.assertEqual(anfrage["reasoning_effort"], "low")
         self.assertEqual(anfrage["model"], "homelab-smart")
 
+    def test_regel_erkennt_abhaken_ohne_modell(self):
+        a = self._fragen({"antwort": "falsch", "aktionen": []}, nachricht="Steuererklärung ist erledigt")
+        self.assertEqual(MODELL_ANFRAGEN, [], "eine erkannte Nachricht fragt das Modell nicht")
+        self.assertIsNone(a["modell"])
+        self.assertEqual(a["karten"][0]["optionen"][0]["daten"], {"aufgabe_id": "todo-1"})
+        self.assertEqual(GESCHRIEBEN, [])
+
+    def test_regel_geht_auch_ohne_modell_im_haus(self):
+        self.settings.llm_model = "homelab-large"
+        try:
+            a = self._fragen({}, nachricht="Steuererklärung ist erledigt")
+            self.assertEqual(a["karten"][0]["art"], "aufgabe_erledigt")
+        finally:
+            self.settings.llm_model = "homelab-smart"
+
+    def test_nachschaerfen_korrigiert_den_umfang_des_modells(self):
+        a = self._fragen({"antwort": "ok", "aktionen": [
+            _aktion("termin_loeschen", "Chor gibt es nicht mehr", ziel_id="e-2", umfang="dieser")]},
+            nachricht="den Chor gibt es nicht mehr, oder was meinst du?")
+        self.assertEqual(len(MODELL_ANFRAGEN), 1)
+        self.assertEqual(a["karten"][0]["optionen"][0]["daten"]["umfang"], "alle")
+
     def test_fremdes_modell_wird_nicht_gefragt(self):
         self.settings.llm_model = "homelab-large"
         try:

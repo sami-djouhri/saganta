@@ -11,6 +11,11 @@ als Umgebung liegen. Der Schluessel wird nie ausgegeben::
     bash scripts/ki-chat-einrichten.sh --nur-messen
     docker exec -i saganta-kalender-bff python - homelab-smart < scripts/assistent-messen.py
 
+Seit 2026-12-22 geht ``--eval-stdin`` den Weg des Dienstes: feste Regeln
+zuerst (app/assistent_regeln.py), sonst das Modell mit SYSTEM und SCHEMA aus
+app/routes_assistent.py und danach ``nachschaerfen``. ``--nur-modell`` misst
+wie vorher nur das Modell mit der Fassung unten (zum Vergleich).
+
 Mit ``--eval-stdin`` liest es statt der FAELLE unten [{id, eingabe}] von stdin
 und gibt nur die rohen Antworten aus; so ruft es der Eval-Pruefstand
 (interne Notiz, ``lauf.py kalender_ki``, Katalog ../eval/assistent_faelle.yaml).
@@ -291,12 +296,51 @@ def bewerten(aktionen: list[dict], erwartet: list[dict]) -> list[str]:
     return fehler
 
 
-def anfrage(modell: str, url: str, kopf: dict, satz: str, mit_schema: bool):
+def kontext_eintraege(kontext: str = KONTEXT) -> dict[str, dict]:
+    """Die Zuordnung Kurzkennung -> Eintrag aus dem erfundenen Kontext.
+
+    Dieselbe Form wie ``routes_assistent.kontext_bauen`` sie liefert, damit die
+    festen Regeln (app/assistent_regeln.py) hier genauso greifen wie im Dienst.
+    """
+    arten = {"e": "termin", "s": "sitzung", "t": "aufgabe"}
+    eintraege: dict[str, dict] = {}
+    for m in re.finditer(r"^- ([est])-(\d+): (.*)$", kontext, re.M):
+        rest = m.group(3)
+        name = re.sub(r"\s*\((Serie[^)]*|angenommen|faellig [^)]*)\)\s*$", "", rest.split(": ")[-1]).strip()
+        art = arten[m.group(1)]
+        eintraege[f"{m.group(1)}-{m.group(2)}"] = {
+            "art": art, ("habit_name" if art == "sitzung" else "title"): name,
+            "serie": "(Serie" in rest,
+        }
+    return eintraege
+
+
+def dienstweg():
+    """Regeln, Systemtext und Schema des Dienstes, sofern im Container lesbar.
+
+    Bis 2026-12-22 mass dieses Skript das Modell mit seiner EIGENEN,
+    aelteren Fassung von SYSTEM und ARTEN (ohne die Beispiele fuer Aufgaben,
+    ohne ziel_anlegen und freie_zeit), und ohne die Regeln davor. Die
+    Grundlinie vom 13.12. (54,7 %) beschrieb damit nicht den Chat, sondern ein
+    Modell mit einem Text, den der Dienst gar nicht mehr schickt.
+    """
+    try:
+        from app.assistent_regeln import nachschaerfen, regel_aktionen, regel_antwort
+        from app.routes_assistent import SCHEMA as D_SCHEMA, SYSTEM as D_SYSTEM
+    except Exception:  # noqa: BLE001 - ausserhalb des Containers: alter Weg
+        return None
+    return {"regeln": regel_aktionen, "antwort": regel_antwort, "nach": nachschaerfen,
+            "system": D_SYSTEM, "schema": D_SCHEMA}
+
+
+def anfrage(modell: str, url: str, kopf: dict, satz: str, mit_schema: bool, weg: dict | None = None):
     """Ein Satz an das Modell. Gibt (Antwort, Sekunden) zurueck; wirft httpx.HTTPError."""
+    system = weg["system"] if weg else SYSTEM
+    schema = weg["schema"] if weg else SCHEMA
     rumpf = {
         "model": modell,
         "messages": [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": system},
             {"role": "user", "content": f"{KONTEXT}\nNachricht: {satz}"},
         ],
         "max_tokens": 800,
@@ -306,31 +350,49 @@ def anfrage(modell: str, url: str, kopf: dict, satz: str, mit_schema: bool):
     if mit_schema:
         rumpf["response_format"] = {
             "type": "json_schema",
-            "json_schema": {"name": "kalender_aktionen", "schema": SCHEMA},
+            "json_schema": {"name": "kalender_aktionen", "schema": schema},
         }
     start = time.monotonic()
     r = httpx.post(url, headers=kopf, timeout=180, json=rumpf)
     return r, time.monotonic() - start
 
 
-def eval_stdin(modell: str, url: str, kopf: dict, mit_schema: bool) -> None:
+def eval_stdin(modell: str, url: str, kopf: dict, mit_schema: bool, nur_modell: bool = False) -> None:
     """Fuer den Eval-Pruefstand (interne Notiz, Adapter kalender_ki).
 
     Liest [{id, eingabe}] von stdin und schreibt je Satz eine JSON-Zeile mit
     dem rohen Inhalt der Antwort. Bewertet wird draussen, mit normalisieren()
     und bewerten() aus dieser Datei; hier bleibt nur, was den Schluessel braucht.
     """
+    weg = None if nur_modell else dienstweg()
+    eintraege = kontext_eintraege()
     for fall in json.load(sys.stdin):
-        zeile = {"id": fall["id"]}
+        zeile = {"id": fall["id"], "weg": "modell" if weg is None else "dienst"}
+        if weg is not None:
+            start = time.monotonic()
+            regel = weg["regeln"](fall["eingabe"], eintraege)
+            if regel is not None:
+                zeile["weg"] = "regel"
+                zeile["dauer_ms"] = round((time.monotonic() - start) * 1000)
+                zeile["ausgabe"] = {"inhalt": json.dumps({"antwort": weg["antwort"](regel), "aktionen": regel},
+                                                         ensure_ascii=False), "ende": "regel"}
+                print(json.dumps(zeile, ensure_ascii=False), flush=True)
+                continue
         try:
-            r, dauer = anfrage(modell, url, kopf, fall["eingabe"], mit_schema)
+            r, dauer = anfrage(modell, url, kopf, fall["eingabe"], mit_schema, weg)
             zeile["dauer_ms"] = round(dauer * 1000)
             if r.status_code != 200:
                 zeile["fehler"] = f"HTTP {r.status_code}: {r.text[:160]}"
             else:
                 wahl = (r.json().get("choices") or [{}])[0]
-                zeile["ausgabe"] = {"inhalt": (wahl.get("message") or {}).get("content") or "",
-                                    "ende": wahl.get("finish_reason")}
+                inhalt = (wahl.get("message") or {}).get("content") or ""
+                obj = erstes_json(inhalt) if weg is not None else None
+                if obj is not None:
+                    # Wie im Dienst: die Aktionen des Modells nachschaerfen.
+                    obj["aktionen"] = weg["nach"](
+                        [a for a in obj.get("aktionen") or [] if isinstance(a, dict)], fall["eingabe"], eintraege)
+                    inhalt = json.dumps(obj, ensure_ascii=False)
+                zeile["ausgabe"] = {"inhalt": inhalt, "ende": wahl.get("finish_reason")}
         except httpx.HTTPError as e:
             zeile["fehler"] = type(e).__name__
         print(json.dumps(zeile, ensure_ascii=False), flush=True)
@@ -383,7 +445,8 @@ def main() -> int:
         print(f"Nicht erlaubt (kein Modell im Haus belegt): {fremd}")
         return 2
     if "--eval-stdin" in argumente:
-        eval_stdin(modelle[0], basis + "/v1/chat/completions", kopf, mit_schema)
+        eval_stdin(modelle[0], basis + "/v1/chat/completions", kopf, mit_schema,
+                   nur_modell="--nur-modell" in argumente)
         return 0
     for m in modelle:
         messen(m, basis + "/v1/chat/completions", kopf, mit_schema)

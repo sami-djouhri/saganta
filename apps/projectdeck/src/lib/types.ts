@@ -86,49 +86,6 @@ export interface AufgabeUebersicht extends Aufgabe {
   project_status: string;
 }
 
-export interface Asset {
-  id: number;
-  project_id: number;
-  type: string;
-  label: string;
-  value: string;
-  url: string | null;
-  visibility: string;
-}
-
-export interface Milestone {
-  id: number;
-  project_id: number;
-  title: string;
-  description: string | null;
-  target_date: string | null;
-  status: string;
-}
-
-export interface Review {
-  id: number;
-  project_id: number;
-  review_date: string;
-  decision: string;
-  notes: string | null;
-  next_action: string | null;
-  new_status: string | null;
-  new_priority: number | null;
-  new_weekly_budget_minutes: number | null;
-  created_at: string;
-}
-
-export interface ReadinessItem {
-  done: boolean;
-  note: string | null;
-}
-export interface Readiness {
-  project_id: number;
-  items: Record<string, ReadinessItem>;
-  completed: number;
-  total: number;
-}
-
 export interface DeadlineRisk {
   project_id: number;
   slug: string;
@@ -163,14 +120,6 @@ export interface Dashboard {
   counts: Record<string, number>;
   tiles: Record<string, Project[]>;
   findings: Finding[];
-}
-
-export interface WeeklyFocus {
-  id: number | null;
-  owner: string;
-  week_iso: string;
-  project_ids: number[];
-  maintenance_project_ids: number[];
 }
 
 export interface AISuggest {

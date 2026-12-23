@@ -1,12 +1,13 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { alsFormular, finden, rufnummerVergleichbar, zusammen } from '$lib/dubletten';
+  import { browser } from '$app/environment';
+  import { alsFormular, finden, paarSchluessel, rufnummerVergleichbar, verschiedenLaden, verschiedenMerken, zusammen } from '$lib/dubletten';
   import { verschluesseltSpeichern } from '$lib/sicht/speichern';
   import { lesen, schonDa, schreiben } from '$lib/vcard';
   import type { KontaktSicht } from '$lib/sicht/kontakt';
   import { Button, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { abstand, anlass, datumLang, gruppenStil, kuerzel } from '$lib/anzeige';
+  import { abstand, anlass, anzeigeName, datumLang, gruppenStil, kuerzel } from '$lib/anzeige';
   import { anstehendAus, ansicht, gruppenAus, sortiert } from '$lib/sicht/kontakt';
   import { tresor } from '$lib/sicht/tresor.svelte';
   import type { ActionData, PageData } from './$types';
@@ -39,7 +40,7 @@
       if (gruppe && k.gruppe !== gruppe) return false;
       const s = suche.trim().toLowerCase();
       if (!s) return true;
-      return [k.name, k.gruppe, k.notiz, ...k.telefone.map((t) => t.wert), ...k.emails.map((m) => m.wert), ...k.adressen.map((x) => x.wert), k.telefon, k.email, k.adresse].some((t) =>
+      return [k.name, k.zusatz, k.gruppe, k.notiz, ...k.telefone.map((t) => t.wert), ...k.emails.map((m) => m.wert), ...k.adressen.map((x) => x.wert), k.telefon, k.email, k.adresse].some((t) =>
         (t ?? '').toLowerCase().includes(s),
       );
     }),
@@ -56,7 +57,13 @@
 
   // Doppelte Kontakte, dieselbe Regel wie in der App (`$lib/dubletten`).
   // Gesperrte bleiben draussen: was der Browser nicht lesen kann, vergleicht er nicht.
-  const paare = $derived(finden(kontakte));
+  // „Verschiedene Personen“ liegt nur im Browser, wie in der App nur im Gerät.
+  let verschieden = $state<Set<string>>(browser ? verschiedenLaden(localStorage) : new Set());
+  const paare = $derived(finden(kontakte, verschieden));
+  function verschiedenePersonen(a: KontaktSicht, b: KontaktSicht) {
+    verschieden = verschiedenMerken(browser ? localStorage : null, paarSchluessel(a.id, b.id));
+    meldung = 'Gemerkt: zwei verschiedene Personen.';
+  }
   let dublettenOffen = $state(false);
   let arbeitet = $state(false);
   let meldung = $state<string | null>(null);
@@ -206,29 +213,39 @@
       </button>
       {#if dublettenOffen}
         <p class="mt-2 text-xs text-muted">
-          Gleiche Nummer, gleiche Mail oder gleicher Name. Der behaltene gewinnt bei jedem Feld, das er hat; Lücken,
+          Gleiche Nummer oder gleiche Mail; gleicher Name allein ist nur eine Frage. Der behaltene gewinnt bei jedem Feld, das er hat; Lücken,
           Jahrestage, Termine und Notizen kommen vom zweiten dazu. Der zweite geht in den Papierkorb.
         </p>
         <ul class="mt-3 space-y-3">
           {#each paare as p (p.a.id + p.b.id)}
             {@const verschluesselt = p.a.privat || p.b.privat}
             <li class="rounded-lg border border-border bg-surface-2/50 p-3">
-              <p class="text-sm"><span class="font-medium">{p.a.name}</span> und <span class="font-medium">{p.b.name}</span>
+              <p class="text-sm"><span class="font-medium">{anzeigeName(p.a)}</span> und <span class="font-medium">{anzeigeName(p.b)}</span>
                 <span class="text-muted">· {p.grund}</span></p>
               <div class="mt-2 flex flex-wrap gap-2">
                 {#each [{ behalten: p.a, weg: p.b }, { behalten: p.b, weg: p.a }] as { behalten, weg } (behalten.id)}
                   {#if verschluesselt}
                     <Button type="button" size="sm" variant="ghost" disabled={arbeitet}
-                      onclick={() => verschluesseltZusammen(behalten, weg)}>„{behalten.name}“ behalten</Button>
+                      onclick={() => verschluesseltZusammen(behalten, weg)}>„{anzeigeName(behalten)}“ behalten</Button>
                   {:else}
                     <form method="POST" action="?/zusammenfuehren" use:enhance>
                       <input type="hidden" name="behalten" value={behalten.id} />
                       <input type="hidden" name="weg" value={weg.id} />
-                      <Button type="submit" size="sm" variant="ghost">„{behalten.name}“ behalten</Button>
+                      <Button type="submit" size="sm" variant="ghost">„{anzeigeName(behalten)}“ behalten</Button>
                     </form>
                   {/if}
                 {/each}
+                {#if !p.sicher}
+                  <Button type="button" size="sm" variant="ghost" onclick={() => verschiedenePersonen(p.a, p.b)}>Verschiedene Personen</Button>
+                {/if}
               </div>
+              {#if p.zusatzHilft && p.a.privat && p.b.privat}
+                <p class="mt-2 text-xs text-muted">
+                  Tipp: ein Zusatz wie „Arbeit“ oder „Nachbarin“ unterscheidet die beiden überall. Eintragen beim Bearbeiten:
+                  <a class="underline" href="/k/{p.a.id}#zusatz">{anzeigeName(p.a)}</a>,
+                  <a class="underline" href="/k/{p.b.id}#zusatz">{anzeigeName(p.b)}</a>
+                </p>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -301,7 +318,7 @@
                 aria-hidden="true">{#if k.gesperrt}<Icon name="lock" size={14} />{:else}{kuerzel(k.name)}{/if}</span
               >
               <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium {k.gesperrt ? 'text-muted' : ''}">{k.name}</span>
+                <span class="block truncate font-medium {k.gesperrt ? 'text-muted' : ''}">{anzeigeName(k)}</span>
                 <span class="block truncate text-sm text-muted">
                   {[k.telefon, k.email].filter(Boolean).join(' · ') || (k.geburtstag ? `Geburtstag ${datumLang(k.geburtstag)}` : '')}
                 </span>

@@ -80,25 +80,10 @@ class TestProjectLifecycle(unittest.TestCase):
         b = client.post("/api/projects", json={"name": "Doppelt"}).json()
         self.assertNotEqual(a["slug"], b["slug"])
 
-    def test_review_applies_decision(self):
-        p = client.post("/api/projects", json={"name": "Review-Test", "status": "active"}).json()
-        r = client.post(
-            f"/api/projects/{p['id']}/reviews",
-            json={"decision": "pause", "new_status": "frozen", "new_priority": 4},
-        )
-        self.assertEqual(r.status_code, 201, r.text)
-        updated = client.get(f"/api/projects/{p['id']}").json()
-        self.assertEqual(updated["status"], "frozen")
-        self.assertEqual(updated["priority"], 5)  # 4 rastet auf niedrig ein
-        self.assertEqual(updated["prioritaet"], "niedrig")
-        self.assertIsNotNone(updated["last_reviewed_at"])
-
     def test_unbekannter_status_wird_abgelehnt(self):
         self.assertEqual(client.post("/api/projects", json={"name": "Tippfehler", "status": "plannd"}).status_code, 422)
         p = client.post("/api/projects", json={"name": "Status-Test"}).json()
         self.assertEqual(client.patch(f"/api/projects/{p['id']}", json={"status": "aktiv"}).status_code, 422)
-        r = client.post(f"/api/projects/{p['id']}/reviews", json={"decision": "x", "new_status": "eingefroren"})
-        self.assertEqual(r.status_code, 422)
         self.assertEqual(client.patch(f"/api/projects/{p['id']}", json={"status": "idea"}).json()["status"], "idea")
 
     def test_geplant_ist_in_idee_aufgegangen(self):
@@ -108,46 +93,21 @@ class TestProjectLifecycle(unittest.TestCase):
         self.assertEqual(p.json()["status"], "idea")
         pid = p.json()["id"]
         self.assertEqual(client.patch(f"/api/projects/{pid}", json={"status": "planned"}).json()["status"], "idea")
-        r = client.post(f"/api/projects/{pid}/reviews", json={"decision": "x", "new_status": "planned"})
-        self.assertIn(r.status_code, (200, 201), r.text)
         self.assertEqual(client.get(f"/api/projects/{pid}").json()["status"], "idea")
 
-    def test_assets_roundtrip(self):
-        p = client.post("/api/projects", json={"name": "Assets-Test"}).json()
-        a = client.post(
-            f"/api/projects/{p['id']}/assets",
-            json={"type": "domain", "label": "Domain", "value": "djouhri.de"},
-        )
-        self.assertEqual(a.status_code, 201)
-        lst = client.get(f"/api/projects/{p['id']}/assets").json()
-        self.assertEqual(len(lst), 1)
 
-    def test_readiness_checklist(self):
-        p = client.post("/api/projects", json={"name": "Ready-Test"}).json()
-        r = client.put(
-            f"/api/projects/{p['id']}/readiness",
-            json={"items": {"description": {"done": True, "note": "ok"}}},
-        ).json()
-        self.assertEqual(r["completed"], 1)
-        self.assertEqual(r["total"], 10)
+class TestEntfernteTeile(unittest.TestCase):
+    """Seit 2026-12-22 entfernt (Aufgabe 7c5e2aa5); nur GET milestones bleibt als leerer Uebergang."""
 
-    def test_shutdown_checklist_persists(self):
-        p = client.post(
-            "/api/projects", json={"name": "Sunset-Test", "status": "shutdown_candidate"}
-        ).json()
-        # Default: alle Items vorhanden, nichts erledigt
-        before = client.get(f"/api/projects/{p['id']}/shutdown").json()
-        self.assertEqual(before["completed"], 0)
-        self.assertEqual(before["total"], 10)
-        # Setzen + persistieren
-        r = client.put(
-            f"/api/projects/{p['id']}/shutdown",
-            json={"items": {"stop_deployment": {"done": True, "note": "compose down"}}},
-        ).json()
-        self.assertEqual(r["completed"], 1)
-        # Readback bestätigt Persistenz
-        after = client.get(f"/api/projects/{p['id']}/shutdown").json()
-        self.assertTrue(after["items"]["stop_deployment"]["done"])
+    def test_routen_sind_weg_und_meilensteine_leer(self):
+        pid = client.post("/api/projects", json={"name": "Entfernt-Test"}).json()["id"]
+        for pfad in ("assets", "reviews", "readiness", "shutdown"):
+            self.assertIn(client.get(f"/api/projects/{pid}/{pfad}").status_code, (404, 405), pfad)
+        self.assertIn(client.post(f"/api/projects/{pid}/milestones", json={"title": "m"}).status_code, (404, 405))
+        self.assertEqual(client.get("/api/focus").status_code, 404)
+        r = client.get(f"/api/projects/{pid}/milestones")
+        self.assertEqual((r.status_code, r.json()), (200, []))
+        self.assertEqual(client.get(f"/api/projects/{pid + 99999}/milestones").status_code, 404)
 
 
 class TestAuth(unittest.TestCase):
@@ -196,116 +156,6 @@ class TestRules(unittest.TestCase):
         self.assertTrue(sc and sc[0]["severity"] == "warn")
 
 
-class TestMeilensteineSindKeineEinbahnstrasse(unittest.TestCase):
-    """Bis zum 2026-10-16 gab es GET, POST und DELETE, aber kein PATCH.
-
-    ``status`` blieb damit fuer immer ``open``, auch wenn der Meilenstein
-    erreicht war, und ``description`` liess sich nach dem Anlegen nicht setzen.
-    Wer etwas aendern wollte, musste loeschen und neu anlegen -- und verlor das
-    Anlege-Datum. Seit derselben Runde zaehlt der Deadline-Center ueberfaellige
-    Meilensteine; ohne einen Weg, einen als erreicht zu markieren, koennte diese
-    Zahl nur steigen, und eine nicht abstellbare Warnung wird ignoriert.
-    """
-
-    def _projekt_und_meilenstein(self):
-        pid = client.post("/api/projects", json={"name": "MS-Test"}).json()["id"]
-        m = client.post(
-            f"/api/projects/{pid}/milestones",
-            json={"title": "Erster Wurf", "target_date": "2026-01-05"},
-        )
-        self.assertEqual(m.status_code, 201, m.text)
-        return pid, m.json()
-
-    def test_status_laesst_sich_setzen(self):
-        pid, m = self._projekt_und_meilenstein()
-        self.assertEqual(m["status"], "open")
-        r = client.patch(
-            f"/api/projects/{pid}/milestones/{m['id']}", json={"status": "erreicht"}
-        )
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["status"], "erreicht")
-
-    def test_nicht_mitgeschickte_felder_bleiben_stehen(self):
-        """``exclude_unset``: ein PATCH ist kein Ersetzen."""
-        pid, m = self._projekt_und_meilenstein()
-        r = client.patch(
-            f"/api/projects/{pid}/milestones/{m['id']}", json={"description": "Notiz"}
-        )
-        self.assertEqual(r.json()["title"], "Erster Wurf")
-        self.assertEqual(r.json()["target_date"], "2026-01-05")
-        self.assertEqual(r.json()["description"], "Notiz")
-
-    def test_fremdes_projekt_ist_nicht_erreichbar(self):
-        pid, m = self._projekt_und_meilenstein()
-        r = client.patch(f"/api/projects/{pid + 99999}/milestones/{m['id']}", json={"status": "x"})
-        self.assertIn(r.status_code, (403, 404), r.text)
-
-    def test_meilenstein_eines_anderen_projekts_ist_nicht_erreichbar(self):
-        """Die ID allein darf nicht reichen: geprueft wird auch die Zugehoerigkeit."""
-        pid, m = self._projekt_und_meilenstein()
-        anderes = client.post("/api/projects", json={"name": "MS-Test-2"}).json()["id"]
-        r = client.patch(
-            f"/api/projects/{anderes}/milestones/{m['id']}", json={"status": "erreicht"}
-        )
-        self.assertEqual(r.status_code, 404, r.text)
-
-    def test_erreichter_meilenstein_zaehlt_im_deadline_center_nicht_mehr(self):
-        """Der Kreis schliesst sich: die Warnung laesst sich abstellen."""
-        pid, m = self._projekt_und_meilenstein()
-        drin = [z for z in client.get("/api/deadline-center").json() if z["project_id"] == pid]
-        self.assertEqual(len(drin), 1, "ueberfaelliger Meilenstein fehlt im Deadline-Center")
-        self.assertEqual(drin[0]["overdue_milestones"], 1)
-
-        client.patch(f"/api/projects/{pid}/milestones/{m['id']}", json={"status": "erreicht"})
-        danach = [z for z in client.get("/api/deadline-center").json() if z["project_id"] == pid]
-        self.assertEqual(danach, [], "erreichter Meilenstein warnt weiter")
-
-
-class TestFokusLesenSchreibtNicht(unittest.TestCase):
-    """Ein GET darf nichts anlegen.
-
-    ``GET /api/focus`` rief bis zum 2026-10-16 ``get_or_create``. Gemessen am
-    laufenden Dienst: ein Konto, das die Seite nur geoeffnet hatte, meldete
-    danach ``summe: 1`` in seiner eigenen Loeschvorschau. Das ist eine falsche
-    Antwort auf die Frage "was ist ueber mich gespeichert", und die Frage ist
-    der Grund, aus dem es den Loeschweg ueberhaupt gibt.
-
-    Geprueft wird nicht die Antwort des GET, sondern der **Bestand danach** --
-    die Antwort sah vorher und sieht nachher gleich aus, bis auf die ``id``.
-    """
-
-    def _zeilen(self) -> int:
-        from app.db import SessionLocal
-        from app.models import WeeklyFocus
-
-        db = SessionLocal()
-        try:
-            return db.query(WeeklyFocus).filter(WeeklyFocus.owner == "tester").count()
-        finally:
-            db.close()
-
-    def test_lesen_legt_keine_zeile_an(self):
-        vorher = self._zeilen()
-        r = client.get("/api/focus", params={"week": "2019-W01"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertIsNone(r.json()["id"], "ungespeichert, also ohne id")
-        self.assertEqual(r.json()["project_ids"], [])
-        self.assertEqual(self._zeilen(), vorher, "ein GET hat geschrieben")
-
-    def test_schreiben_legt_eine_zeile_an(self):
-        """Positivkontrolle: der schreibende Weg legt weiterhin an."""
-        vorher = self._zeilen()
-        r = client.put("/api/focus", json={"project_ids": [], "week_iso": "2019-W02"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertIsNotNone(r.json()["id"])
-        self.assertEqual(self._zeilen(), vorher + 1)
-
-    def test_nach_dem_schreiben_liest_das_get_die_zeile(self):
-        client.put("/api/focus", json={"project_ids": [], "week_iso": "2019-W03"})
-        r = client.get("/api/focus", params={"week": "2019-W03"})
-        self.assertIsNotNone(r.json()["id"])
-
-
 class TestPrioritaetInWorten(unittest.TestCase):
     """Seit 2026-11-29 drei Stufen wie im Aufgaben-Dienst; die Zahl bleibt fuer alte Clients."""
 
@@ -333,13 +183,6 @@ class TestPrioritaetInWorten(unittest.TestCase):
         self.assertEqual(client.patch(f"/api/projects/{p['id']}", json={"prioritaet": "dringend"}).status_code, 422)
         self.assertEqual(client.post("/api/projects", json={"name": "x", "priority": 7}).status_code, 422)
 
-    def test_review_mit_wort(self):
-        p = client.post("/api/projects", json={"name": "Prio-Review"}).json()
-        r = client.post(f"/api/projects/{p['id']}/reviews", json={"decision": "keep_active", "new_prioritaet": "hoch"})
-        self.assertEqual(r.status_code, 201, r.text)
-        self.assertEqual((r.json()["new_priority"], r.json()["new_prioritaet"]), (1, "hoch"))
-        self.assertEqual(client.get(f"/api/projects/{p['id']}").json()["prioritaet"], "hoch")
-
     def test_bestand_wird_beim_start_umgeschrieben(self):
         from sqlalchemy import text
 
@@ -350,17 +193,6 @@ class TestPrioritaetInWorten(unittest.TestCase):
             conn.execute(text("UPDATE projects SET priority = 4 WHERE id = :i"), {"i": p["id"]})
         init_db()
         self.assertEqual(client.get(f"/api/projects/{p['id']}").json()["priority"], 5)
-
-
-class TestWeeklyFocus(unittest.TestCase):
-    def test_max_three(self):
-        ids = [
-            client.post("/api/projects", json={"name": f"F{i}"}).json()["id"] for i in range(4)
-        ]
-        ok = client.put("/api/focus", json={"project_ids": ids[:3]})
-        self.assertEqual(ok.status_code, 200, ok.text)
-        too_many = client.put("/api/focus", json={"project_ids": ids})
-        self.assertEqual(too_many.status_code, 422)
 
 
 class TestDashboard(unittest.TestCase):
@@ -383,7 +215,6 @@ class TestFremdfelder(unittest.TestCase):
         self._alt = os.environ.get("SAGANTA_FREMDFELDER")
         pid = client.post("/api/projects", json={"name": "Fremdfeld-Test"}).json()["id"]
         self.pid = pid
-        self.mid = client.post(f"/api/projects/{pid}/milestones", json={"title": "m"}).json()["id"]
 
     def tearDown(self):
         if self._alt is None:
@@ -406,44 +237,31 @@ class TestFremdfelder(unittest.TestCase):
             if issubclass(k, BaseModel) and k.__module__ == schemas.__name__
             and (n.endswith("In") or n.endswith("Patch"))
         ]
-        # 9 seit dem Umzug der Aufgaben (Nov. 2026): TaskIn, TaskPatch und
-        # WorkLogIn sind mit ihren Routen entfallen. Die Untergrenze faengt nur
-        # eine Namensaenderung ab, die die Suche oben leerlaufen liesse.
-        self.assertGreaterEqual(len(eingaenge), 9)
+        self.assertGreaterEqual(len(eingaenge), 5)
         ohne = [n for n in eingaenge if not issubclass(getattr(schemas, n), Eingang)]
         self.assertEqual(ohne, [])
 
     def test_melden_nimmt_an_und_schreibt_eine_zeile(self):
         os.environ["SAGANTA_FREMDFELDER"] = "melden"
         with self.assertLogs("uvicorn.error", level="WARNING") as log:
-            r = client.patch(
-                f"/api/projects/{self.pid}/milestones/{self.mid}",
-                json={"status": "done", "staus": "x"},
-            )
+            r = client.patch(f"/api/projects/{self.pid}", json={"next_action": "weiter", "next_acton": "x"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["status"], "done")
-        self.assertIn("MilestonePatch", "\n".join(log.output))
+        self.assertEqual(r.json()["next_action"], "weiter")
+        self.assertIn("ProjectPatch", "\n".join(log.output))
 
     def test_ablehnen_gibt_422_und_aendert_nichts(self):
         os.environ["SAGANTA_FREMDFELDER"] = "ablehnen"
         with self.assertLogs("uvicorn.error", level="WARNING"):
-            r = client.patch(
-                f"/api/projects/{self.pid}/milestones/{self.mid}",
-                json={"status": "done", "staus": "x"},
-            )
+            r = client.patch(f"/api/projects/{self.pid}", json={"next_action": "weiter", "next_acton": "x"})
         self.assertEqual(r.status_code, 422)
-        self.assertIn("staus", r.text)
-        m = [m for m in client.get(f"/api/projects/{self.pid}/milestones").json() if m["id"] == self.mid][0]
-        self.assertEqual(m["status"], "open")
+        self.assertIn("next_acton", r.text)
+        self.assertNotEqual(client.get(f"/api/projects/{self.pid}").json()["next_action"], "weiter")
 
     def test_ablehnen_trifft_auch_das_anlegen(self):
         # Der erste Fall im Befund war ein Anlegen (due_date statt target_date).
         os.environ["SAGANTA_FREMDFELDER"] = "ablehnen"
         with self.assertLogs("uvicorn.error", level="WARNING"):
-            r = client.post(
-                f"/api/projects/{self.pid}/milestones",
-                json={"title": "m", "due_date": "2026-12-01"},
-            )
+            r = client.post("/api/projects", json={"name": "Fremdfeld-Anlegen", "due_date": "2026-12-01"})
         self.assertEqual(r.status_code, 422)
 
 

@@ -24,6 +24,12 @@ export function anlass(a: { art: string; bezeichnung: string; zahl: number }): s
   return a.zahl > 0 ? `${a.zahl}. ${a.bezeichnung}` : a.bezeichnung;
 }
 
+/** „Anna (Arbeit)“: der Name, wie Listen und Kopf ihn zeigen (wie `Kontaktlogik.anzeigeName`). */
+export function anzeigeName(k: { name: string; zusatz?: string | null; gesperrt?: boolean }): string {
+  const z = k.zusatz?.trim();
+  return z && !k.gesperrt ? `${k.name} (${z})` : k.name;
+}
+
 /** Anfangsbuchstaben fuer das runde Zeichen vor dem Namen. */
 export function kuerzel(name: string): string {
   const teile = name.trim().split(/\s+/).filter(Boolean);

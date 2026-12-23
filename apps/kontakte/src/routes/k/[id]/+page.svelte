@@ -5,7 +5,7 @@
   import { Button, FehlerZustand, Icon, LeerZustand, NotizenBlock, appUrlById, projektUrl } from '@saganta/ui';
   import KontaktFormular from '$lib/components/KontaktFormular.svelte';
   import Profilbild from '$lib/components/Profilbild.svelte';
-  import { datumLang, gruppenStil, telAdresse } from '$lib/anzeige';
+  import { anzeigeName, datumLang, gruppenStil, telAdresse } from '$lib/anzeige';
   import { ADRESS_ARTEN, MAIL_ARTEN, TELEFON_ARTEN, gegenrichtung } from '$lib/mehrfach';
   import { ansicht } from '$lib/sicht/kontakt';
   import { verschluesseltSpeichern } from '$lib/sicht/speichern';
@@ -23,8 +23,8 @@
     for (const a of data.alle) if (a.chiffre) void tresor.oeffnen(a.chiffre);
   });
   const alle = $derived(data.alle.map((a) => ansicht(a, a.chiffre ? tresor.klar[a.chiffre] : null)));
-  const andere = $derived(alle.filter((a) => !a.gesperrt).map((a) => ({ id: a.id, name: a.name })));
-  const namen = $derived(new Map(alle.filter((a) => !a.gesperrt).map((a) => [a.id, a.name])));
+  const andere = $derived(alle.filter((a) => !a.gesperrt).map((a) => ({ id: a.id, name: anzeigeName(a) })));
+  const namen = $derived(new Map(alle.filter((a) => !a.gesperrt).map((a) => [a.id, anzeigeName(a)])));
   const zurueck = $derived(gegenrichtung(k.id, alle));
   const telArt = (a: string) => TELEFON_ARTEN[a as keyof typeof TELEFON_ARTEN] ?? 'Telefon';
   const mailArt = (a: string) => MAIL_ARTEN[a as keyof typeof MAIL_ARTEN] ?? 'E-Mail';
@@ -71,7 +71,7 @@
   const notizFehler = $derived(form && 'notizFehler' in form ? String(form.notizFehler) : null);
 </script>
 
-<svelte:head><title>{k.gesperrt ? 'Kontakt' : k.name} · Kontakte</title></svelte:head>
+<svelte:head><title>{k.gesperrt ? 'Kontakt' : anzeigeName(k)} · Kontakte</title></svelte:head>
 
 <div class="max-w-2xl space-y-6">
   <header class="space-y-3">
@@ -87,7 +87,7 @@
         geaendert={() => void invalidateAll()}
       />
       <div class="min-w-0">
-        <h1 class="truncate font-display text-3xl leading-tight">{k.name}</h1>
+        <h1 class="truncate font-display text-3xl leading-tight">{anzeigeName(k)}</h1>
         {#if k.gruppe}
           <span class="mt-1 inline-block rounded-full border px-2 py-0.5 text-xs" style={gruppenStil(k.gruppe)}>{k.gruppe}</span>
         {/if}

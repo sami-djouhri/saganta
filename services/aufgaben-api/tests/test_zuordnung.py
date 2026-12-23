@@ -364,3 +364,38 @@ def test_zaehlung_gruppen_zaehlt_jede_aufgabe_einmal(client, kopf, kopf_zwei):
     assert stand["teilbaum"]["hoch"] == 1
     assert stand["nur_filme"]["offen"] == 2
     assert stand["leer"] == {"offen": 0, "erledigt": 0, "hoch": 0, "ueberfaellig": 0, "erledigt_7": 0}
+
+
+def test_planer_erbt_die_projektfrist_mit_vierzehn_tagen_vorlauf(kal, client, kopf, monkeypatch):  # noqa: F811
+    """Frist vererben (2026-12-22): ohne eigene Frist zaehlt die des Projekts, ab 14 Tagen davor."""
+    from datetime import date
+
+    from app import projekte
+
+    monkeypatch.setattr(projekte, "fristen", lambda me: {"lager": date(2026, 11, 18), "garten": date(2026, 11, 19)})
+    nah = _neu(client, kopf, titel="Frist in 14 Tagen", projekt="lager")
+    _neu(client, kopf, titel="Frist in 15 Tagen", projekt="garten")
+    angeheftet = _neu(client, kopf, titel="Ueber weiteres Projekt", projekt="ohne-frist", weitere_projekte=["lager"])
+    _neu(client, kopf, titel="Eigene Frist spaeter", projekt="lager", faellig="2026-11-10")
+    _, anfrage = _plan(client, kopf, kal)
+    nach_id = {a["id"]: a for a in anfrage["aufgaben"]}
+    assert set(nach_id) == {nah["id"], angeheftet["id"]}, "eigene Frist geht vor, 15 Tage sind zu frueh"
+    assert nach_id[nah["id"]]["due_date"] == "2026-11-18"
+
+
+def test_planer_ohne_projekte_dienst_plant_wie_vorher(kal, client, kopf, monkeypatch):  # noqa: F811
+    import httpx
+
+    from app import projekte
+    from app.config import settings
+
+    def kaputt(*a, **kw):
+        raise httpx.ConnectError("weg")
+
+    monkeypatch.setattr(settings, "projectdeck_api_url", "http://projekte.example.invalid")
+    monkeypatch.setattr(httpx.Client, "get", kaputt)
+    eigene = _neu(client, kopf, titel="Eigene")
+    _neu(client, kopf, titel="Projekt im Vorrat", projekt="lager")
+    _, anfrage = _plan(client, kopf, kal)
+    assert [a["id"] for a in anfrage["aufgaben"]] == [eigene["id"]]
+    assert projekte.geerbte_frist("x", None, {}) is None

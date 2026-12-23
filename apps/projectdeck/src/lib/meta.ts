@@ -3,19 +3,8 @@
 export const AUSGEBLENDET: ReadonlySet<string> = new Set([
   // Menue
   '/deadlines',
-  '/fokus',
-  '/public-pipeline',
-  '/kunden',
-  '/reviews',
-  '/shutdown',
   // Reiter am Projekt
-  'milestones',
   'deadlines',
-  'assets',
-  'reviews',
-  'readiness',
-  'client',
-  'shutdown',
   'calendar',
 ]);
 
@@ -26,11 +15,6 @@ const NAV_ALLE = [
   { href: '/zeitleiste', label: 'Zeitleiste', icon: 'calendar' },
   { href: '/aufgaben', label: 'Offene Punkte', kurz: 'Offen', icon: 'square-check' },
   { href: '/deadlines', label: 'Fristen', icon: 'clock' },
-  { href: '/fokus', label: 'Wochenfokus', icon: 'star' },
-  { href: '/public-pipeline', label: 'Veröffentlichung', icon: 'eye' },
-  { href: '/kunden', label: 'Kundenprojekte', icon: 'users' },
-  { href: '/reviews', label: 'Durchsichten', icon: 'check' },
-  { href: '/shutdown', label: 'Abschalten', icon: 'power' },
   { href: '/archiv', label: 'Archiv', icon: 'archive' },
   { href: '/einstellungen', label: 'Einstellungen', kurz: 'Optionen', icon: 'settings' },
 ] as const;
@@ -103,31 +87,7 @@ export const RISK_COLORS: Record<string, string> = {
   overdue: 'text-red-500 border-red-600/60',
 };
 
-export const READINESS_LABELS: Record<string, string> = {
-  description: 'Beschreibung vorhanden',
-  demo_deployment: 'Demo/Deployment vorhanden',
-  privacy_imprint: 'Datenschutz/Impressum geprüft',
-  no_sensitive_data: 'Keine sensiblen Daten sichtbar',
-  stable_auth: 'Stabile Auth (falls nötig)',
-  error_handling: 'Fehlerhandling vorhanden',
-  monitoring: 'Monitoring vorhanden',
-  screenshot_preview: 'Screenshot/Preview vorhanden',
-  changelog: 'Changelog vorhanden',
-  domain_url: 'Domain/URL gesetzt',
-};
 
-export const SHUTDOWN_LABELS: Record<string, string> = {
-  domain_decision: 'Domain behalten oder kündigen?',
-  stop_deployment: 'Deployment stoppen?',
-  archive_repo: 'Repo archivieren?',
-  secure_backups: 'Backups sichern?',
-  check_dns: 'DNS prüfen?',
-  remove_secrets: 'Secrets entfernen?',
-  save_documentation: 'Dokumentation speichern?',
-  replace_public_page: 'Public-Seite ersetzen?',
-  end_costs: 'Kosten beenden?',
-  remove_calendar_todo_links: 'Kalender-/Todo-Verknüpfungen entfernen?',
-};
 
 export const TILE_LABELS: Record<string, string> = {
   active_this_week: 'Aktiv diese Woche',

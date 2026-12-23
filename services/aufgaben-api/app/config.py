@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # Schluessel, mit dem die BFFs ihre Token stempeln (`jwt_secret`).
     kalender_bff_url: str = "http://saganta-kalender-bff:8000"
 
+    projectdeck_api_url: str = "http://saganta-projectdeck-api:8000"
+
     # Beim Loeschen einer Aufgabe raeumt der Dienst ihre Verknuepfungen in den
     # Notizen ab (app/notizen.py). Leer schaltet das ab.
     notizen_api_url: str = "http://saganta-notizen-api:8000"

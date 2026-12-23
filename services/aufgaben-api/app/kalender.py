@@ -31,14 +31,15 @@ class KalenderNichtErreichbar(Exception):
     """Netz, Zeitueberschreitung oder 5xx: der Tag ist ohne Kalender zu zeigen."""
 
 
-def _token(me: Me) -> str:
+def stempel(me: Me, zielgruppe: str) -> str:
+    """60-s-Token im Namen des Aufrufers fuer einen anderen Saganta-Dienst."""
     jetzt = int(time.time())
     return jwt.encode(
         {
             "iss": "saganta",
             "sub": me.sub,
             "email": me.email,
-            "aud": ZIELGRUPPE,
+            "aud": zielgruppe,
             "iat": jetzt,
             "exp": jetzt + 60,
         },
@@ -47,12 +48,16 @@ def _token(me: Me) -> str:
     )
 
 
+def _token(me: Me) -> str:
+    return stempel(me, ZIELGRUPPE)
+
+
 def aufruf(me: Me, methode: str, pfad: str, **kw: Any) -> Any:
     """Ein Aufruf am kalender-bff. Wirft bei 4xx ``httpx.HTTPStatusError``."""
     try:
         with httpx.Client(base_url=settings.kalender_bff_url, timeout=WARTEZEIT_S) as klient:
             antwort = klient.request(
-                methode, pfad, headers={"Authorization": f"Bearer {_token(me)}"}, **kw
+                methode, pfad, headers={"Authorization": f"Bearer {stempel(me, ZIELGRUPPE)}"}, **kw
             )
     except httpx.HTTPError as exc:
         raise KalenderNichtErreichbar(str(exc)) from exc

@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
@@ -9,33 +7,9 @@ from .routes_akte import mit_gliederung
 from .routes_logbuch import vermerke, vermerken, vorher
 from .auth import CurrentUser, Me
 from .db import get_db
-from .enums import PUBLIC_READINESS_ITEMS, SHUTDOWN_CHECKLIST_ITEMS
-from .models import (
-    Project,
-    ProjectAsset,
-    ProjectMilestone,
-    ProjectReview,
-    PublicReadiness,
-    ShutdownChecklist,
-    SlugVergeben,
-)
-from .schemas import (
-    AssetIn,
-    AssetOut,
-    MilestoneIn,
-    MilestoneOut,
-    MilestonePatch,
-    ProjectIn,
-    ProjectOut,
-    ProjectPatch,
-    ReadinessOut,
-    ReadinessPatch,
-    ReviewIn,
-    ReviewOut,
-    ShutdownOut,
-    ShutdownPatch,
-)
-from .util import slugify, today
+from .models import Project, SlugVergeben
+from .schemas import ProjectIn, ProjectOut, ProjectPatch
+from .util import slugify
 
 router = APIRouter()
 
@@ -284,216 +258,12 @@ def aufgabe_loeschen(
     return Response(status_code=204)
 
 
-# ---------- Assets ----------
-@router.get("/{project_id}/assets", response_model=list[AssetOut])
-def list_assets(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> list[ProjectAsset]:
+
+@router.get("/{project_id}/milestones")
+def meilensteine_uebergang(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> list:
+    """Uebergang, nur lesend und immer leer: die Projekte-App bis 0.21 laedt die
+    Projektansicht nur, wenn auch diese Route antwortet (sie bricht sonst ganz ab).
+    Entfernen, sobald keine App unter 0.22 mehr fragt (apk-stand)."""
     _owned_project(db, me, project_id)
-    return db.query(ProjectAsset).filter(ProjectAsset.project_id == project_id).all()
+    return []
 
-
-@router.post("/{project_id}/assets", response_model=AssetOut, status_code=201)
-def create_asset(
-    project_id: int, payload: AssetIn, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> ProjectAsset:
-    _owned_project(db, me, project_id)
-    a = ProjectAsset(project_id=project_id, **payload.model_dump())
-    db.add(a)
-    db.commit()
-    db.refresh(a)
-    return a
-
-
-@router.delete("/{project_id}/assets/{asset_id}", status_code=204)
-def delete_asset(
-    project_id: int, asset_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> None:
-    _owned_project(db, me, project_id)
-    a = db.get(ProjectAsset, asset_id)
-    if not a or a.project_id != project_id:
-        raise HTTPException(404, "asset not found")
-    db.delete(a)
-    db.commit()
-
-
-# ---------- Milestones ----------
-@router.get("/{project_id}/milestones", response_model=list[MilestoneOut])
-def list_milestones(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> list[ProjectMilestone]:
-    _owned_project(db, me, project_id)
-    return (
-        db.query(ProjectMilestone)
-        .filter(ProjectMilestone.project_id == project_id)
-        .order_by(ProjectMilestone.target_date.asc().nullslast())
-        .all()
-    )
-
-
-@router.post("/{project_id}/milestones", response_model=MilestoneOut, status_code=201)
-def create_milestone(
-    project_id: int, payload: MilestoneIn, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> ProjectMilestone:
-    _owned_project(db, me, project_id)
-    m = ProjectMilestone(project_id=project_id, **payload.model_dump())
-    db.add(m)
-    db.commit()
-    db.refresh(m)
-    return m
-
-
-@router.patch("/{project_id}/milestones/{milestone_id}", response_model=MilestoneOut)
-def patch_milestone(
-    project_id: int,
-    milestone_id: int,
-    payload: MilestonePatch,
-    me: Me = CurrentUser,
-    db: Session = Depends(get_db),
-) -> ProjectMilestone:
-    """Einen Meilenstein aendern.
-
-    Es gab bis zum 2026-10-16 nur GET, POST und DELETE. Ein Meilenstein war
-    damit eine Einbahnstrasse: ``status`` blieb fuer immer ``open``, auch wenn er
-    erreicht war, und ``description`` liess sich nach dem Anlegen nicht mehr
-    setzen. Wer etwas aendern wollte, musste loeschen und neu anlegen -- und
-    damit das Anlege-Datum verlieren.
-
-    Das war nicht nur unbequem: der Deadline-Center zaehlt seit demselben Tag
-    ueberfaellige Meilensteine, und ohne einen Weg, einen als erreicht zu
-    markieren, wuerde diese Zahl nur steigen. Eine Warnung, die man nicht
-    abstellen kann, wird ignoriert.
-
-    Gleiches Muster wie ``patch_task`` darueber, inklusive ``exclude_unset``:
-    ein nicht mitgeschicktes Feld bleibt, wie es war, statt auf ``None``
-    zurueckzufallen.
-    """
-    p = _owned_project(db, me, project_id)
-    m = db.get(ProjectMilestone, milestone_id)
-    if not m or m.project_id != project_id:
-        raise HTTPException(404, "milestone not found")
-    war_erreicht = m.status == "done"
-    for k, v in payload.model_dump(exclude_unset=True).items():
-        setattr(m, k, v)
-    if m.status == "done" and not war_erreicht:
-        vermerke(db, p, "meilenstein", m.title)
-    db.commit()
-    db.refresh(m)
-    return m
-
-
-@router.delete("/{project_id}/milestones/{milestone_id}", status_code=204)
-def delete_milestone(
-    project_id: int, milestone_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> None:
-    _owned_project(db, me, project_id)
-    m = db.get(ProjectMilestone, milestone_id)
-    if not m or m.project_id != project_id:
-        raise HTTPException(404, "milestone not found")
-    db.delete(m)
-    db.commit()
-
-
-# ---------- Reviews ----------
-@router.get("/{project_id}/reviews", response_model=list[ReviewOut])
-def list_reviews(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> list[ProjectReview]:
-    _owned_project(db, me, project_id)
-    return (
-        db.query(ProjectReview)
-        .filter(ProjectReview.project_id == project_id)
-        .order_by(ProjectReview.review_date.desc())
-        .all()
-    )
-
-
-@router.post("/{project_id}/reviews", response_model=ReviewOut, status_code=201)
-def create_review(
-    project_id: int, payload: ReviewIn, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> ProjectReview:
-    p = _owned_project(db, me, project_id)
-    data = payload.model_dump()
-    data["review_date"] = data.get("review_date") or today()
-    r = ProjectReview(project_id=project_id, **data)
-    db.add(r)
-    # Entscheidung auf das Projekt anwenden.
-    if r.new_status:
-        p.status = r.new_status
-    if r.new_priority:
-        p.priority = r.new_priority
-    if r.new_weekly_budget_minutes is not None:
-        p.weekly_time_budget_minutes = r.new_weekly_budget_minutes
-    if r.next_action:
-        p.next_action = r.next_action
-    p.last_reviewed_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(r)
-    return r
-
-
-# ---------- Public Readiness ----------
-def _readiness_out(pr: PublicReadiness | None, project_id: int) -> ReadinessOut:
-    items = dict(pr.items) if pr and pr.items else {}
-    # alle bekannten Items sicherstellen
-    for key in PUBLIC_READINESS_ITEMS:
-        items.setdefault(key, {"done": False, "note": None})
-    completed = sum(1 for v in items.values() if v.get("done"))
-    return ReadinessOut(
-        project_id=project_id, items=items, completed=completed, total=len(PUBLIC_READINESS_ITEMS)
-    )
-
-
-@router.get("/{project_id}/readiness", response_model=ReadinessOut)
-def get_readiness(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> ReadinessOut:
-    _owned_project(db, me, project_id)
-    pr = db.query(PublicReadiness).filter(PublicReadiness.project_id == project_id).one_or_none()
-    return _readiness_out(pr, project_id)
-
-
-@router.put("/{project_id}/readiness", response_model=ReadinessOut)
-def put_readiness(
-    project_id: int, payload: ReadinessPatch, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> ReadinessOut:
-    _owned_project(db, me, project_id)
-    pr = db.query(PublicReadiness).filter(PublicReadiness.project_id == project_id).one_or_none()
-    if not pr:
-        pr = PublicReadiness(project_id=project_id, items={})
-        db.add(pr)
-    merged = dict(pr.items or {})
-    for key, item in payload.items.items():
-        merged[key] = item.model_dump()
-    pr.items = merged
-    db.commit()
-    db.refresh(pr)
-    return _readiness_out(pr, project_id)
-
-
-# ---------- Shutdown-Checkliste ----------
-def _shutdown_out(sc: ShutdownChecklist | None, project_id: int) -> ShutdownOut:
-    items = dict(sc.items) if sc and sc.items else {}
-    for key in SHUTDOWN_CHECKLIST_ITEMS:
-        items.setdefault(key, {"done": False, "note": None})
-    completed = sum(1 for v in items.values() if v.get("done"))
-    return ShutdownOut(
-        project_id=project_id, items=items, completed=completed, total=len(SHUTDOWN_CHECKLIST_ITEMS)
-    )
-
-
-@router.get("/{project_id}/shutdown", response_model=ShutdownOut)
-def get_shutdown(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> ShutdownOut:
-    _owned_project(db, me, project_id)
-    sc = db.query(ShutdownChecklist).filter(ShutdownChecklist.project_id == project_id).one_or_none()
-    return _shutdown_out(sc, project_id)
-
-
-@router.put("/{project_id}/shutdown", response_model=ShutdownOut)
-def put_shutdown(
-    project_id: int, payload: ShutdownPatch, me: Me = CurrentUser, db: Session = Depends(get_db)
-) -> ShutdownOut:
-    _owned_project(db, me, project_id)
-    sc = db.query(ShutdownChecklist).filter(ShutdownChecklist.project_id == project_id).one_or_none()
-    if not sc:
-        sc = ShutdownChecklist(project_id=project_id, items={})
-        db.add(sc)
-    merged = dict(sc.items or {})
-    for key, item in payload.items.items():
-        merged[key] = item.model_dump()
-    sc.items = merged
-    db.commit()
-    db.refresh(sc)
-    return _shutdown_out(sc, project_id)

@@ -19,12 +19,41 @@ export interface DublettenKontakt {
   adressen?: Eintrag[];
   links?: Verweis[];
   beziehungen?: Beziehung[];
+  zusatz?: string | null;
 }
 
 export interface Paar<K extends DublettenKontakt = DublettenKontakt> {
   a: K;
   b: K;
-  grund: 'gleiche Nummer' | 'gleiche Mail' | 'gleicher Name';
+  grund: 'gleiche Nummer' | 'gleiche Mail' | 'gleicher Name: dieselbe Person?';
+  /** `false`: nur gleicher Name, eine Frage statt eines Befunds. */
+  sicher: boolean;
+  /** Gleicher Name aus einem Wort: ein Zusatz würde die beiden unterscheiden. */
+  zusatzHilft: boolean;
+}
+
+/** Reihenfolgefreie Kennung eines Paars (wie `Dubletten.schluessel` in der App). */
+export function paarSchluessel(x: string, y: string): string {
+  return x <= y ? `${x}|${y}` : `${y}|${x}`;
+}
+
+const VERSCHIEDEN_ABLAGE = 'saganta-kontakte-verschieden';
+
+/** Als verschiedene Personen markierte Paare, nur im Browser. */
+export function verschiedenLaden(ablage: Pick<Storage, 'getItem'> | null): Set<string> {
+  try {
+    const roh = JSON.parse(ablage?.getItem(VERSCHIEDEN_ABLAGE) ?? '[]');
+    return new Set(Array.isArray(roh) ? roh.filter((s): s is string => typeof s === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function verschiedenMerken(ablage: Pick<Storage, 'getItem' | 'setItem'> | null, schluessel: string): Set<string> {
+  const neu = verschiedenLaden(ablage);
+  neu.add(schluessel);
+  ablage?.setItem(VERSCHIEDEN_ABLAGE, JSON.stringify([...neu]));
+  return neu;
 }
 
 /** Das Ergebnis des Zusammenführens, Felder wie im Formular. */
@@ -42,6 +71,7 @@ export interface Entwurf {
   adressen?: Eintrag[];
   links?: Verweis[];
   beziehungen?: Beziehung[];
+  zusatz?: string | null;
 }
 
 /** `+49 151 123`, `0049151123` und `0151 123` werden gleich: `49151123` (wie `Rufnummer.vergleichbar`). */
@@ -70,7 +100,7 @@ function mails(k: DublettenKontakt): Set<string> {
 
 const teilen = (x: Set<string>, y: Set<string>) => [...x].some((v) => y.has(v));
 
-export function finden<K extends DublettenKontakt>(kontakte: K[]): Paar<K>[] {
+export function finden<K extends DublettenKontakt>(kontakte: K[], verschieden: Set<string> = new Set()): Paar<K>[] {
   const offen = kontakte.filter((k) => !k.gesperrt);
   const paare: Paar<K>[] = [];
   const gesehen = new Set<string>();
@@ -78,19 +108,24 @@ export function finden<K extends DublettenKontakt>(kontakte: K[]): Paar<K>[] {
     for (let j = i + 1; j < offen.length; j++) {
       const a = offen[i]!;
       const b = offen[j]!;
+      const schluessel = paarSchluessel(a.id, b.id);
+      if (verschieden.has(schluessel) || gesehen.has(schluessel)) continue;
+      const za = a.zusatz?.trim().toLowerCase() ?? '';
+      const zb = b.zusatz?.trim().toLowerCase() ?? '';
+      const unterschieden = Boolean(za && zb && za !== zb);
       const grund: Paar['grund'] | null =
         teilen(nummern(a), nummern(b)) ? 'gleiche Nummer'
         : teilen(mails(a), mails(b)) ? 'gleiche Mail'
-        : name(a.name) && name(a.name) === name(b.name) ? 'gleicher Name'
+        : !unterschieden && name(a.name) && name(a.name) === name(b.name) ? 'gleicher Name: dieselbe Person?'
         : null;
       if (!grund) continue;
-      const schluessel = [a.id, b.id].sort().join('\n');
-      if (gesehen.has(schluessel)) continue;
       gesehen.add(schluessel);
-      paare.push({ a, b, grund });
+      const sicher = grund !== 'gleicher Name: dieselbe Person?';
+      paare.push({ a, b, grund, sicher, zusatzHilft: !sicher && a.name.trim().split(/\s+/).length === 1 });
     }
   }
-  return paare;
+  // Sichere Paare zuerst, die Fragen danach (stabil, wie in der App).
+  return [...paare.filter((p) => p.sicher), ...paare.filter((p) => !p.sicher)];
 }
 
 function wahl(x: string | null | undefined, y: string | null | undefined): string | null {
@@ -155,6 +190,7 @@ export function zusammen(behalten: DublettenKontakt, dazu: DublettenKontakt): { 
       gruppe: wahl(behalten.gruppe, dazu.gruppe),
       notiz: notiz || null,
       jahrestage,
+      zusatz: wahl(behalten.zusatz, dazu.zusatz)?.trim() || null,
     },
     termine,
   };
@@ -186,5 +222,7 @@ export function alsFormular(e: Entwurf): FormData {
     fd.append('jt_bezeichnung', j.bezeichnung);
     fd.append('jt_datum', j.datum);
   }
+  // Nur wenn der Entwurf ihn kennt (Zusammenführen); fehlt das Feld, bleibt der bisherige Zusatz.
+  if (e.zusatz !== undefined) fd.set('zusatz', e.zusatz ?? '');
   return fd;
 }

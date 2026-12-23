@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Button, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { datumLang } from '$lib/anzeige';
+  import { anzeigeName, datumLang } from '$lib/anzeige';
   import { ansicht } from '$lib/sicht/kontakt';
   import { tresor } from '$lib/sicht/tresor.svelte';
   import type { ActionData, PageData } from './$types';
@@ -52,7 +52,7 @@
       {#each kontakte as k (k.id)}
         <li class="flex items-center gap-3 px-4 py-3">
           <span class="min-w-0 flex-1">
-            <span class="block truncate font-medium">{k.name}</span>
+            <span class="block truncate font-medium">{anzeigeName(k)}</span>
             <span class="block text-xs text-muted">gelöscht am {datumLang(k.geloescht_am)}</span>
           </span>
           <form method="POST" action="?/wiederherstellen" use:enhance>

@@ -24,6 +24,11 @@ class Settings(BaseSettings):
 
     # Die Apps, in deren Namen der Assistent liest. Ueber cc-apps erreichbar.
     mealprep_url: str = "http://mealprep:8000"
+    projectdeck_url: str = "http://projectdeck-api:8000"
+    # Ziele des Schreibwegs (POST /api/aktion, Sprach-Eingang), ueber cc-core.
+    einkaufsliste_url: str = "http://einkaufsliste:8000"
+    aufgaben_url: str = "http://aufgaben-api:8000"
+    notizen_url: str = "http://notizen-api:8000"
 
     @field_validator("allowed_subs", mode="before")
     @classmethod

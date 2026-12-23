@@ -40,6 +40,8 @@ export interface Kontakt {
   links: Verweis[];
   beziehungen: Beziehung[];
   felder_stand: number;
+  /** Nur bei verschlüsselten Kontakten, aus dem Chiffrat (der Dienst liefert das Feld nie). */
+  zusatz?: string | null;
   /** Kennung des Profilbilds, `null` = keins. */
   bild_stand: string | null;
   geloescht_am: string | null;

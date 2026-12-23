@@ -4,6 +4,7 @@
   import { Button, Icon } from '@saganta/ui';
   import { ortHinweis } from '$lib/anzeige';
   import type { Jahrestag, Kontakt } from '$lib/typen';
+  import { ZUSATZ_MAX } from '$lib/sicht/krypto';
   import {
     ADRESS_ARTEN,
     BEZIEHUNGEN_VORSCHLAG,
@@ -69,6 +70,13 @@
     <span class="text-sm text-muted">Name</span>
     <input name="name" required maxlength="200" value={kontakt?.name ?? ''} class={feldKlasse} autocomplete="off" />
   </label>
+  {#if abfangen}
+    <!-- Nur verschlüsselt: der Zusatz steht allein im Chiffrat, der Dienst kennt das Feld nicht. -->
+    <label class="block space-y-1" id="zusatz">
+      <span class="text-sm text-muted">Zusatz (unterscheidet bei gleichem Namen, etwa „Arbeit“)</span>
+      <input name="zusatz" maxlength={ZUSATZ_MAX} value={kontakt?.zusatz ?? ''} class={feldKlasse} autocomplete="off" />
+    </label>
+  {/if}
 
 {#snippet entfernen(label: string, weg: () => void)}
     <button

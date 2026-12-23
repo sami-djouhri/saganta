@@ -7,14 +7,10 @@ import type {
   Akte,
   KontaktAuswahl,
   AISuggest,
-  Asset,
-  Milestone,
   Project,
-  Readiness,
   Aufgabe,
   Logbuch,
   ProjektZeit,
-  Review,
 } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -42,14 +38,7 @@ export const load: PageServerLoad = async ({ locals, fetch, params }) => {
     ([offen, erledigt]) => ({ aufgaben: [...offen, ...erledigt], aufgabenFehlen: false }),
     () => ({ aufgaben: [] as Aufgabe[], aufgabenFehlen: true }),
   );
-  const [{ aufgaben, aufgabenFehlen }, assets, milestones, reviews, readiness, shutdown] = await Promise.all([
-    aufgabenLaden,
-    api<Asset[]>(u, `${base}/assets`, fetch),
-    api<Milestone[]>(u, `${base}/milestones`, fetch),
-    api<Review[]>(u, `${base}/reviews`, fetch),
-    api<Readiness>(u, `${base}/readiness`, fetch),
-    api<Readiness>(u, `${base}/shutdown`, fetch),
-  ]);
+  const { aufgaben, aufgabenFehlen } = await aufgabenLaden;
   const [notizen, projektbuch, akte, alleProjekte, kontaktAuswahl, logbuch, zeit] = await Promise.all([
     notizenZuEinem('projekt', project.slug, notizAnschluss(locals, fetch)),
     projektbuchVon(project.slug, notizAnschluss(locals, fetch)),
@@ -68,11 +57,6 @@ export const load: PageServerLoad = async ({ locals, fetch, params }) => {
     project,
     aufgaben,
     aufgabenFehlen,
-    assets,
-    milestones,
-    reviews,
-    readiness,
-    shutdown,
     notizen,
     projektbuch,
   };
@@ -103,6 +87,11 @@ export const actions: Actions = {
     const f = await request.formData();
     const body: Record<string, unknown> = {};
     for (const [k, v] of f.entries()) {
+      // Eine geleerte Frist heisst „keine Frist“; sonst liesse sie sich nie entfernen.
+      if (k === 'deadline_date' && v === '') {
+        body.deadline_date = null;
+        continue;
+      }
       if (v === '') continue;
       if (k === '_has_auto_schedule' || k === 'can_auto_schedule') continue; // s.u. separat
       if (['priority', 'weekly_time_budget_minutes', 'review_interval_days'].includes(k))
@@ -284,109 +273,6 @@ export const actions: Actions = {
     } catch (err) {
       return fail(502, { error: String(err) });
     }
-    return { ok: true };
-  },
-
-  addAsset: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    await api(locals.user!, `/api/projects/${p.id}/assets`, fetch, {
-      method: 'POST',
-      body: JSON.stringify({
-        type: f.get('type') || 'link',
-        label: String(f.get('label') ?? '').trim() || 'Asset',
-        value: String(f.get('value') ?? '').trim(),
-        url: f.get('url') || null,
-      }),
-    });
-    return { ok: true };
-  },
-
-  deleteAsset: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    await api(locals.user!, `/api/projects/${p.id}/assets/${f.get('id')}`, fetch, {
-      method: 'DELETE',
-    });
-    return { ok: true };
-  },
-
-  addMilestone: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    await api(locals.user!, `/api/projects/${p.id}/milestones`, fetch, {
-      method: 'POST',
-      body: JSON.stringify({
-        title: String(f.get('title') ?? '').trim() || 'Milestone',
-        target_date: f.get('target_date') || null,
-      }),
-    });
-    return { ok: true };
-  },
-
-  toggleMilestone: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    // Der Knopf schickt den GEWUENSCHTEN Zustand mit, nicht den aktuellen:
-    // sonst entscheidet die Reihenfolge zweier Klicks, was am Ende steht.
-    const ziel = String(f.get('status') ?? 'erreicht');
-    await api(locals.user!, `/api/projects/${p.id}/milestones/${f.get('id')}`, fetch, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: ziel }),
-    });
-    return { ok: true };
-  },
-
-  deleteMilestone: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    await api(locals.user!, `/api/projects/${p.id}/milestones/${f.get('id')}`, fetch, {
-      method: 'DELETE',
-    });
-    return { ok: true };
-  },
-
-  addReview: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    await api(locals.user!, `/api/projects/${p.id}/reviews`, fetch, {
-      method: 'POST',
-      body: JSON.stringify({
-        decision: String(f.get('decision') ?? 'keep_active'),
-        notes: f.get('notes') || null,
-        next_action: f.get('next_action') || null,
-        new_status: f.get('new_status') || null,
-        new_priority: num(f.get('new_priority')) ?? null,
-      }),
-    });
-    return { ok: true };
-  },
-
-  saveReadiness: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    const items: Record<string, { done: boolean; note: string | null }> = {};
-    for (const key of f.getAll('item_key') as string[]) {
-      items[key] = { done: f.get(`done_${key}`) === 'on', note: null };
-    }
-    await api(locals.user!, `/api/projects/${p.id}/readiness`, fetch, {
-      method: 'PUT',
-      body: JSON.stringify({ items }),
-    });
-    return { ok: true };
-  },
-
-  saveShutdown: async ({ request, locals, fetch, params }) => {
-    const p = await resolve(locals, fetch, params.slug);
-    const f = await request.formData();
-    const items: Record<string, { done: boolean; note: string | null }> = {};
-    for (const key of f.getAll('item_key') as string[]) {
-      items[key] = { done: f.get(`done_${key}`) === 'on', note: null };
-    }
-    await api(locals.user!, `/api/projects/${p.id}/shutdown`, fetch, {
-      method: 'PUT',
-      body: JSON.stringify({ items }),
-    });
     return { ok: true };
   },
 

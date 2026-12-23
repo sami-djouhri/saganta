@@ -26,6 +26,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from .assistent_regeln import nachschaerfen, regel_aktionen, regel_antwort
 from .auth import CurrentUser, Me
 from .config import settings
 from .routes_chat import ERLAUBTE_MODELLE, absicht, pausen_antwort
@@ -420,7 +421,14 @@ async def karte_bauen(
         typ = aktion.get("typ") or ("urlaub" if art == "urlaub_bereich" else None)
         if not typ:
             raise Verworfen("Tagestyp nicht erkannt")
-        if art == "urlaub_bereich" and re.search(r"\bbis\b", ausschnitt):
+        woche = re.search(r"\b(n[aä]chste|kommende|diese)\w* woche\b", ausschnitt, re.IGNORECASE)
+        if art == "urlaub_bereich" and woche and not re.search(r"\bbis\b", ausschnitt):
+            # Montag bis Sonntag: der Freitext-Parser kennt keine Wochen.
+            montag = heute - timedelta(days=heute.weekday())
+            if not woche.group(1).lower().startswith("dies"):
+                montag += timedelta(days=7)
+            von, bis = montag.isoformat(), (montag + timedelta(days=6)).isoformat()
+        elif art == "urlaub_bereich" and re.search(r"\bbis\b", ausschnitt):
             links, rechts = re.split(r"\bbis\b", ausschnitt, maxsplit=1)
             von = (await _erfassen(links)).get("date")
             bis = (await _erfassen(rechts)).get("date")
@@ -574,12 +582,6 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
         return {"antwort": pausen_antwort(d), "karten": pausen_karten(d.get("aktionen") or []),
                 "verworfen": [], "modell": None}
 
-    modell = _modell()
-    if not settings.llm_gateway_url or not modell:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            f"Kein Modell im Haus konfiguriert (LLM_GATEWAY_URL, LLM_MODEL aus {sorted(ERLAUBTE_MODELLE)}).",
-        )
     heute = _date.today()
     r = await upstream(
         "GET", "/api/mobile/bootstrap",
@@ -590,11 +592,26 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
     kontext, zuordnung = kontext_bauen(daten, heute, datetime.now().strftime("%H:%M"))
     kalender = next((k.get("id") for k in daten.get("calendars") or [] if k.get("name") == "Termine"), None)
 
-    obj = await _modell_fragen(modell, kontext, data)
+    # Feste Regeln zuerst (assistent_regeln): erkennen sie jeden Teil der
+    # Nachricht, wird das Modell nicht gefragt. Sonst fragt der Dienst das
+    # Modell und schaerft dessen Aktionen nach.
+    aktionen = regel_aktionen(data.nachricht, zuordnung)
+    if aktionen is not None:
+        modell = None
+        obj = {"antwort": regel_antwort(aktionen)}
+    else:
+        modell = _modell()
+        if not settings.llm_gateway_url or not modell:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                f"Kein Modell im Haus konfiguriert (LLM_GATEWAY_URL, LLM_MODEL aus {sorted(ERLAUBTE_MODELLE)}).",
+            )
+        obj = await _modell_fragen(modell, kontext, data)
+        aktionen = nachschaerfen(
+            [a for a in obj.get("aktionen") or [] if isinstance(a, dict)], data.nachricht, zuordnung)
     karten: list[dict] = []
     verworfen: list[dict] = []
     fakten: list[str] = []
-    aktionen = [a for a in obj.get("aktionen") or [] if isinstance(a, dict)]
     if fragt_nach_freier_zeit(data.nachricht) and not any(
         a.get("art") not in ("frage", None) for a in aktionen
     ):

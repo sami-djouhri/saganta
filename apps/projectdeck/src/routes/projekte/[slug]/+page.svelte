@@ -6,9 +6,7 @@
     DEADLINE_TYPE,
     PROJECT_STATUS,
     PROJECT_TYPES,
-    READINESS_LABELS,
     SCHEDULING_MODE,
-    SHUTDOWN_LABELS,
     VISIBILITY,
     AUSGEBLENDET,
     PRIO_RANG,
@@ -68,14 +66,8 @@
     { id: 'budget', label: 'Budget' },
     { id: 'notizen', label: 'Notizen' },
     { id: 'overview', label: 'Einstellungen' },
-    { id: 'milestones', label: 'Meilensteine' },
     { id: 'deadlines', label: 'Fristen' },
     { id: 'calendar', label: 'Kalender' },
-    { id: 'assets', label: 'Verweise' },
-    { id: 'reviews', label: 'Durchsichten' },
-    { id: 'readiness', label: 'Veröffentlichung' },
-    { id: 'client', label: 'Kunde' },
-    { id: 'shutdown', label: 'Abschalten' },
   ].filter((t) => !AUSGEBLENDET.has(t.id));
   // Ein Anker waehlt den Reiter (`/projekte/x#zeitleiste`), sonst die Aufgaben.
   const anker = $page.url.hash.slice(1);
@@ -303,6 +295,13 @@
         <select name="prioritaet" class="rounded-md border border-border-stark bg-surface px-3 py-2">
           {#each Object.entries(PRIORITAET) as [v, l]}<option value={v} selected={p.prioritaet === v}>{l}</option>{/each}
         </select>
+      </label>
+      <!-- Frist (seit 2026-12-22 hier statt nur im ausgeblendeten Reiter): Aufgaben
+           ohne eigene Frist erben sie und kommen ab 14 Tagen davor in den Tagesplan. -->
+      <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+        <span class="text-muted">Frist</span>
+        <input name="deadline_date" type="date" value={p.deadline_date ?? ''} class="rounded-md border border-border-stark bg-surface px-3 py-2 sm:max-w-xs" />
+        <span class="text-xs text-muted">Aufgaben ohne eigene Frist kommen ab 14 Tagen davor in den Tagesplan. Leer = keine Frist.</span>
       </label>
       <label class="flex flex-col gap-1 text-sm sm:col-span-2">
         <span class="text-muted">Nächste Aktion</span>
@@ -773,46 +772,6 @@
       {/if}
     {/if}
 
-  {:else if tab === 'milestones'}
-    <form method="POST" action="?/addMilestone" use:enhance class="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface-2/40 p-3">
-      <input name="title" required placeholder="Milestone" class="flex-1 rounded-md border border-border-stark bg-surface px-3 py-2 text-sm" />
-      <input name="target_date" type="date" class="rounded-md border border-border-stark bg-surface px-3 py-2 text-sm" />
-      <Button type="submit" variant="primary" aria-label="Hinzufügen"><Icon name="plus" size={16} /></Button>
-    </form>
-    <ul class="divide-y divide-border rounded-lg border border-border">
-      {#each uniqueBy(data.milestones, (x) => x.id) as m (m.id)}
-        {@const erreicht = ['done', 'erreicht', 'abgeschlossen', 'erledigt'].includes(
-          (m.status ?? 'open').toLowerCase()
-        )}
-        {@const ueberfaellig = !erreicht && !!m.target_date && m.target_date < heute}
-        <li class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-          <!-- Erreicht-Markieren und Löschen fehlten bis zum 2026-10-16 ganz:
-               der Status blieb für immer `open`, DELETE gab es nur im Backend. -->
-          <form method="POST" action="?/toggleMilestone" use:enhance class="flex">
-            <input type="hidden" name="id" value={m.id} />
-            <input type="hidden" name="status" value={erreicht ? 'open' : 'erreicht'} />
-            <button
-              class="text-muted transition-colors duration-fast ease-saganta hover:text-akzent"
-              title={erreicht ? 'Wieder offen' : 'Als erreicht markieren'}
-              aria-label={erreicht ? 'Wieder offen' : 'Als erreicht markieren'}
-            >
-              <Icon name={erreicht ? 'circle-check' : 'square-check'} size={16} />
-            </button>
-          </form>
-          <span class={erreicht ? 'text-muted line-through' : ''}>{m.title}</span>
-          <span class={`ml-auto text-xs ${ueberfaellig ? 'text-warnung' : 'text-muted'}`}>
-            {m.target_date ?? ''}{ueberfaellig ? ' · überfällig' : ''}
-          </span>
-          <form method="POST" action="?/deleteMilestone" use:enhance class="flex">
-            <input type="hidden" name="id" value={m.id} />
-            <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>
-          </form>
-        </li>
-      {:else}
-        <li class="px-3 py-2"><LeerZustand text="Keine Meilensteine." kompakt /></li>
-      {/each}
-    </ul>
-
   {:else if tab === 'deadlines'}
     <form method="POST" action="?/updateProject" use:enhance class="grid gap-3 sm:grid-cols-2">
       <label class="flex flex-col gap-1 text-sm">
@@ -862,130 +821,6 @@
       </ul>
     {/if}
 
-  {:else if tab === 'assets'}
-    <form method="POST" action="?/addAsset" use:enhance class="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface-2/40 p-3">
-      <select name="type" class="rounded-md border border-border-stark bg-surface px-3 py-2 text-sm">
-        <option value="domain">Domain</option><option value="repo">Repo</option>
-        <option value="deployment">Deployment</option><option value="link">Link</option><option value="doc">Doku</option>
-      </select>
-      <input name="label" placeholder="Label" class="rounded-md border border-border-stark bg-surface px-3 py-2 text-sm" />
-      <input name="value" required placeholder="Wert (z. B. djouhri.de)" class="flex-1 rounded-md border border-border-stark bg-surface px-3 py-2 text-sm" />
-      <input name="url" placeholder="URL (optional)" class="rounded-md border border-border-stark bg-surface px-3 py-2 text-sm" />
-      <Button type="submit" variant="primary" aria-label="Hinzufügen"><Icon name="plus" size={16} /></Button>
-    </form>
-    <ul class="divide-y divide-border rounded-lg border border-border text-sm">
-      {#each uniqueBy(data.assets, (x) => x.id) as a (a.id)}
-        <li class="flex items-center gap-3 px-3 py-2">
-          <span class="rounded bg-surface-2 px-1.5 py-0.5 text-xs uppercase text-muted">{a.type}</span>
-          <span class="font-medium">{a.label}</span>
-          {#if a.url}<a href={a.url} class="text-akzent hover:text-akzent-stark" target="_blank" rel="noreferrer">{a.value}</a>{:else}<span class="text-muted">{a.value}</span>{/if}
-          <form method="POST" action="?/deleteAsset" use:enhance class="ml-auto">
-            <input type="hidden" name="id" value={a.id} /><button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" aria-label="Löschen"><Icon name="x" size={14} /></button>
-          </form>
-        </li>
-      {:else}
-        <li class="px-3 py-2"><LeerZustand text="Keine Verweise." kompakt /></li>
-      {/each}
-    </ul>
-
-  {:else if tab === 'reviews'}
-    <form method="POST" action="?/addReview" use:enhance class="mb-4 grid gap-3 rounded-lg border border-border bg-surface-2/40 p-3 sm:grid-cols-2">
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-muted">Entscheidung</span>
-        <select name="decision" class="rounded-md border border-border-stark bg-surface px-3 py-2">
-          <option value="keep_active">Aktiv lassen</option>
-          <option value="pause">Pausieren</option>
-          <option value="prepare_public">Veröffentlichung vorbereiten</option>
-          <option value="shutdown">Abschalten</option>
-          <option value="archive">Archivieren</option>
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-muted">Neuer Status (optional)</span>
-        <select name="new_status" class="rounded-md border border-border-stark bg-surface px-3 py-2">
-          <option value="">– nicht ändern –</option>
-          {#each Object.entries(PROJECT_STATUS) as [v, l]}<option value={v}>{l}</option>{/each}
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-        <span class="text-muted">Notizen</span>
-        <textarea name="notes" rows="2" class="rounded-md border border-border-stark bg-surface px-3 py-2"></textarea>
-      </label>
-      <div class="sm:col-span-2"><Button type="submit" variant="primary">Durchsicht speichern</Button></div>
-    </form>
-    <form method="POST" action="?/ai" use:enhance class="mb-4">
-      <input type="hidden" name="kind" value="review" />
-      <Button variant="ghost" size="sm">KI: Zusammenfassung der Durchsicht</Button>
-    </form>
-    <ul class="divide-y divide-border rounded-lg border border-border text-sm">
-      {#each uniqueBy(data.reviews, (x) => x.id) as r (r.id)}
-        <li class="px-3 py-2">
-          <div class="flex justify-between"><span class="font-medium">{r.decision}</span><span class="text-muted">{r.review_date}</span></div>
-          {#if r.notes}<p class="text-muted">{r.notes}</p>{/if}
-        </li>
-      {:else}
-        <li class="px-3 py-2"><LeerZustand text="Noch keine Durchsichten." kompakt /></li>
-      {/each}
-    </ul>
-
-  {:else if tab === 'readiness'}
-    <form method="POST" action="?/saveReadiness" use:enhance class="rounded-lg border border-border">
-      <p class="border-b border-border px-4 py-2 text-sm text-muted">
-        {data.readiness.completed}/{data.readiness.total} erfüllt
-      </p>
-      <ul class="divide-y divide-border">
-        {#each Object.keys(READINESS_LABELS) as key}
-          <li class="flex items-center gap-3 px-4 py-2 text-sm">
-            <input type="hidden" name="item_key" value={key} />
-            <input type="checkbox" name={`done_${key}`} checked={data.readiness.items[key]?.done ?? false} />
-            <span>{READINESS_LABELS[key]}</span>
-          </li>
-        {/each}
-      </ul>
-      <div class="px-4 py-3"><Button type="submit" variant="primary">Speichern</Button></div>
-    </form>
-
-  {:else if tab === 'client'}
-    <form method="POST" action="?/updateProject" use:enhance class="grid gap-3 sm:grid-cols-2">
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-muted">Kunden-Kennung</span>
-        <input name="client_id" value={p.client_id ?? ''} class="rounded-md border border-border-stark bg-surface px-3 py-2" />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-muted">Stand der Übergabe</span>
-        <input name="handover_status" value={p.handover_status ?? ''} class="rounded-md border border-border-stark bg-surface px-3 py-2" />
-      </label>
-      <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-        <span class="text-muted">Versprochener Umfang</span>
-        <textarea name="promised_scope" rows="2" class="rounded-md border border-border-stark bg-surface px-3 py-2">{p.promised_scope ?? ''}</textarea>
-      </label>
-      <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-        <span class="text-muted">Kommunikations-Notizen</span>
-        <textarea name="communication_notes" rows="2" class="rounded-md border border-border-stark bg-surface px-3 py-2">{p.communication_notes ?? ''}</textarea>
-      </label>
-      <div class="sm:col-span-2"><Button type="submit" variant="primary">Speichern</Button></div>
-    </form>
-
-  {:else if tab === 'shutdown'}
-    <form method="POST" action="?/ai" use:enhance class="mb-4">
-      <input type="hidden" name="kind" value="shutdown" />
-      <Button variant="ghost" size="sm">KI: Abschalt-Empfehlung</Button>
-    </form>
-    <form method="POST" action="?/saveShutdown" use:enhance class="rounded-lg border border-border">
-      <p class="border-b border-border px-4 py-2 text-sm text-muted">
-        Checkliste vor dem Abschalten: {data.shutdown.completed}/{data.shutdown.total} erledigt
-      </p>
-      <ul class="divide-y divide-border">
-        {#each Object.keys(SHUTDOWN_LABELS) as key}
-          <li class="flex items-center gap-3 px-4 py-2 text-sm">
-            <input type="hidden" name="item_key" value={key} />
-            <input type="checkbox" name={`done_${key}`} checked={data.shutdown.items[key]?.done ?? false} />
-            <span>{SHUTDOWN_LABELS[key]}</span>
-          </li>
-        {/each}
-      </ul>
-      <div class="px-4 py-3"><Button type="submit" variant="primary">Speichern</Button></div>
-    </form>
   {/if}
 
   {#if aiResult}

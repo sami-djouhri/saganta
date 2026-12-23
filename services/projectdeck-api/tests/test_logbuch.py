@@ -56,8 +56,6 @@ class TestLogbuch(unittest.TestCase):
         client.patch(f"/api/projects/{pid}", json={"status": "active", "next_action": "Beete planen"})
         client.patch(f"/api/projects/{pid}", json={"weekly_time_budget_minutes": 180})
         client.patch(f"/api/projects/{pid}", json={"weekly_time_budget_minutes": 180})  # keine Aenderung
-        m = client.post(f"/api/projects/{pid}/milestones", json={"title": "Hochbeet steht"}).json()
-        client.patch(f"/api/projects/{pid}/milestones/{m['id']}", json={"status": "done"})
         a = client.post(f"/api/projects/{pid}/aufgaben", json={"titel": "Erde holen", "dauer_min": 40}).json()
         client.post(f"/api/projects/{pid}/aufgaben/{a['id']}/erledigt")
         r = client.post(f"/api/projects/{pid}/logbuch", json={"text": "Entschieden: Laerche statt Kiefer"})
@@ -66,7 +64,7 @@ class TestLogbuch(unittest.TestCase):
 
         lb = client.get(f"/api/projects/{pid}/logbuch").json()
         arten = sorted(e["art"] for e in lb["eintraege"])
-        self.assertEqual(arten, ["angelegt", "budget", "eintrag", "erledigt", "meilenstein", "schritt", "status"])
+        self.assertEqual(arten, ["angelegt", "budget", "eintrag", "erledigt", "schritt", "status"])
         status = next(e for e in lb["eintraege"] if e["art"] == "status")
         self.assertEqual((status["alt"], status["neu"]), ("idea", "active"))
         erledigt = next(e for e in lb["eintraege"] if e["art"] == "erledigt")

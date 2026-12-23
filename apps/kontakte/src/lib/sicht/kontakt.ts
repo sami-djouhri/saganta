@@ -1,5 +1,6 @@
 import type { Anstehend, Kontakt } from '$lib/typen';
 import { listenVon } from '$lib/mehrfach';
+import { anzeigeName } from '$lib/anzeige';
 import type { KontaktKlartext } from './krypto';
 
 /** Ein Kontakt, wie die Seiten ihn zeigen: offen, entschlüsselt oder gesperrt. */
@@ -75,7 +76,7 @@ export function anstehendAus(kontakte: KontaktSicht[], heute: string, tage = 30)
       if (inTagen >= tage || naechst.getUTCFullYear() < j) continue;
       ergebnis.push({
         kontakt_id: k.id,
-        name: k.name,
+        name: anzeigeName(k),
         art: e.art,
         bezeichnung: e.bezeichnung,
         datum: naechst.toISOString().slice(0, 10),

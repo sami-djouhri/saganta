@@ -2,7 +2,7 @@ import { kontaktAus } from '$lib/formular';
 import { FELDER_STAND } from '$lib/mehrfach';
 import type { Kontakt, TerminVerweis } from '$lib/typen';
 import { klartextZumSpeichern, spiegelAus, type KontaktSicht } from './kontakt';
-import { kontaktVerschluesseln, type KontaktKlartext } from './krypto';
+import { kontaktVerschluesseln, ZUSATZ_MAX, type KontaktKlartext } from './krypto';
 import { tresor } from './tresor.svelte';
 
 export class SpeichernFehler extends Error {}
@@ -49,6 +49,10 @@ export async function verschluesseltSpeichern(
   const felder = kontaktAus(fd);
   if (!felder.name) throw new SpeichernFehler('Ein Name fehlt.');
   const { klar, ortSuchen: suchen } = klartextZumSpeichern(felder, vorher);
+  // Der Zusatz steht nur im Chiffrat. Ohne Feld im Formular (vCard, ältere Wege) bleibt der bisherige.
+  const zusatz = fd.has('zusatz') ? String(fd.get('zusatz') ?? '').trim().slice(0, ZUSATZ_MAX) : (vorher?.zusatz ?? '');
+  if (zusatz) klar.zusatz = zusatz;
+  else delete klar.zusatz;
   if (suchen && klar.adresse) Object.assign(klar, await ortSuchen(klar.adresse));
   const rumpf = {
     chiffre: await kontaktVerschluesseln(klar, schluessel),

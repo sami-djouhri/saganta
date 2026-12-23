@@ -80,4 +80,16 @@ describe('Rundlauf', () => {
     expect(roh.firma).toBe('Werk');
     expect('rest' in roh).toBe(false);
   });
+
+  it('liest den Zusatz aus dem Chiffrat und schreibt ihn wieder hinein', async () => {
+    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const { schluessel } = await kontaktTresorAnlegen(dek);
+    const klar = klartextAus({ name: 'Anna', zusatz: '  Arbeit  ' });
+    expect(klar.zusatz).toBe('Arbeit');
+    expect(klar.rest).toBeUndefined();
+    // Die App schreibt `"zusatz": null`, wenn es keinen gibt: dann fehlt das Feld.
+    expect('zusatz' in klartextAus({ name: 'Anna', zusatz: null })).toBe(false);
+    const roh = await chiffreOeffnen<Record<string, unknown>>(await kontaktVerschluesseln(klar, schluessel), schluessel);
+    expect(roh.zusatz).toBe('Arbeit');
+  });
 });

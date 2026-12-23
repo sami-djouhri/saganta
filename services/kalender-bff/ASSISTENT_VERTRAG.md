@@ -153,3 +153,30 @@ Ergebnis: erste Frage 44 s, weitere 19 bis 27 s (vorher in der Regel Abbruch).
 ⚠️ Der Wirt hat **einen** Slot und wird mit marktdienst geteilt; läuft dort
 gerade etwas, wartet der Chat dahinter.
 
+
+## Feste Regeln vor dem Modell (2026-12-22)
+
+`app/assistent_regeln.py`. Die Nachricht wird an „und", „;" (und im ersten
+Versuch an Kommas) geteilt; erkennen feste Regeln **jeden** Teil, antwortet
+der Dienst ohne Modell (`modell: null`), in Millisekunden. Erkannt werden:
+Aufgabe anlegen („Aufgabe", „to do", „merk dir", „erinner mich", „ich muss
+noch"), Aufgabe abhaken (Titelabgleich tolerant gegen Kürzung und Tippfehler,
+nur bei eindeutigem Treffer), Urlaub/krank „vom … bis …" und „nächste Woche"
+(Montag bis Sonntag), krank/frei an einem Tag, Absagen und Verschieben eines
+bekannten Termins mit Serienumfang, Verschieben einer bekannten Sitzung, neuer
+Termin mit Tag und Uhrzeit. Bleibt ein Teil offen, sieht das Modell die ganze
+Nachricht, und `nachschaerfen` korrigiert danach Serienumfang, „statt" (Absage
+plus Neuanlage wird Verschieben), Aufgabe statt Termin und Zeitraum statt Tag.
+
+Das Messskript (`scripts/assistent-messen.py --eval-stdin`) geht seither
+denselben Weg. Bis dahin mass es das Modell mit einer eigenen, älteren Fassung
+von SYSTEM und ARTEN; die Grundlinie vom 13.12. (54,7 %) beschrieb also nicht
+den Chat. Trockenprobe der Regeln allein: 81 der 128 Fälle richtig, 0 falsch,
+47 gehen ans Modell. ⚠️ Die Regeln sind mit Blick auf den ganzen Katalog
+entstanden, auch auf die zurückgehaltenen Fälle; deren Wert ist für diese
+Fassung kein unabhängiger Beleg mehr. Neue Sätze in den Katalog, bevor man
+daraus etwas schließt.
+
+Zeit: der Assistent wartet seit 22.12. bis 180 s auf das Modell. Das Web fragt
+als Auftrag nach (`apps/kalender/src/lib/server/auftraege.ts`), die App wartet
+weiter 100 s.

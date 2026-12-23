@@ -14,7 +14,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import belegung, energie, kalender, notizen
+from . import belegung, energie, kalender, notizen, projekte
 from .auth import Me, verify_jwt
 from .db import get_db
 from saganta_dienst import papierkorb as korb
@@ -923,6 +923,9 @@ def planen(
         select(Aufgabe).where(Aufgabe.owner_sub == me.sub, Aufgabe.erledigt.is_(False))
     ).scalars())
     wartend = _wartende(db, me, offen, daten.datum)
+    # Projektfristen nur holen, wenn es Projektaufgaben ohne eigene Frist gibt.
+    pfristen = projekte.fristen(me) if any(a.projekt and a.faellig is None for a in offen) else {}
+    geerbt: dict[str, date] = {}
     kandidaten = []
     fenster: dict[str, list[dict] | None] = {}
     nicht_an_dem_tag: list[PlanZurueck] = []
@@ -940,11 +943,15 @@ def planen(
             continue
         if a.wo in ("unterwegs", "ort"):
             continue
-        # Projektaufgaben nur, wenn sie an diesen Tag geheftet oder faellig sind
-        # (ZIELBILD 108). Sonst fuellt der Planer den Tag mit dem ganzen
-        # Entwicklungsvorrat, und die eigenen Aufgaben gehen darin unter.
-        if a.projekt and a.tag is None and (a.faellig is None or a.faellig > daten.datum):
-            continue
+        if a.projekt and a.tag is None:
+            if a.faellig is not None:
+                if a.faellig > daten.datum:
+                    continue
+            else:
+                pf = projekte.geerbte_frist(a.projekt, a.weitere_projekte, pfristen)
+                if pf is None or pf - timedelta(days=projekte.VORLAUF_TAGE) > daten.datum:
+                    continue
+                geerbt[a.id] = pf
         # „Das nehm ich heute“: nur die gewaehlten, die bekommen dann die besten Fenster.
         if daten.nur and a.id not in daten.nur:
             continue
@@ -971,7 +978,7 @@ def planen(
                 "priority": a.prioritaet,
                 **({"estimated_minutes": a.dauer_min} if a.dauer_min else {}),
                 "energy_required": _ENERGIE_ENGLISCH[energie.wirksam(a)],
-                **({"due_date": a.faellig.isoformat()} if a.faellig else {}),
+                **({"due_date": f.isoformat()} if (f := a.faellig or geerbt.get(a.id)) else {}),
                 **({"fenster": fenster[a.id]} if fenster[a.id] else {}),
             }
             for a in kandidaten

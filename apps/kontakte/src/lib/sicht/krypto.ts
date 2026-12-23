@@ -217,6 +217,7 @@ export interface KontaktKlartext {
   adressen: Eintrag<AdressArt>[];
   links: Verweis[];
   beziehungen: Beziehung[];
+  zusatz?: string | null;
   /**
    * Felder im Chiffrat, die dieses Web nicht kennt (von einer neueren App).
    * Sie gehen beim Speichern unverändert wieder hinein, statt still zu verschwinden.
@@ -227,7 +228,7 @@ export interface KontaktKlartext {
 /** Was `klartextAus` selbst liest; alles andere landet in `rest`. */
 const BEKANNT = new Set([
   'name', 'telefon', 'email', 'adresse', 'gruppe', 'notiz', 'geburtstag', 'jahrestage', 'lat', 'lon',
-  'ort_genauigkeit', 'telefone', 'emails', 'adressen', 'links', 'beziehungen',
+  'ort_genauigkeit', 'telefone', 'emails', 'adressen', 'links', 'beziehungen', 'zusatz',
 ]);
 
 interface ChiffreForm {
@@ -270,6 +271,14 @@ export async function chiffreOeffnen<T = unknown>(chiffre: string, s: Schluessel
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 const zahl = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** Längste Unterscheidung; wie `Kontaktsicht.ZUSATZ_MAX` in der App. */
+export const ZUSATZ_MAX = 60;
+
+function zusatzAus(v: unknown): { zusatz?: string } {
+  const z = typeof v === 'string' ? v.trim().slice(0, ZUSATZ_MAX) : '';
+  return z ? { zusatz: z } : {};
+}
+
 /** Unbekanntes JSON in einen Klartext. Fehlende Felder werden leer, statt den Kontakt für kaputt zu erklären. */
 export function klartextAus(d: Record<string, unknown>): KontaktKlartext {
   const jahrestage = Array.isArray(d.jahrestage)
@@ -294,6 +303,7 @@ export function klartextAus(d: Record<string, unknown>): KontaktKlartext {
     adressen: adressenAus(d.adressen),
     links: linksAus(d.links),
     beziehungen: beziehungenAus(d.beziehungen),
+    ...zusatzAus(d.zusatz),
     ...restAus(d),
   };
 }
