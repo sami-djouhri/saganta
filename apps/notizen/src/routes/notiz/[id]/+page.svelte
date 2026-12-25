@@ -13,6 +13,7 @@
   import { verweisSchluessel } from '$lib/markdown';
   import { TYP_BESCHRIFTUNG, TYP_SYMBOL, zielAdresse } from '$lib/verknuepfungen';
   import { standVon } from '$lib/gruppen';
+  import { anhangLoeschenFrage, groesseText as groesse } from '$lib/anhang';
   import type { Anhang, Fundstueck, Verknuepfung } from '$lib/types';
   import { tagsNormalisieren, textVerweise } from '$lib/sicht/anzeige';
   import { chiffreSchreiben, dateiVerschluesseln, notizVerschluesseln } from '$lib/sicht/krypto';
@@ -203,12 +204,6 @@
     titel = notiz.titel;
     inhalt = notiz.inhalt;
     tags = notiz.tags.join(', ');
-  }
-
-  function groesse(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
   const ZUSTAND_TEXT: Record<string, string> = {
@@ -842,7 +837,17 @@
               <span class="shrink-0 text-xs text-muted">{groesse(a.groesse)}</span>
               <!-- Am PC erst beim Ueberfahren, am Handy immer sichtbar: dort gibt es
                    kein Hover, der Knopf war unsichtbar und blind antippbar. -->
-              <form method="POST" action="?/anhangLoeschen" use:enhance class="md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+              <!-- Seit 2026-12-25 erst nach Rueckfrage: der Dienst loescht den Anhang
+                   endgueltig, einen Papierkorb wie bei der Notiz gibt es nicht. -->
+              <form
+                method="POST"
+                action="?/anhangLoeschen"
+                use:enhance
+                onsubmit={(e) => {
+                  if (!confirm(anhangLoeschenFrage(anhangMeta(a).dateiname, a.groesse))) e.preventDefault();
+                }}
+                class="md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+              >
                 <input type="hidden" name="id" value={a.id} />
                 <button type="submit" class="grid size-11 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text md:size-8" aria-label="Anhang löschen">
                   <Icon name="x" size={14} />

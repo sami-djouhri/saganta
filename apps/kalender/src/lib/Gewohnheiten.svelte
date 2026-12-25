@@ -70,13 +70,13 @@
         </span>
       {/if}
       <!-- Anlegen und Aendern seit 2026-11-08 auf eigener Seite (Gleichstand-Luecke 2). -->
-      <a href="/zeit" class="text-xs text-muted underline-offset-2 hover:text-text hover:underline"
+      <a href="/zeit" class="-my-2 py-2 text-xs text-muted underline-offset-2 hover:text-text hover:underline"
         >Zeit</a
       >
-      <a href="/lernen" class="text-xs text-muted underline-offset-2 hover:text-text hover:underline"
+      <a href="/lernen" class="-my-2 py-2 text-xs text-muted underline-offset-2 hover:text-text hover:underline"
         >Lernen</a
       >
-      <a href="/gewohnheiten" class="text-xs text-muted underline-offset-2 hover:text-text hover:underline"
+      <a href="/gewohnheiten" class="-my-2 py-2 text-xs text-muted underline-offset-2 hover:text-text hover:underline"
         >verwalten</a
       >
     </div>

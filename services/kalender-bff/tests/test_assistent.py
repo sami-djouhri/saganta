@@ -26,6 +26,30 @@ GESCHRIEBEN: list[tuple[str, str]] = []
 MODELL_ANTWORT: dict = {}
 MODELL_ANFRAGEN: list[dict] = []
 FREI_GEFRAGT: list[str] = []
+PLAN_GEFRAGT: list[dict] = []
+EINGEPLANT: list[dict] = []
+AUFGABEN_AUS: list[bool] = []
+#: Wie der Aufgaben-Dienst sie liefert: eine eigene mit Frist, eine eigene ohne,
+#: eine Projektaufgabe ohne Frist (gehoert nicht in den Chat), eine faellige Projektaufgabe.
+AUFGABEN = [
+    {"id": "todo-1", "titel": "Steuererklaerung", "erledigt": False, "faellig": "2026-12-10",
+     "prioritaet": "hoch", "dauer_min": 90, "projekt": None, "tag": None, "erstellt_am": "2026-11-01T10:00:00"},
+    {"id": "todo-2", "titel": "Fahrrad reparieren", "erledigt": False, "faellig": None,
+     "prioritaet": "mittel", "dauer_min": None, "projekt": None, "tag": None, "erstellt_am": "2026-11-02T10:00:00"},
+    {"id": "todo-3", "titel": "Triebwerk umbauen", "erledigt": False, "faellig": None,
+     "prioritaet": "mittel", "dauer_min": None, "projekt": "spiel", "tag": None, "erstellt_am": "2026-11-03T10:00:00"},
+    {"id": "todo-4", "titel": "Angebot schreiben", "erledigt": False, "faellig": HEUTE.isoformat(),
+     "prioritaet": "mittel", "dauer_min": 30, "projekt": "kunde", "tag": None, "erstellt_am": "2026-11-04T10:00:00"},
+]
+
+
+def PLAN_ANTWORT(tag: str) -> dict:  # noqa: N802
+    return {"datum": tag, "festgelegt": False, "minuten": 120, "vorschlaege": [
+        {"aufgabe_id": "todo-2", "titel": "Fahrrad reparieren", "start": f"{tag}T17:00:00",
+         "ende": f"{tag}T18:00:00", "minuten": 60, "grund": "passt in den Abend"},
+        {"aufgabe_id": "todo-1", "titel": "Steuererklaerung", "start": f"{tag}T09:00:00",
+         "ende": f"{tag}T10:00:00", "minuten": 60, "grund": None},
+    ], "zurueck": [], "ohne_fenster": ["Keller aufräumen"]}
 
 
 def _iso(tag: date, uhr: str) -> str:
@@ -62,9 +86,12 @@ class Nachbau(BaseHTTPRequestHandler):
                 ],
                 "sessions": [{"id": "sess-1", "habit_name": "Gitarre", "status": "accepted",
                               "start": _iso(HEUTE, "16:30"), "end": _iso(HEUTE, "18:00")}],
-                "todos": [{"id": "todo-1", "title": "Steuererklaerung", "completed": False,
-                           "due_date": "2026-12-10"}],
+                "todos": [{"id": "alt-1", "title": "Altbestand", "completed": False, "due_date": None}],
             })
+        if pfad == "/api/aufgaben":
+            if AUFGABEN_AUS:
+                return self._senden(503, {"detail": "aus"})
+            return self._senden(200, AUFGABEN)
         if pfad == "/api/schedule/free-slots":
             # Wie das Original: Datum ist Pflicht, Zeiten tragen die Zone.
             tag = parse_qs(urlparse(self.path).query).get("date", [None])[0]
@@ -83,6 +110,15 @@ class Nachbau(BaseHTTPRequestHandler):
         if pfad == "/v1/chat/completions":
             MODELL_ANFRAGEN.append(rumpf)
             return self._senden(200, {"choices": [{"message": {"content": json.dumps(MODELL_ANTWORT)}}]})
+        if pfad == "/api/planen":
+            # Aufgaben-Dienst: Vorschau des Tagesplaners, legt nichts fest.
+            PLAN_GEFRAGT.append(rumpf)
+            return self._senden(200, PLAN_ANTWORT(rumpf["datum"]))
+        if pfad.startswith("/api/aufgaben/") and pfad.endswith("/erledigt"):
+            GESCHRIEBEN.append(("POST", pfad))
+            if "todo-1" not in pfad:
+                return self._senden(404, {"detail": "unbekannt"})
+            return self._senden(200, {**AUFGABEN[0], "erledigt": True})
         if pfad == "/api/capture":
             # Ein Bruchteil der echten Regeln, genug fuer die Faelle unten.
             text = rumpf["text"].lower()
@@ -108,7 +144,12 @@ class Nachbau(BaseHTTPRequestHandler):
         return self._senden(200, {"ok": True})
 
     def do_PUT(self):  # noqa: N802
-        GESCHRIEBEN.append(("PUT", urlparse(self.path).path))
+        pfad = urlparse(self.path).path
+        GESCHRIEBEN.append(("PUT", pfad))
+        if pfad.startswith("/api/aufgaben/"):
+            rumpf = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            EINGEPLANT.append(rumpf)
+            return self._senden(200, {**AUFGABEN[0], **rumpf})
         return self._senden(200, {})
 
     def do_DELETE(self):  # noqa: N802
@@ -139,6 +180,8 @@ class AssistentTest(unittest.TestCase):
         from app.config import settings
         cls.settings = settings
         cls.alt = (settings.kalender_base_url, settings.llm_gateway_url, settings.llm_model)
+        cls.alt_aufgaben = settings.aufgaben_api_url
+        settings.aufgaben_api_url = basis
         settings.kalender_base_url = basis
         settings.llm_gateway_url = basis
         settings.llm_model = "homelab-smart"
@@ -148,12 +191,16 @@ class AssistentTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.settings.kalender_base_url, cls.settings.llm_gateway_url, cls.settings.llm_model = cls.alt
+        cls.settings.aufgaben_api_url = cls.alt_aufgaben
         cls.server.shutdown()
 
     def setUp(self):
         GESCHRIEBEN.clear()
         MODELL_ANFRAGEN.clear()
         FREI_GEFRAGT.clear()
+        PLAN_GEFRAGT.clear()
+        EINGEPLANT.clear()
+        AUFGABEN_AUS.clear()
 
     def test_rauchpause_ohne_modell_mit_knoepfen(self):
         self.settings.llm_gateway_url, alt = "", self.settings.llm_gateway_url
@@ -278,6 +325,115 @@ class AssistentTest(unittest.TestCase):
         self.assertEqual(termin["start"], _iso(MORGEN, "14:00"))
         self.assertEqual(termin["calendar_id"], "kal-termine")
         self.assertEqual(GESCHRIEBEN, [], "der Assistent darf nichts schreiben")
+
+    def _plane(self, kann=None):
+        r = self.klient.post("/api/assistent", json={"nachricht": "plane mir morgen", **({"kann": kann} if kann else {})},
+                             headers={"Authorization": f"Bearer {_jwt()}"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_tag_planen_ohne_modell_fragt_den_aufgaben_dienst(self):
+        a = self._plane(kann=["aufgabe_einplanen"])
+        self.assertIsNone(a["modell"])
+        self.assertEqual(MODELL_ANFRAGEN, [])
+        self.assertEqual(PLAN_GEFRAGT, [{"datum": MORGEN.isoformat(), "festlegen": False}])
+        self.assertEqual([k["art"] for k in a["karten"]], ["aufgabe_einplanen", "aufgabe_einplanen"])
+        erste = a["karten"][0]
+        self.assertEqual(erste["text"], "Einplanen: Steuererklaerung", "Karten in der Reihenfolge des Tages")
+        self.assertEqual(erste["optionen"][0]["daten"], {
+            "aufgabe_id": "todo-1", "start": _iso(MORGEN, "09:00"), "ende": _iso(MORGEN, "10:00")})
+        self.assertEqual(a["karten"][1]["hinweis"], "passt in den Abend")
+        self.assertIn("2 Aufgaben, zusammen 2 h", a["antwort"])
+        self.assertIn("Kein Platz mehr für: Keller aufräumen", a["antwort"])
+        self.assertEqual(GESCHRIEBEN, [], "der Assistent darf nichts schreiben")
+
+    def test_aeltere_fassung_bekommt_terminkarten_statt_einer_toten_karte(self):
+        a = self._plane()
+        self.assertEqual([k["art"] for k in a["karten"]], ["termin_anlegen", "termin_anlegen"])
+        termin = a["karten"][0]["optionen"][0]["daten"]["termin"]
+        self.assertEqual((termin["title"], termin["start"], termin["end"], termin["calendar_id"]),
+                         ("Steuererklaerung", _iso(MORGEN, "09:00"), _iso(MORGEN, "10:00"), "kal-termine"))
+
+    def test_plan_karten_gedeckelt_und_ehrlich_ohne_vorschlag(self):
+        from app.routes_assistent import TAG_PLANEN_KARTEN, plan_karten
+        plan = {"vorschlaege": [
+            {"aufgabe_id": f"a{i}", "titel": f"A{i}", "minuten": 45, "start": f"{MORGEN.isoformat()}T{20 - i:02d}:00:00",
+             "ende": f"{MORGEN.isoformat()}T{20 - i:02d}:45:00"} for i in range(7)]}
+        satz, karten = plan_karten(plan, MORGEN, HEUTE, "kal", True)
+        self.assertEqual(len(karten), TAG_PLANEN_KARTEN)
+        zeiten = [k["optionen"][0]["daten"]["start"] for k in karten]
+        self.assertEqual(zeiten, sorted(zeiten))
+        self.assertIn("2 weitere", satz)
+        satz, karten = plan_karten({"vorschlaege": [], "ohne_fenster": ["Keller"]}, MORGEN, HEUTE, "kal", True)
+        self.assertEqual(karten, [])
+        self.assertIn("passt nichts in die freie Zeit: Keller", satz)
+        satz, karten = plan_karten({"vorschlaege": []}, MORGEN, HEUTE, "kal", True)
+        self.assertIn("nichts einzuplanen", satz)
+
+    def test_kontext_zeigt_eigene_und_faellige_aufgaben_nicht_den_projektvorrat(self):
+        self._fragen({"antwort": "ok", "aktionen": []})
+        kontext = MODELL_ANFRAGEN[0]["messages"][-1]["content"]
+        self.assertIn("Steuererklaerung", kontext)
+        self.assertIn("Fahrrad reparieren", kontext)
+        self.assertIn("Angebot schreiben", kontext, "faellige Projektaufgabe gehoert dazu")
+        self.assertNotIn("Triebwerk", kontext, "Projektvorrat ohne Frist nicht")
+        self.assertNotIn("Altbestand", kontext, "die leere Todo-Tabelle des Kalenders zaehlt nicht mehr")
+        self.assertLess(kontext.index("Steuererklaerung"), kontext.index("Fahrrad"), "dringendste zuerst")
+
+    def test_ohne_aufgaben_dienst_bleibt_der_chat_benutzbar(self):
+        AUFGABEN_AUS.append(True)
+        a = self._fragen({"antwort": "ok", "aktionen": []})
+        self.assertEqual(a["karten"], [])
+        self.assertIn("Altbestand", MODELL_ANFRAGEN[0]["messages"][-1]["content"])
+
+    def test_chat_der_app_sieht_die_aufgaben_aus_dem_dienst(self):
+        """/api/chat (Android) las bis 25.12. die leere Todo-Tabelle des Kalenders."""
+        MODELL_ANTWORT.clear()
+        r = self.klient.post("/api/chat", json={"frage": "was steht an?"},
+                             headers={"Authorization": f"Bearer {_jwt()}"})
+        self.assertEqual(r.status_code, 200, r.text)
+        kontext = MODELL_ANFRAGEN[0]["messages"][-1]["content"]
+        self.assertIn("Steuererklaerung", kontext)
+        self.assertNotIn("Altbestand", kontext)
+
+    def test_nur_die_dringendsten_aufgaben_gehen_ans_modell_alle_in_die_zuordnung(self):
+        from app.routes_assistent import KONTEXT_AUFGABEN, kontext_bauen
+        todos = [{"id": f"x{i}", "title": f"Sache {i}", "completed": False} for i in range(KONTEXT_AUFGABEN + 5)]
+        text, zuordnung = kontext_bauen({"todos": todos}, HEUTE, "10:00")
+        self.assertEqual(sum(1 for k in zuordnung if k.startswith("t-")), KONTEXT_AUFGABEN + 5)
+        self.assertIn(f"Sache {KONTEXT_AUFGABEN - 1}", text)
+        self.assertNotIn(f"Sache {KONTEXT_AUFGABEN}\n", text + "\n")
+
+    def test_abhaken_geht_an_den_aufgaben_dienst(self):
+        kopf = {"Authorization": f"Bearer {_jwt()}"}
+        r = self.klient.post("/api/todos/todo-1/complete", headers=kopf)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["id"], r.json()["completed"]), ("todo-1", True))
+        self.assertEqual(GESCHRIEBEN, [("POST", "/api/aufgaben/todo-1/erledigt")])
+        # Unbekannt im Dienst: altes Kalender-Todo, Rueckweg an den Kalender.
+        GESCHRIEBEN.clear()
+        r = self.klient.post("/api/todos/alt-1/complete", headers=kopf)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(GESCHRIEBEN, [("POST", "/api/aufgaben/alt-1/erledigt"), ("POST", "/api/todos/alt-1/complete")])
+
+    def test_einplanen_setzt_tag_und_zeit_an_der_aufgabe(self):
+        kopf = {"Authorization": f"Bearer {_jwt()}"}
+        r = self.klient.post("/api/aufgaben/todo-1/einplanen", headers=kopf,
+                             json={"start": _iso(MORGEN, "09:00"), "ende": _iso(MORGEN, "10:00")})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(EINGEPLANT, [{"tag": MORGEN.isoformat(), "start": _iso(MORGEN, "09:00"),
+                                       "ende": _iso(MORGEN, "10:00")}])
+        self.assertEqual(r.json()["scheduled_start"], _iso(MORGEN, "09:00"))
+        for falsch in ({"start": _iso(MORGEN, "10:00"), "ende": _iso(MORGEN, "09:00")},
+                       {"start": _iso(HEUTE, "23:00"), "ende": _iso(MORGEN, "01:00")},
+                       {"start": "morgen", "ende": "spaeter"}):
+            self.assertEqual(self.klient.post("/api/aufgaben/todo-1/einplanen", headers=kopf, json=falsch).status_code,
+                             422, falsch)
+
+    def test_falsche_art_zur_kennung_wird_verworfen(self):
+        a = self._fragen({"antwort": "ok", "aktionen": [_aktion("termin_loeschen", "weg", ziel_id="t-1")]})
+        self.assertEqual(a["karten"], [])
+        self.assertIn("passt nicht", a["verworfen"][0]["grund"])
 
     def test_kurzkennung_wird_aufgeloest_und_serie_fragt_nur_diesen(self):
         a = self._fragen({"antwort": "ok", "aktionen": [_aktion("termin_loeschen", "Chor faellt aus", ziel_id="e-2")]})

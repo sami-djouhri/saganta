@@ -61,6 +61,11 @@ export interface Aufgabe {
   wo?: string | null;
   /** Name des Orts, nur bei `wo = ort`. */
   ort_name?: string | null;
+  wartet_bis?: string | null;
+  /** Wartet, solange diese Aufgabe offen ist (nur ohne `wartet_bis`). */
+  wartet_auf_id?: string | null;
+  /** Wartet, bis jemand den Grund leert (nur ohne Datum und Bezug). */
+  wartet_grund?: string | null;
 }
 
 export interface Unteraufgabe {

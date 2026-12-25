@@ -25,7 +25,7 @@ import app.briefing_sched as sched  # noqa: E402
 from app.briefing_models import BriefingProfile, UserBriefing  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.services.briefing_service import audio_erlaubt as echte_tarifpruefung  # noqa: E402
+from app.services.briefing_service import audio_erlaubt as echte_audiopruefung  # noqa: E402
 
 
 class FakeBriefingService:
@@ -78,7 +78,7 @@ class FakeBriefingService:
     # aufrief, der Ersatz sie aber noch nicht kannte, starb der ganze Durchlauf an
     # einem AttributeError: vier Tests fielen mit "0 statt 5 Texten" um, was nach
     # kaputtem Deckel aussah und ein fehlendes Stueck Attrappe war.
-    audio_erlaubt = staticmethod(echte_tarifpruefung)
+    audio_erlaubt = staticmethod(echte_audiopruefung)
 
     def cleanup(self, db):
         return 0
@@ -94,13 +94,14 @@ class TestAudioDeckel(unittest.TestCase):
         db = SessionLocal()
         try:
             for i in range(5):
+                # 00:00 ist immer schon faellig, damit der Test nicht von der
+                # Uhrzeit abhaengt, zu der er laeuft.
                 db.add(
                     BriefingProfile(
                         sub=f"nutzer-{i}",
                         enabled=True,
                         delivery_time="00:00",
                         audio_enabled=True,
-                        plan="pro",
                     )
                 )
             db.commit()
@@ -131,11 +132,13 @@ class TestAudioDeckel(unittest.TestCase):
         self.assertEqual(len(self.fake.audios), vorher)
         self.assertEqual(sched._state["last_audio_deferred"], [])
 
-    def test_free_bekommt_keine_sprachfassung(self):
-        """Der Tarif haelt, auch wenn der Nutzer Audio eingeschaltet hat.
+    def test_alter_spiegelwert_free_nimmt_keine_sprachfassung(self):
+        """Ein ``plan='free'`` aus der Zeit der Kostenbremse bremst nichts mehr.
 
-        Die Synthese ist der teure Teil des Briefings. Bei offener Registrierung
-        koennte sonst jeder Angemeldete taeglich Rechenzeit im Haus binden.
+        Genau das war die stille Falle bis zum 25.12.2026: stand im Spiegel
+        ``briefing_profiles.plan`` ein veraltetes ``free``, bekam der Owner
+        wortlos kein gesprochenes Briefing. Die Spalte bleibt in der Datenbank,
+        gelesen wird sie nicht mehr.
         """
         db = SessionLocal()
         try:
@@ -144,13 +147,9 @@ class TestAudioDeckel(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        sched._tick()
-        self.assertEqual(self.fake.audios, [], "free darf nichts synthetisieren")
-        self.assertEqual(len(self.fake.texte), 5, "den Text bekommt trotzdem jeder")
-        self.assertEqual(
-            sched._state["last_audio_deferred"], [],
-            "nicht verschoben, sondern gar nicht vorgesehen",
-        )
+        for _ in range(3):
+            sched._tick()
+        self.assertEqual(sorted(set(self.fake.audios)), [f"nutzer-{i}" for i in range(5)])
 
     def test_ohne_audiowunsch_wird_nichts_verschoben(self):
         db = SessionLocal()

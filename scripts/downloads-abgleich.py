@@ -35,7 +35,6 @@ import json
 import os
 import re
 import sys
-import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -47,16 +46,12 @@ VOLUME = Path(os.environ.get("DOWNLOADS_DIR", WURZEL / "downloads"))
 #: Plattformen, fuer die die Seite einen Knopf aus einem Artefakt baut. Muss zu
 #: ``artefaktPlattformen`` in catalog.ts passen; steht hier, weil eine fehlende
 #: Plattform hier nur eine fehlende Pruefung ist und nichts kaputt macht.
-PLATTFORMEN = ("android", "linux")
+PLATTFORMEN = ("android",)
 
 #: Suffixe, die der Auslieferungs-Endpunkt herausgibt (``downloads/[file]``).
-ARTEFAKT_SUFFIXE = (".apk", ".pkg.tar.zst")
+ARTEFAKT_SUFFIXE = (".apk",)
 
-#: Name des pacman-Repos im Volume. Muss zu ``REPO_NAME`` in
-#: ``saganta-apps/packaging/arch/repo.sh`` passen.
-REPO_NAME = "saganta"
-
-RUNTIME_PAKET = "saganta-runtime.pkg.tar.zst"
+LINUX_REST = (".pkg.tar.zst", ".pkg.tar.zst.sig", ".db", ".db.sig", ".files", ".files.sig", ".pub")
 
 #: Wohin der Herzschlag geht. ⚠️ Der Pfad ist im Haus NICHT einheitlich: auf
 #: host und jetson ``textfile_collector``, auf allen uebrigen Wirten
@@ -124,13 +119,9 @@ def artefakt_datei(manifest: dict) -> str | None:
     """Der Dateiname, den die Seite verlinkt.
 
     Android verlinkt den festen Namen (``saganta-<app>.apk``), nicht die
-    versionierte Kopie aus ``apkUrl`` -- die gehoert dem Updater. Linux nennt
-    seine Datei im Feld ``datei``.
+    versionierte Kopie aus ``apkUrl`` -- die gehoert dem Updater.
     """
-    plattform = manifest.get("platform", "android")
-    if plattform == "android":
-        return f"saganta-{manifest.get('app')}.apk"
-    return manifest.get("datei")
+    return f"saganta-{manifest.get('app')}.apk"
 
 
 def sha256_von(pfad: Path) -> str:
@@ -141,52 +132,13 @@ def sha256_von(pfad: Path) -> str:
     return h.hexdigest()
 
 
-def repo_befunde(volume: Path) -> list[str]:
-    """Ist das pacman-Repo aus Sicht von ``pacman`` brauchbar?
-
-    Zwei Arten, auf die ein Linux-Paket unsichtbar wird, und beide sehen im
-    Verzeichnis nach Vollstaendigkeit aus:
-
-    * **ohne Signatur** -- der Einbauweg traegt ``SigLevel = Required``, pacman
-      lehnt ein unsigniertes Paket also ab. Die Datei liegt da, ist richtig,
-      hat die richtige Groesse, und niemand kann sie installieren.
-    * **nicht in der Datenbank** -- ``repo-add`` erfasst nur, was man ihm
-      nennt. Ein Paket, das beim letzten Lauf nicht dabei war, ist ueber
-      ``pacman -S`` schlicht nicht vorhanden.
-
-    Dieselbe Fehlerklasse wie die Manifeste oben, nur eine Schicht tiefer:
-    gefragt wird nicht „ist die Datei da", sondern „findet der Abnehmer sie".
-
-    Liegt noch gar keine Datenbank im Volume, ist das **kein** Befund: dann
-    gibt es das Repo noch nicht, und die Pakete werden von Hand eingebaut.
-    """
-    befunde: list[str] = []
-    db = volume / f"{REPO_NAME}.db"
-    pakete = sorted(p for p in volume.glob("*.pkg.tar.zst"))
-    if not db.is_file():
-        return befunde
-
-    for paket in pakete:
-        if not (volume / f"{paket.name}.sig").is_file():
-            befunde.append(
-                f"{paket.name}: ohne Signatur -- mit 'SigLevel = Required' "
-                f"lehnt pacman es ab. 'bash repo.sh' laufen lassen."
-            )
-
-    # Die Datenbank ist ein tar.gz mit einem Verzeichnis je Paket, benannt
-    # <name>-<version>. Der Verzeichnisname genuegt fuer den Abgleich.
-    try:
-        with tarfile.open(db) as t:
-            eintraege = {n.rstrip("/") for n in t.getnames() if "/" not in n.rstrip("/")}
-    except (OSError, tarfile.TarError) as fehler:
-        return befunde + [f"{db.name}: nicht lesbar ({fehler})"]
-
-    if len(eintraege) != len(pakete):
-        befunde.append(
-            f"{db.name}: {len(eintraege)} Eintraege, aber {len(pakete)} Pakete "
-            f"im Volume -- was fehlt, ist ueber 'pacman -S' unsichtbar"
-        )
-    return befunde
+def linux_reste(volume: Path) -> list[str]:
+    """Dateien der stillgelegten Linux-Pakete, die noch im Volume liegen."""
+    return [
+        f"{d.name}: Linux-Rest, seit 25.12.2026 stillgelegt und nicht mehr ausgeliefert -- loeschen"
+        for d in sorted(volume.iterdir())
+        if d.is_file() and d.name.endswith(LINUX_REST)
+    ]
 
 
 def abgleich(volume: Path, mit_sha: bool, still: bool = False) -> list[str]:
@@ -253,11 +205,9 @@ def abgleich(volume: Path, mit_sha: bool, still: bool = False) -> list[str]:
             continue
         if re.fullmatch(r"saganta-[a-z]+-\d+\.apk", datei.name):
             continue  # versionierte Kopie fuer den In-App-Updater
-        if datei.name == RUNTIME_PAKET:
-            continue  # kein App-Artefakt, siehe oben
         befunde.append(f"{datei.name}: liegt im Volume, aber kein Manifest zeigt darauf")
 
-    befunde.extend(repo_befunde(volume))
+    befunde.extend(linux_reste(volume))
 
     if not still:
         apps_ohne = sorted(
@@ -285,39 +235,25 @@ def selbsttest() -> int:
             json.dumps({"app": "gibtsnicht", "versionName": "1.0", "sha256": "x", "size": 1})
         )
         # 2. Manifest, dessen Datei fehlt.
-        (volume / "notizen-linux.json").write_text(
-            json.dumps(
-                {
-                    "app": "notizen",
-                    "platform": "linux",
-                    "versionName": "0.1.0-1",
-                    "datei": "saganta-notizen-linux.pkg.tar.zst",
-                    "sha256": "x",
-                    "size": 1,
-                }
-            )
+        (volume / "notizen.json").write_text(
+            json.dumps({"app": "notizen", "versionName": "0.1.0", "sha256": "x", "size": 1})
         )
         # 3. Artefakt ohne Manifest.
         (volume / "saganta-post.apk").write_bytes(b"x")
-        # 4. Ein pacman-Repo, in dem ein Paket weder signiert noch in der
-        #    Datenbank steht. Beides macht es unsichtbar, ohne dass man es dem
-        #    Verzeichnis ansieht.
-        #
-        #    ⚠️ Bewusst NICHT `saganta-notizen-linux…`: dessen Manifest steht
-        #    in Fall 2 und prueft gerade, dass die Datei FEHLT. Die beiden
-        #    Faelle heben sich sonst gegenseitig auf, und der Selbsttest meldet
-        #    einen Fehler, den es nicht gibt.
+        # 4. Ein Linux-Manifest und ein Linux-Paket nach der Stilllegung.
+        (volume / "fitness-linux.json").write_text(
+            json.dumps({"app": "fitness", "platform": "linux", "versionName": "0.1.0-1",
+                        "datei": "saganta-fitness-linux.pkg.tar.zst", "sha256": "x", "size": 1})
+        )
         (volume / "saganta-fitness-linux.pkg.tar.zst").write_bytes(b"x")
-        with tarfile.open(volume / f"{REPO_NAME}.db", "w:gz"):
-            pass  # eine leere Datenbank: null Eintraege gegen ein Paket
 
         befunde = abgleich(volume, mit_sha=False, still=True)
         erwartete_stichworte = [
             "keiner Karte",
             "die Datei fehlt",
             "kein Manifest zeigt darauf",
-            "ohne Signatur",
-            "unsichtbar",
+            "baut keinen Knopf",
+            "Linux-Rest",
         ]
         fehlend = [s for s in erwartete_stichworte if not any(s in b for b in befunde)]
         for b in befunde:
@@ -368,7 +304,7 @@ def herzschlag(befunde: list[str], start: float) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--sha", action="store_true", help="Pruefsummen mitrechnen (bei Linux-Paketen je ~100 MB)")
+    p.add_argument("--sha", action="store_true", help="Pruefsummen mitrechnen")
     p.add_argument("--selbsttest", action="store_true", help="eingebaute Fehler, muessen alle gefunden werden")
     p.add_argument("--volume", type=Path, default=VOLUME, help=f"Downloads-Verzeichnis (Vorgabe {VOLUME})")
     p.add_argument("--herzschlag", action="store_true",

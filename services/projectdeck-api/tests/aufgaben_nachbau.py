@@ -59,6 +59,13 @@ class Nachbau:
                     z["erledigt" if a["erledigt"] else "offen"] += 1
                     if not a["erledigt"] and a.get("prioritaet") == "hoch":
                         z["hoch"] += 1
+                    if gruppen is not None:
+                        tag = str(a.get("erledigt_am") or "")[:10] if a["erledigt"] else ""
+                        z["zuletzt_erledigt"] = max(filter(None, [z.get("zuletzt_erledigt"), tag]), default=None)
+            if gruppen is not None:
+                for name in gruppen:
+                    je.setdefault(name, {"offen": 0, "erledigt": 0, "hoch": 0, "ueberfaellig": 0,
+                                         "erledigt_7": 0, "zuletzt_erledigt": None})
             return je
         if teile[:1] == ["projekte"] and teile[2:] == ["loesen"]:
             n = 0

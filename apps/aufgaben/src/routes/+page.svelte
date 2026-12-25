@@ -7,7 +7,8 @@
   import Tagesplan from '$lib/components/Tagesplan.svelte';
   import SchnellErfassen from '$lib/components/SchnellErfassen.svelte';
   import type { Aufgabe, Planung } from '$lib/aufgaben-bff';
-  import { dauer, pool, tagesGruppen, tagesLast } from '$lib/ordnen';
+  import { dauer, tagesGruppen, tagesLast } from '$lib/ordnen';
+  import { vorratOhneWartendes } from '$lib/warten';
   import { heuteErledigt, heuteTeilen } from '$lib/ueberblick';
   import type { ActionData, PageData } from './$types';
 
@@ -15,7 +16,8 @@
 
   const heute = $derived(data.heute);
   const gruppen = $derived(tagesGruppen(data.aufgaben, heute));
-  const vorrat = $derived(pool(data.aufgaben, heute));
+  // Wartendes verteilt der Planer nicht, also steht es auch nicht im Vorrat (wie App 0.26.0).
+  const vorrat = $derived(vorratOhneWartendes(data.aufgaben, heute));
   const projekteNach = $derived(new Map(data.projekte.map((p) => [p.id, p])));
   const listenNach = $derived(new Map(data.listen.map((l) => [l.id, l])));
   const kapazitaet = $derived(data.tagesbild?.capacity ?? null);

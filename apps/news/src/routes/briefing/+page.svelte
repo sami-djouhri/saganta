@@ -12,9 +12,6 @@
   }
   let { data, form }: Props = $props();
 
-  const voll = $derived(data.configured ? (data.plan?.voll ?? false) : false);
-  const vollerUmfang = $derived(data.configured ? (data.plan?.voller_umfang ?? []) : []);
-
   // Aktuelle Interessen als Map (tag -> weight) für Vorauswahl.
   const currentInterests = $derived(
     new Map((data.configured ? (data.profile?.interests ?? []) : []).map((i) => [i.tag, i.weight])),
@@ -176,33 +173,10 @@
 
 <section class="space-y-8">
   <header class="space-y-2">
-    <div class="flex items-center gap-3">
-      <p class="font-mono text-sm uppercase tracking-widest text-muted">Saganta · Mein Briefing</p>
-      <span
-        class="rounded-full px-2 py-0.5 font-mono text-xs {voll
-          ? 'bg-accent-500/20 text-akzent'
-          : 'border border-border text-muted'}"
-        title="Kostenbremse dieses Kontos"
-      >
-        {voll ? 'Rechenzeit: voll' : 'Rechenzeit: begrenzt'}
-      </span>
-    </div>
+    <p class="font-mono text-sm uppercase tracking-widest text-muted">Saganta · Mein Briefing</p>
     <h1 class="font-display text-4xl leading-tight">Dein Morgen, auf den Punkt.</h1>
     <p class="text-muted">Wähle deine Themen, der Rest passiert automatisch.</p>
   </header>
-
-  {#if data.configured && !voll}
-    <div class="rounded-xl border border-border-stark bg-surface-2 p-5">
-      <p class="font-display text-lg">Dieses Konto hat begrenzte Rechenzeit</p>
-      <p class="mt-1 text-sm text-muted">
-        Sprachsynthese und KI-Redaktion kosten Rechenzeit im Haus. Mit voller Rechenzeit kommt dazu:
-      </p>
-      <ul class="mt-2 space-y-1 text-sm text-muted">
-        {#each vollerUmfang as b (b)}<li>✓ {b}</li>{/each}
-      </ul>
-      <p class="mt-2 text-xs text-muted">Freischalten kann der Owner.</p>
-    </div>
-  {/if}
 
   {#if !data.configured}
     <div class="rounded border border-warm-500/40 bg-warm-500/10 p-4 text-sm">
@@ -375,11 +349,7 @@
         >
           {showAdvanced ? '− ' : '+ '}Erweitert: an mein Smart Home senden
         </button>
-        {#if showAdvanced && !voll}
-          <div class="mt-3 rounded border border-border-stark bg-surface p-3 text-xs">
-            Webhook-Zustellung braucht volle Rechenzeit.
-          </div>
-        {:else if showAdvanced}
+        {#if showAdvanced}
           <form method="POST" action="?/setWebhook" use:enhance class="mt-3 space-y-2">
             <p class="text-xs text-muted">
               Für Home Assistant / ntfy: Wir schicken „Briefing fertig" + Audio-Link an deine URL.
@@ -440,12 +410,11 @@
 
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="space-y-1 text-sm">
-          <span class="text-muted">Eigene Stichwörter{voll ? '' : ' (volle Rechenzeit)'}</span>
+          <span class="text-muted">Eigene Stichwörter</span>
           <input
             name="free_topics"
             value={(data.profile?.free_topics ?? []).join(', ')}
-            placeholder={voll ? 'z. B. solaranlage, heimserver' : 'nur mit voller Rechenzeit'}
-            disabled={!voll}
+            placeholder="z. B. solaranlage, heimserver"
             class="w-full rounded border border-border-stark bg-surface px-2 py-1 disabled:opacity-50"
           />
         </label>
@@ -454,7 +423,7 @@
           <select name="length" value={data.profile?.length ?? 'mittel'} class="w-full rounded border border-border-stark bg-surface px-2 py-1">
             <option value="kurz">Kurz</option>
             <option value="mittel">Mittel</option>
-            <option value="lang" disabled={!voll}>Lang{voll ? '' : ' (volle Rechenzeit)'}</option>
+            <option value="lang">Lang</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm">

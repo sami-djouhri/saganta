@@ -39,6 +39,13 @@ export const VERLAUF_MAX = 20;
 const ZEILE_MAX = 2000;
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+const ZEITPUNKT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+/**
+ * Kartenarten ueber den Grundbestand hinaus, die diese Fassung ausfuehrt. Der
+ * BFF schickt sie nur, wenn sie hier stehen; sonst bekaeme eine aeltere
+ * Fassung eine Karte, die beim Klick nichts tut.
+ */
+export const KANN = ['aufgabe_einplanen'] as const;
 /** Felder eines Termins, die eine Karte tragen darf (`EventUpsertRequest` der App). */
 const TERMIN_FELDER = ['calendar_id', 'title', 'description', 'location', 'start', 'end', 'all_day', 'recurrence_rule'] as const;
 
@@ -143,6 +150,14 @@ export function kartenAufrufe(
     case 'aufgabe_erledigt': {
       const id = text(daten.aufgabe_id);
       return id ? [{ methode: 'POST', pfad: `/api/todos/${seg(id)}/complete` }] : null;
+    }
+    case 'aufgabe_einplanen': {
+      // Die Aufgabe selbst bekommt Tag und Uhrzeit (Aufgaben-Dienst), kein Termin daneben.
+      const id = text(daten.aufgabe_id);
+      const start = text(daten.start);
+      const ende = text(daten.ende);
+      if (!id || !start || !ende || !ZEITPUNKT.test(start) || !ZEITPUNKT.test(ende) || ende <= start) return null;
+      return [{ methode: 'POST', pfad: `/api/aufgaben/${seg(id)}/einplanen`, rumpf: { start, ende } }];
     }
     case 'sitzung_verschieben': {
       const id = text(daten.sitzung_id);

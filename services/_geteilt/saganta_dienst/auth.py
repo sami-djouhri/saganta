@@ -22,7 +22,7 @@ from fastapi import Header, HTTPException, status
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 
-from . import dienstschluessel, tarife
+from . import dienstschluessel
 
 AUSSTELLER = "saganta"
 
@@ -46,10 +46,6 @@ class Me(BaseModel):
     email: str = ""
     name: str | None = None
     groups: list[str] = Field(default_factory=list)
-    #: Tarif des Kontos, aus dem ``plan``-Claim. Was er bedeutet, steht in
-    #: ``saganta_dienst.tarife``. Fehlt der Claim (alter BFF), gilt ``free``:
-    #: fail-closed, siehe ``tarife.normalisiere``.
-    plan: str = "free"
 
 
 class Einstellungen(Protocol):
@@ -99,6 +95,14 @@ def pruefe_bearer(
         )
     except JWTError as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Invalid token: {e}") from e
+    # Zielgruppe und Ablauf sind Pflicht. Die JWT-Bibliothek prueft beide nur,
+    # wenn das Feld im Token STEHT: ein Token ganz ohne ``aud`` gaelte sonst bei
+    # jedem Dienst mit demselben Schluessel, eines ohne ``exp`` fuer immer. Die
+    # Stempel der Suite setzen beide Felder; was sie nicht traegt, kommt nicht
+    # von dort.
+    for pflicht in ("aud", "exp"):
+        if pflicht not in nutzlast:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Token without {pflicht}")
     if nutzlast.get("iss") != AUSSTELLER:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown issuer")
     sub = nutzlast.get("sub")
@@ -158,11 +162,6 @@ def baue_pruefer(
             "name": nutzlast.get("name"),
             "groups": nutzlast.get("groups", []),
         }
-        # Den Tarif nur setzen, wenn die Zielklasse ihn kennt: shell-api bringt
-        # sein eigenes ``Me`` aus ``schemas`` mit, und pydantic wuerde ein
-        # unbekanntes Feld je nach Modell-Konfiguration verwerfen oder werfen.
-        if "plan" in getattr(me_klasse, "model_fields", {}):
-            felder["plan"] = tarife.normalisiere(nutzlast.get("plan"))
         return me_klasse(**felder)
 
     return verify_jwt

@@ -26,9 +26,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from .assistent_regeln import nachschaerfen, regel_aktionen, regel_antwort
+from .assistent_regeln import kennung_pruefen, nachschaerfen, regel_aktionen, regel_antwort
 from .auth import CurrentUser, Me
 from .config import settings
+from .routes_aufgaben import offene_fuer_chat, plan_fuer_tag
 from .routes_chat import ERLAUBTE_MODELLE, absicht, pausen_antwort
 from .upstream import upstream
 
@@ -113,6 +114,7 @@ class AssistentIn(BaseModel):
     #: ueber sein Fenster schiebt.
     verlauf: list[Zeile] = Field(default_factory=list, max_length=20)
     app: str = Field(default="kalender", pattern=r"^kalender$")
+    kann: list[str] = Field(default_factory=list, max_length=20)
 
 
 # ── Kontext ──────────────────────────────────────────────────────────────
@@ -132,6 +134,10 @@ def _tag_text(iso: str, heute: _date) -> str:
 
 
 KONTEXT_TAGE = 14
+
+
+#: So viele Aufgaben stehen im Text fuer das Modell (dringendste zuerst).
+KONTEXT_AUFGABEN = 15
 
 
 def _tag_kopf(tag: _date, heute: _date) -> str:
@@ -203,9 +209,14 @@ def kontext_bauen(daten: dict, heute: _date, jetzt: str) -> tuple[str, dict[str,
     aufgaben = [t for t in daten.get("todos") or [] if not t.get("completed")]
     if aufgaben:
         zeilen.append("Offene Aufgaben:")
-    for i, t in enumerate(aufgaben[:30], 1):
+    for i, t in enumerate(aufgaben, 1):
         kurz = f"t-{i}"
         zuordnung[kurz] = {"art": "aufgabe", **t}
+        # Alle stehen in der Zuordnung (die festen Regeln finden „Fahrrad ist
+        # repariert“ auch bei einer Aufgabe ohne Frist), das Modell liest nur
+        # die dringendsten: jede Zeile kostet auf dem CPU-Wirt rund eine Sekunde.
+        if i > KONTEXT_AUFGABEN:
+            continue
         frist = ""
         if t.get("due_date"):
             try:
@@ -450,8 +461,6 @@ async def karte_bauen(
                               "daten": {"ziel": {"title": titel, "date": tag, "priority": "B"}}}],
                 "hinweis": None}
 
-    if art == "tag_planen":
-        raise Verworfen("„Tag planen“ geht im Chat noch nicht")
     raise Verworfen(f"unbekannte Art {art}")
 
 
@@ -544,6 +553,69 @@ async def freie_zeit_beantworten(ausschnitt: str, heute: _date) -> str:
     )
 
 
+#: Mehr Karten liest im Chat niemand; der Rest bleibt in der Aufgabenliste.
+TAG_PLANEN_KARTEN = 5
+
+
+def plan_karten(plan: dict, tag: _date, heute: _date, kalender_id: str | None,
+                einplanen: bool) -> tuple[str, list[dict]]:
+    """Satz und Karten aus der Vorschau des Tagesplaners, je Aufgabe eine Karte.
+
+    ``einplanen``: der Aufrufer kennt die Karte ``aufgabe_einplanen``, ein
+    Tipp gibt dann der Aufgabe selbst ihre Zeit. Aeltere Fassungen bekommen
+    stattdessen eine gewoehnliche Terminkarte (ein Zeitblock mit dem Titel),
+    die sie schon ausfuehren koennen. Die Zeiten ueberschneiden sich nicht.
+    """
+    name = _kurz_datum(tag.isoformat(), heute)
+    reihe = sorted(plan.get("vorschlaege") or [], key=lambda v: str(v.get("start")))
+    karten = []
+    for v in reihe[:TAG_PLANEN_KARTEN]:
+        start, ende = str(v.get("start") or "")[:19], str(v.get("ende") or "")[:19]
+        if len(start) < 16 or len(ende) < 16 or not v.get("aufgabe_id"):
+            continue
+        text = f"{name} {start[11:16]} bis {ende[11:16]}"
+        if einplanen:
+            karte = {"art": "aufgabe_einplanen", "optionen": [{"text": text, "daten": {
+                "aufgabe_id": v["aufgabe_id"], "start": start, "ende": ende}}]}
+        else:
+            karte = {"art": "termin_anlegen", "optionen": [{"text": text, "daten": {"termin": {
+                "calendar_id": kalender_id, "title": v.get("titel"), "start": start, "end": ende,
+                "all_day": False}}}]}
+        karten.append({**karte, "text": f"Einplanen: {v.get('titel')}", "hinweis": v.get("grund") or None})
+    ohne = [str(t) for t in plan.get("ohne_fenster") or []]
+    if karten:
+        minuten = sum(int(v.get("minuten") or 0) for v in reihe[:len(karten)])
+        satz = (f"Plan für {name}: {len(karten)} {'Aufgabe' if len(karten) == 1 else 'Aufgaben'}"
+                f"{', zusammen ' + _dauer_text(minuten) if minuten else ''}, jede einzeln zum Annehmen.")
+        rest = len(reihe) - len(karten)
+        if rest > 0:
+            satz += f" {rest} weitere passen auch, bleiben aber in der Liste."
+        if ohne:
+            satz += f" Kein Platz mehr für: {', '.join(ohne[:3])}{' und weitere' if len(ohne) > 3 else ''}."
+        return satz, karten
+    if ohne:
+        return (f"Für {name} passt nichts in die freie Zeit: {', '.join(ohne[:3])}"
+                f"{' und weitere' if len(ohne) > 3 else ''}."), []
+    return f"Für {name} gibt es nichts einzuplanen: keine offene Aufgabe wartet auf diesen Tag.", []
+
+
+async def tag_planen(
+    me: Me, ausschnitt: str, heute: _date, kalender_id: str | None, einplanen: bool,
+) -> tuple[str, list[dict]]:
+    """„plane mir den Freitag“: offene Aufgaben in die freie Zeit des Tages.
+
+    Rechnen laesst der Dienst den Tagesplaner des Aufgaben-Dienstes, nur als
+    Vorschau: der waehlt die Kandidaten und fragt den Planer des Kalenders
+    (freie Fenster, Kapazitaet, Tageszeit, Pausen). Hier wird nichts festgelegt.
+    """
+    erfasst = await _erfassen(ausschnitt) if ausschnitt else {}
+    try:
+        tag = _date.fromisoformat(str(erfasst.get("date") or "")[:10])
+    except ValueError:
+        tag = heute
+    return plan_karten(await plan_fuer_tag(me, tag.isoformat()), tag, heute, kalender_id, einplanen)
+
+
 def _umfang_hinweis(umfang: str | None) -> str | None:
     return {
         "dieser": "Nur dieser Termin der Serie.",
@@ -589,6 +661,12 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
         timeout=30.0,
     )
     daten = r.json() if r.content else {}
+    # Die Aufgaben gehoeren dem Aufgaben-Dienst; die Todo-Tabelle des Kalenders
+    # ist seit dem Umzug leer. Antwortet der Dienst nicht, bleibt, was da ist.
+    eigene = await offene_fuer_chat(
+        me, heute.isoformat(), (heute + timedelta(days=KONTEXT_TAGE)).isoformat())
+    if eigene is not None:
+        daten = {**daten, "todos": eigene}
     kontext, zuordnung = kontext_bauen(daten, heute, datetime.now().strftime("%H:%M"))
     kalender = next((k.get("id") for k in daten.get("calendars") or [] if k.get("name") == "Termine"), None)
 
@@ -612,6 +690,7 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
     karten: list[dict] = []
     verworfen: list[dict] = []
     fakten: list[str] = []
+    plaene: list[str] = []
     if fragt_nach_freier_zeit(data.nachricht) and not any(
         a.get("art") not in ("frage", None) for a in aktionen
     ):
@@ -624,6 +703,22 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
                 fakten.append(await freie_zeit_beantworten(str(aktion.get("ausschnitt") or "").strip(), heute))
             except HTTPException as e:
                 verworfen.append({"art": "freie_zeit", "grund": f"Kalender: {e.detail}"[:200]})
+            continue
+        if aktion.get("art") == "tag_planen":
+            try:
+                satz, neue = await tag_planen(me, str(aktion.get("ausschnitt") or ""), heute, kalender,
+                                              "aufgabe_einplanen" in data.kann)
+            except HTTPException as e:
+                verworfen.append({"art": "tag_planen", "grund": f"Kalender: {e.detail}"[:200]})
+                continue
+            plaene.append(satz)
+            for karte in neue:
+                karte["id"] = f"k{len(karten) + 1}"
+                karten.append(karte)
+            continue
+        grund = kennung_pruefen(aktion, zuordnung)
+        if grund:
+            verworfen.append({"art": aktion.get("art"), "grund": grund})
             continue
         try:
             karte = await karte_bauen(aktion, zuordnung, heute, kalender)
@@ -641,4 +736,7 @@ async def assistent(data: AssistentIn, me: Me = CurrentUser) -> dict:
     )
     if fakten:
         antwort = "\n\n".join(fakten) + ("\n\nDazu Vorschläge unten." if karten else "")
+    if plaene:
+        # Wie bei freier Zeit: der Satz kommt aus der Rechnung, nicht vom Modell.
+        antwort = "\n\n".join(fakten + plaene)
     return {"antwort": antwort, "karten": karten, "verworfen": verworfen, "modell": modell}

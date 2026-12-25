@@ -57,7 +57,7 @@ def init_db() -> None:
 
 # (Spalte, DDL): additiv erweiterbar bei späteren Feldern.
 _LIGHT_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
-    # "projects": [("new_col", "ALTER TABLE projects ADD COLUMN new_col TEXT")],
+    "projects": [("naechste_aufgabe_id", "ALTER TABLE projects ADD COLUMN naechste_aufgabe_id VARCHAR(36)")],
 }
 
 

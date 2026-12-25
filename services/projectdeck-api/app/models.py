@@ -56,6 +56,7 @@ class Project(Base):
     maximum_weekly_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     next_action: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    naechste_aufgabe_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
     deadline_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     deadline_type: Mapped[str | None] = mapped_column(String(40), nullable=True)

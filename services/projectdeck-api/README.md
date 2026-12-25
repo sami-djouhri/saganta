@@ -55,6 +55,17 @@ cd infra && docker compose -f docker-compose.yml \
   -f docker-compose.override.lan.yml up -d --build --force-recreate projectdeck-api
 ```
 
+## Der nächste Schritt eines Projekts
+
+Angezeigt wird, in dieser Reihenfolge: der Freitext `next_action`, wenn gesetzt;
+sonst die von Hand gewählte Aufgabe (`naechste_aufgabe_id`, Knopf mit Pfeil an
+der Aufgabe auf der Projektseite); sonst die errechnete aus Priorität, Frist und
+Titel (`aufgaben_dienst.naechste_aufgabe_aus`). Die Wahl gilt nur, solange die
+Aufgabe offen ist und nicht wartet, und fällt danach von selbst weg, ohne dass das
+Feld geleert wird (`naechste_gewaehlt` sagt, ob sie gerade greift). Gewählt
+werden kann nur eine Aufgabe des Projekts selbst, nicht eine aus einem
+Unterprojekt: die Rangfolge zählt nur das Zuhause einer Aufgabe.
+
 ## Tests
 
 ```bash

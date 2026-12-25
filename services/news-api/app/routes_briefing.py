@@ -22,7 +22,6 @@ from .briefing_schemas import (
     FeedbackIn,
     GenerateIn,
     InterestOption,
-    PlanOut,
     ProfileOut,
     ProfilePatch,
 )
@@ -34,9 +33,7 @@ from .services import (
     briefing_service,
     briefing_tts,
     delivery,
-    plans,
     podcast_feed,
-    tarif_konto,
 )
 from .services import interest_taxonomy as tax
 
@@ -47,7 +44,6 @@ router = APIRouter()
 def _profile_out(prof) -> ProfileOut:
     return ProfileOut(
         enabled=prof.enabled,
-        plan=prof.plan or "free",
         interests=prof.interests or [],
         free_topics=prof.free_topics or [],
         feed_optout=prof.feed_optout or [],
@@ -67,50 +63,10 @@ def list_interests(me: Me = CurrentUser) -> list[InterestOption]:
     return [InterestOption(tag=t, label=tax.label_for(t)) for t in tax.SELECTABLE_TAGS]
 
 
-# ── Kostenbremse ────────────────────────────────────────────────────────────
-@router.get("/plan", response_model=PlanOut)
-def get_plan(me: Me = CurrentUser, db: Session = Depends(get_db)) -> PlanOut:
-    prof = briefing_service.profil_mit_tarif(db, me)
-    plan = prof.plan or plans.BEGRENZT
-    return PlanOut(
-        plan=plan,
-        features=plans.features(plan),
-        voll=(plan == plans.VOLL),
-        voller_umfang=plans.VOLLER_UMFANG,
-    )
-
-
-
 def _require_admin(me: Me) -> None:
     """Owner-Gate für Admin-Routen (settings.admin_subs). Leer = niemand."""
     if not settings.admin_subs or me.sub not in settings.admin_subs:
         raise HTTPException(403, "Nur Owner darf diese Aktion ausführen")
-
-
-@router.post("/admin/set-plan")
-def admin_set_plan(
-    target_sub: str = Query(..., description="better-auth sub des Ziel-Users"),
-    plan: str = Query(..., pattern="^(free|pro)$"),
-    me: Me = CurrentUser,
-    db: Session = Depends(get_db),
-) -> dict:
-    """Setzt die Kostenbremse eines Kontos: ``free`` = begrenzt, ``pro`` = volle
-    Rechenzeit. Owner-gegatet (settings.admin_subs); das ist der einzige Weg.
-
-    Schreibt ans Konto (auth-DB) und in den Spiegel. Ginge es nur in den
-    Spiegel, waere die Vergabe hier wirksam und in den sechs anderen Backends
-    unsichtbar: der Nutzer haette volle Rechenzeit im Briefing und `free` im Token.
-    """
-    _require_admin(me)
-    am_konto = tarif_konto.setze_tarif(target_sub, plan, "manuell")
-    prof = briefing_service.get_or_create_profile(db, target_sub)
-    prof.plan = plan
-    db.commit()
-    if not am_konto:
-        # Nicht verschweigen: der Aufrufer glaubt sonst, es habe suite-weit
-        # gewirkt. Der Spiegel steht, das Konto nicht.
-        log.error("admin.set_plan.konto_nicht_erreicht", sub=target_sub, plan=plan)
-    return {"ok": True, "sub": target_sub, "plan": plan, "am_konto": am_konto}
 
 
 def _with_live_item_state(db: Session, sub: str, content: dict) -> dict:
@@ -225,14 +181,14 @@ def admin_sched_status(me: Me = CurrentUser, db: Session = Depends(get_db)) -> d
 # ── Profil ──────────────────────────────────────────────────────────────────
 @router.get("/profile", response_model=ProfileOut)
 def get_profile(me: Me = CurrentUser, db: Session = Depends(get_db)) -> ProfileOut:
-    return _profile_out(briefing_service.profil_mit_tarif(db, me))
+    return _profile_out(briefing_service.get_or_create_profile(db, me.sub))
 
 
 @router.patch("/profile", response_model=ProfileOut)
 def patch_profile(
     payload: ProfilePatch, me: Me = CurrentUser, db: Session = Depends(get_db)
 ) -> ProfileOut:
-    prof = briefing_service.profil_mit_tarif(db, me)
+    prof = briefing_service.get_or_create_profile(db, me.sub)
     data = payload.model_dump(exclude_unset=True)
     if "interests" in data and data["interests"] is not None:
         prof.interests = [
@@ -463,13 +419,10 @@ def patch_delivery(
     payload: DeliveryPatch, me: Me = CurrentUser, db: Session = Depends(get_db)
 ) -> DeliveryOut:
     dc = briefing_service.get_or_create_delivery(db, me.sub)
-    prof = briefing_service.profil_mit_tarif(db, me)
+    prof = briefing_service.get_or_create_profile(db, me.sub)
     data = payload.model_dump(exclude_unset=True)
     if "webhook_url" in data:
         wanted = (data["webhook_url"] or "").strip() or None
-        # Webhook-Zustellung gehoert zur vollen Rechenzeit (Kostenbremse).
-        if wanted and not plans.features(prof.plan)["webhook"]:
-            raise HTTPException(403, "Webhook-Zustellung ist fuer dieses Konto nicht freigeschaltet")
         dc.webhook_url = wanted
     if "webhook_secret" in data:
         dc.webhook_secret = (data["webhook_secret"] or "").strip() or None

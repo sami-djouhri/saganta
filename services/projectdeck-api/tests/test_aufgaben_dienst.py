@@ -197,7 +197,31 @@ class TestNaechsteAufgabe(Grundlage):
             {"projekt": None, "titel": "ohne Projekt"},
             {"projekt": "q", "titel": "nur wartend", "wartet": True},
         ])
-        self.assertEqual(aus, {"p": "hoch frueh"})
+        self.assertEqual(aus, {"p": "hoch frueh", "q": "Wartet: nur wartend"})
+
+    def test_wartet_alles_gilt_die_frueheste_wiedervorlage(self):
+        from datetime import date
+        jahr = date.today().year
+        aus = aufgaben_dienst.naechste_aus([
+            {"projekt": "p", "titel": "spaeter", "prioritaet": "hoch", "wartet": True,
+             "wartet_bis": f"{jahr + 1}-03-01"},
+            {"projekt": "p", "titel": "frueher", "prioritaet": "niedrig", "wartet": True,
+             "wartet_bis": f"{jahr + 1}-01-15"},
+            {"projekt": "p", "titel": "ohne Datum", "wartet": True},
+            {"projekt": "q", "titel": "dieses Jahr", "wartet": True, "wartet_bis": f"{jahr}-12-31"},
+        ])
+        self.assertEqual(aus, {"p": f"Wartet bis 15.01.{jahr + 1}: frueher",
+                               "q": "Wartet bis 31.12.: dieses Jahr"})
+
+    def test_freitext_mit_erledigter_kennung(self):
+        offene = {"aaaaaaaa", "bbbbbbbb"}
+        f = aufgaben_dienst.erledigte_kennungen
+        self.assertEqual(f("Proben (cccccccc), dann Schrott (dddddddd)", offene), ["cccccccc", "dddddddd"])
+        self.assertEqual(f("Proben (cccccccc), dann (aaaaaaaa)", offene), [])   # eine ist noch offen
+        self.assertEqual(f("Owner: Tresor oeffnen", offene), [])                # nennt keine
+        self.assertEqual(f("ganze Kennung cccccccc-1111-2222-3333-444444444444", offene), ["cccccccc"])
+        self.assertEqual(f("Proben (cccccccc)", None), [])                      # Dienst antwortet nicht
+        self.assertEqual(f(None, offene), [])
 
     def test_kachel_und_einzelabruf_tragen_sie_ohne_zu_speichern(self):
         p = self.projekt(status="active")
@@ -219,12 +243,72 @@ class TestNaechsteAufgabe(Grundlage):
         self.assertNotIn("active_without_next_action", befunde())
         self.dienst.aufgaben[a["id"]]["wartet"] = True
         self.assertIn("active_without_next_action", befunde())
+        # Mit Wiedervorlage ist der naechste Schritt benannt.
+        self.dienst.aufgaben[a["id"]]["wartet_bis"] = "2099-01-15"
+        self.assertNotIn("active_without_next_action", befunde())
+
+    def test_befund_freitext_nennt_erledigte_aufgabe(self):
+        p = self.projekt(status="active")
+        a = client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "bauen"}).json()
+
+        def befunde():
+            return {f["rule_id"] for f in client.get("/api/findings").json() if f["slug"] == p["slug"]}
+
+        client.patch(f"/api/projects/{p['id']}", json={"next_action": f"Zuerst bauen ({a['id'][:8]})"})
+        self.assertNotIn("next_action_names_closed_task", befunde())
+        self.dienst.aufgaben[a["id"]]["erledigt"] = True
+        self.assertIn("next_action_names_closed_task", befunde())
+        self.dienst.aus = True
+        self.assertNotIn("next_action_names_closed_task", befunde())
 
     def test_ausfall_laesst_die_kachel_stehen(self):
         p = self.projekt()
         self.dienst.aus = True
         kachel = next(x for x in client.get("/api/projects").json() if x["id"] == p["id"])
         self.assertIsNone(kachel["naechste_aufgabe"])
+
+    def test_wahl_geht_vor_und_faellt_von_selbst_weg(self):
+        """Feld naechste_aufgabe_id (25.12.): vorher entschied bei Gleichstand das Alphabet."""
+        p = self.projekt(status="active")
+        client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "a zuerst nach Alphabet"})
+        b = client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "b gewaehlt"}).json()
+
+        def stand():
+            x = client.get(f"/api/projects/{p['id']}").json()
+            return x["naechste_aufgabe"], x["naechste_gewaehlt"]
+
+        self.assertEqual(stand(), ("a zuerst nach Alphabet", False))
+        r = client.patch(f"/api/projects/{p['id']}", json={"naechste_aufgabe_id": b["id"]})
+        self.assertEqual(r.json()["naechste_aufgabe_id"], b["id"])
+        self.assertEqual(stand(), ("b gewaehlt", True))
+        kachel = next(x for x in client.get("/api/projects").json() if x["id"] == p["id"])
+        self.assertEqual((kachel["naechste_aufgabe"], kachel["naechste_gewaehlt"]), ("b gewaehlt", True))
+        akte = client.get(f"/api/projects/{p['id']}/akte").json()["projekt"]
+        self.assertEqual((akte["naechste_aufgabe"], akte["naechste_gewaehlt"]), ("b gewaehlt", True))
+        # Wartet sie, gilt wieder die errechnete; die Wahl bleibt gespeichert.
+        self.dienst.aufgaben[b["id"]]["wartet"] = True
+        self.assertEqual(stand(), ("a zuerst nach Alphabet", False))
+        self.dienst.aufgaben[b["id"]]["wartet"] = False
+        self.assertEqual(stand(), ("b gewaehlt", True))
+        self.dienst.aufgaben[b["id"]]["erledigt"] = True
+        self.assertEqual(stand(), ("a zuerst nach Alphabet", False))
+        # null hebt die Wahl auf.
+        r = client.patch(f"/api/projects/{p['id']}", json={"naechste_aufgabe_id": None})
+        self.assertIsNone(r.json()["naechste_aufgabe_id"])
+
+    def test_wahl_gilt_nur_im_eigenen_projekt(self):
+        aus = aufgaben_dienst.anzeige_je_projekt([
+            {"id": "aaaaaaaa-1", "projekt": "p", "titel": "hoch", "prioritaet": "hoch"},
+            {"id": "bbbbbbbb-1", "projekt": "p", "titel": "niedrig gewaehlt", "prioritaet": "niedrig"},
+            {"id": "cccccccc-1", "projekt": "q", "titel": "q"},
+        ], {"p": "bbbbbbbb", "q": "bbbbbbbb-1"})
+        self.assertEqual(aus["p"], {"naechste_aufgabe": "niedrig gewaehlt", "naechste_gewaehlt": True})
+        self.assertEqual(aus["q"], {"naechste_aufgabe": "q", "naechste_gewaehlt": False})
+
+    def test_wahl_mit_unsinniger_kennung_abgelehnt(self):
+        p = self.projekt()
+        r = client.patch(f"/api/projects/{p['id']}", json={"naechste_aufgabe_id": "nicht; drop"})
+        self.assertEqual(r.status_code, 422)
 
     def test_akte_traegt_sie_auch(self):
         p = self.projekt(status="active")

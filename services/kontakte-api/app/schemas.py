@@ -263,6 +263,17 @@ class Anstehend(BaseModel):
     zahl: int
 
 
+class Sammelauswahl(BaseModel):
+    """Mehrere Kontakte auf einmal, fuer die Massenaktionen in Web und App."""
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
+class SammelErgebnis(BaseModel):
+    #: Kennungen, die wirklich verschoben wurden. Fremde, unbekannte und schon
+    #: verschobene fehlen hier, ohne dass die ganze Anfrage scheitert.
+    ids: list[str]
+
+
 class UmzugErgebnis(BaseModel):
     gefunden: int
     uebernommen: int

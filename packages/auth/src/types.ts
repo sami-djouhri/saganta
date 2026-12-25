@@ -3,12 +3,6 @@ export interface SagantaUser {
   email: string;
   name?: string;
   groups: string[];
-  /**
-   * Tarif des Kontos ('free' | 'pro'), aus der auth-DB. Reist als `plan`-Claim
-   * im Backend-JWT mit; was er bedeutet, steht in `saganta_dienst/tarife.py`.
-   * Fehlt er, gilt 'free' (fail-closed, an jeder auswertenden Stelle).
-   */
-  plan?: string;
 }
 
 export interface SessionRecord {

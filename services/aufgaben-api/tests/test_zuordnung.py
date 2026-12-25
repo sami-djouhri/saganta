@@ -363,7 +363,23 @@ def test_zaehlung_gruppen_zaehlt_jede_aufgabe_einmal(client, kopf, kopf_zwei):
     assert stand["teilbaum"]["offen"] == 2
     assert stand["teilbaum"]["hoch"] == 1
     assert stand["nur_filme"]["offen"] == 2
-    assert stand["leer"] == {"offen": 0, "erledigt": 0, "hoch": 0, "ueberfaellig": 0, "erledigt_7": 0}
+    assert stand["leer"] == {"offen": 0, "erledigt": 0, "hoch": 0, "ueberfaellig": 0, "erledigt_7": 0,
+                             "zuletzt_erledigt": None}
+    assert stand["teilbaum"]["zuletzt_erledigt"] is None
+
+
+def test_zaehlung_gruppen_nennt_die_juengste_erledigung(client, kopf, kopf_zwei):
+    """zuletzt_erledigt: juengster Erledigungstag im Teilbaum, fremde Konten zaehlen nicht."""
+    _neu(client, kopf, projekt="filme", erledigt_am="2026-11-02T09:00:00")
+    _neu(client, kopf, projekt="medien", erledigt_am="2026-12-20T23:30:00")
+    _neu(client, kopf, projekt="medien")
+    _neu(client, kopf_zwei, projekt="medien", erledigt_am="2026-12-24T08:00:00")
+    stand = client.post("/api/projekte/zaehlung/gruppen", headers=kopf, json={
+        "teilbaum": ["medien", "filme"], "nur_filme": ["filme"]}).json()
+    assert stand["teilbaum"]["zuletzt_erledigt"] == "2026-12-20"
+    assert stand["nur_filme"]["zuletzt_erledigt"] == "2026-11-02"
+    # Die Zaehlung je Slug bleibt ohne das Feld (aufgaben-umzug.py vergleicht sie genau).
+    assert "zuletzt_erledigt" not in client.get("/api/projekte/zaehlung", headers=kopf).json()["filme"]
 
 
 def test_planer_erbt_die_projektfrist_mit_vierzehn_tagen_vorlauf(kal, client, kopf, monkeypatch):  # noqa: F811

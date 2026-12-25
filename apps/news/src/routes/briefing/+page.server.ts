@@ -7,7 +7,6 @@ import {
   type BriefingToday,
   type DeliveryConfig,
   type InterestOption,
-  type PlanInfo,
 } from '$lib/briefing-api';
 import { backendSecret, newsApiFetch, newsApiToken } from '$lib/news-api';
 import type { Actions, PageServerLoad } from './$types';
@@ -30,11 +29,10 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   const wantedDate = url.searchParams.get('tag') ?? '';
   const isArchive = /^\d{4}-\d{2}-\d{2}$/.test(wantedDate);
 
-  const [interests, profile, delivery, plan, history] = await Promise.all([
+  const [interests, profile, delivery, history] = await Promise.all([
     briefingFetch<InterestOption[]>(base, '/interests', user, fetch).catch(() => []),
     briefingFetch<BriefingProfile>(base, '/profile', user, fetch).catch(() => null),
     briefingFetch<DeliveryConfig>(base, '/delivery', user, fetch).catch(() => null),
-    briefingFetch<PlanInfo>(base, '/plan', user, fetch).catch(() => null),
     briefingFetch<BriefingSummary[]>(base, '/history', user, fetch).catch(() => []),
   ]);
   // Heute: lazy erzeugen (Text). Archiv: nur nachschlagen, nie erzeugen. 404 = nichts da.
@@ -49,7 +47,6 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     interests,
     profile,
     delivery,
-    plan,
     today,
     history,
     viewedDate: isArchive ? wantedDate : '',

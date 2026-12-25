@@ -8,6 +8,6 @@ Ob es in einem laufenden Dienst wirklich ankommt, beantwortet
 ``scripts/geteilte-schicht-probe.sh`` am Image, nicht am Quellbaum.
 """
 
-from . import auth, tarife, zugriffslog
+from . import auth, zugriffslog
 
-__all__ = ["auth", "tarife", "zugriffslog"]
+__all__ = ["auth", "zugriffslog"]

@@ -8,32 +8,12 @@ import type { RequestHandler } from './$types';
 
 const DOWNLOADS_DIR = env.DOWNLOADS_DIR || '/app/downloads';
 
+// ⚠️ Die Endung wird als ganzes Suffix geprüft, nicht über das letzte `.`.
 const CONTENT_TYPES: Record<string, string> = {
   '.apk': 'application/vnd.android.package-archive',
   '.json': 'application/json; charset=utf-8',
-  '.pkg.tar.zst': 'application/zstd',
-  '.pkg.tar.zst.sig': 'application/pgp-signature',
-  '.db': 'application/gzip',
-  '.db.sig': 'application/pgp-signature',
-  '.files': 'application/gzip',
-  '.files.sig': 'application/pgp-signature',
-  // Der öffentliche Signaturschlüssel. Er liegt bewusst neben den Paketen:
-  // ein Schlüssel, den man sich anderswoher holen muss, ist der Schritt, an
-  // dem eine Einbauanleitung abbricht.
-  '.pub': 'application/pgp-keys',
 };
 
-/**
- * Erlaubtes Suffix dieses Namens, oder `undefined`.
- *
- * ⚠️ Es gibt Namen, auf die ZWEI Suffixe passen:
- * `saganta-notizen-app-….pkg.tar.zst.sig` endet auf `.pkg.tar.zst.sig` und auf
- * `.pkg.tar.zst`. Deshalb gewinnt hier der **längste** Treffer und nicht der
- * erste. Mit `find` entschiede die Reihenfolge der Schlüssel im Objekt
- * darüber, ob eine Signatur als zstd-Paket ausgeliefert wird -- eine
- * Eigenschaft, die beim nächsten Umsortieren unbemerkt kippt. So kann sie
- * nicht kippen.
- */
 function suffixVon(name: string): string | undefined {
   return Object.keys(CONTENT_TYPES)
     .filter((s) => name.endsWith(s))
@@ -77,7 +57,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
     'cache-control': 'no-cache',
   };
   if (ext !== '.json') {
-    // Jedes Binärartefakt wird heruntergeladen, nicht angezeigt (APK, pacman-Paket).
+    // Jedes Binärartefakt wird heruntergeladen, nicht angezeigt (APK).
     headers['content-disposition'] = `attachment; filename="${name}"`;
   } else {
     const origin = request.headers.get('origin');

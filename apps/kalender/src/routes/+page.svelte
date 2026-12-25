@@ -352,9 +352,11 @@
     return `/?${p.toString()}`;
   }
 
-  const heuteFaellig = $derived(
-    (data.todos ?? []).filter((t) => !t.completed && t.due_date && t.due_date <= data.today).length,
-  );
+  // Aufgaben und Ziele werden hier nur noch GEZAEHLT, nicht mehr verwaltet.
+  // Die Aufgaben liegen im Aufgaben-Dienst; die Zahl rechnet der BFF
+  // (`/api/aufgaben/faellig`, ueberfaellig plus heute). Was hier bleibt, ist der
+  // Tagesbezug, den ein Kalender braucht: wie viel steht heute an.
+  const heuteFaellig = $derived(data.heuteFaellig ?? 0);
   const offeneZiele = $derived((data.goals ?? []).filter((g) => g.status !== 'achieved').length);
   const aufgabenBasis = $derived(appUrlById('aufgaben', $page.url.host));
 

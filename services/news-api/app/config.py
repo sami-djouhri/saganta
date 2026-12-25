@@ -54,16 +54,8 @@ class Settings(BaseSettings):
 
     allowed_subs: Annotated[list[str], NoDecode] = []
 
-    # Wer darf die Kostenbremse eines Kontos setzen (/admin/set-plan)?
-    # Leer = niemand (Endpoint aus).
     admin_subs: Annotated[list[str], NoDecode] = []
 
-    # Interne Adresse des auth-service. Dorthin geht der Tarif, denn er gehoert
-    # ans Konto und nicht in briefing_profiles (services/tarif_konto.py).
-    # Bewusst als Vorgabe im Code und nicht in der .env: das ist eine
-    # Container-Adresse im cc-core-Netz, kein Geheimnis. Leer schaltet den
-    # Kontoweg ab, dann bleibt nur der Spiegel in der eigenen Datenbank.
-    auth_service_url: str = "http://saganta-auth:3000"
 
     cors_origins: Annotated[list[str], NoDecode] = [
         "https://shell.home.arpa",

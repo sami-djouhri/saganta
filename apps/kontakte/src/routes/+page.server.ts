@@ -3,6 +3,7 @@ import type { Anstehend, Kontakt } from '$lib/typen';
 import { rufnummerVergleichbar, zusammen } from '$lib/dubletten';
 import { lesen, schonDa } from '$lib/vcard';
 import { FELDER_STAND } from '$lib/mehrfach';
+import { idsAusFeld } from '$lib/auswahl';
 import { dienst, dienstCtx, ursache } from '$lib/server/dienst';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -97,6 +98,38 @@ export const actions: Actions = {
         angelegt++;
       }
       return { eingelesen: { angelegt, uebersprungen: neu.length - angelegt } };
+    } catch (err) {
+      return fail(502, { fehler: ursache(err) });
+    }
+  },
+
+  /** Mehrere Kontakte in den Papierkorb (30 Tage), ein Zug am Dienst. Gesperrte gehen mit: dafür braucht es keinen Klartext. */
+  inPapierkorb: async ({ locals, fetch, request }) => {
+    const ctx = dienstCtx(locals);
+    if (!ctx) return fail(401, { fehler: 'nicht angemeldet' });
+    const ids = idsAusFeld((await request.formData()).get('ids'));
+    if (ids.length === 0) return fail(400, { fehler: 'Kein Kontakt gewählt.' });
+    if (ids.length > 500) return fail(400, { fehler: 'Höchstens 500 Kontakte auf einmal.' });
+    try {
+      const erg = await dienst<{ ids: string[] }>(ctx, '/api/papierkorb/sammel', fetch, { method: 'POST', json: { ids } });
+      return { verschoben: erg.ids };
+    } catch (err) {
+      return fail(502, { fehler: ursache(err) });
+    }
+  },
+
+  /** Rückgängig für `inPapierkorb`: dieselben Kennungen wieder heraus. */
+  zurueckholen: async ({ locals, fetch, request }) => {
+    const ctx = dienstCtx(locals);
+    if (!ctx) return fail(401, { fehler: 'nicht angemeldet' });
+    const ids = idsAusFeld((await request.formData()).get('ids'));
+    if (ids.length === 0 || ids.length > 500) return fail(400, { fehler: 'Keine Auswahl zum Zurückholen.' });
+    try {
+      const erg = await dienst<{ ids: string[] }>(ctx, '/api/papierkorb/sammel/wiederherstellen', fetch, {
+        method: 'POST',
+        json: { ids },
+      });
+      return { zurueckgeholt: erg.ids.length };
     } catch (err) {
       return fail(502, { fehler: ursache(err) });
     }

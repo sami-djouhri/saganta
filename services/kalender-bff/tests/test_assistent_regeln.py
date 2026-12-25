@@ -1,7 +1,7 @@
 """Feste Regeln vor und nach dem Modell (assistent_regeln), ohne Netz."""
 import unittest
 
-from app.assistent_regeln import eintrag_finden, nachschaerfen, regel_aktionen
+from app.assistent_regeln import eintrag_finden, kennung_pruefen, nachschaerfen, regel_aktionen
 
 E = {
     "e-1": {"art": "termin", "title": "Kino mit Tim"},
@@ -87,6 +87,59 @@ class RegelnTest(unittest.TestCase):
     def test_nachschaerfen_laesst_anderes_stehen(self):
         alt = [{"art": "termin_anlegen", "ausschnitt": "morgen 15 Uhr Friseur", "ziel_id": None}]
         self.assertEqual(nachschaerfen(alt, "morgen 15 Uhr Friseur", E)[0]["art"], "termin_anlegen")
+
+    def test_tag_planen_nur_ohne_eigenen_inhalt(self):
+        for satz in ("plan meinen Sonntag", "organisiere mir bitte den Donnerstag", "mach mir einen Tagesplan",
+                     "kannst du mir den 6.11. planen?", "strukturier mir morgen"):
+            self.assertEqual([a["art"] for a in regel_aktionen(satz, E) or []], ["tag_planen"], satz)
+        # Mit eigenem Inhalt ist ein Termin gemeint, kein ganzer Tag.
+        [a] = regel_aktionen("plane morgen 2 Stunden Keller ein", E)
+        self.assertEqual(a["art"], "termin_anlegen")
+
+    def test_frage_nach_dem_plan_ist_kein_planwunsch(self):
+        for satz in ("wie ist der Plan für morgen?", "was ist der Plan am Freitag", "gibt es einen Plan für Samstag?"):
+            self.assertIsNone(regel_aktionen(satz, E), satz)
+
+    def test_tag_planen_neben_einem_zweiten_wunsch(self):
+        self.assertEqual([a["art"] for a in regel_aktionen("plane mir den Freitag und sag das Kino ab", E)],
+                         ["tag_planen", "termin_loeschen"])
+
+    def test_tag_und_dauer_ohne_uhrzeit_ist_ein_termin(self):
+        for satz in ("Sonntag 90 min Wohnung putzen", "morgen eine halbe Stunde Papierkram", "Freitag 1,5 h Garten"):
+            self.assertEqual([a["art"] for a in regel_aktionen(satz, E) or []], ["termin_anlegen"], satz)
+
+    def test_frage_nach_zeit_legt_nichts_an(self):
+        for satz in ("habe ich Samstag 2 Stunden Zeit", "ist Sonntag 3 Stunden frei", "Samstag 2 Stunden Luft"):
+            self.assertIsNone(regel_aktionen(satz, E), satz)
+
+    def test_frei_als_angabe_bleibt_tagestyp(self):
+        self.assertEqual(_kurz(regel_aktionen("ich hab Freitag frei", E)), [("tagestyp_setzen", None, None, "frei")])
+        self.assertIsNone(regel_aktionen("hab ich Freitag frei", E))
+
+    def test_lieber_und_spaeter_verschieben_den_bekannten_termin(self):
+        [a] = regel_aktionen("Zahnarzt lieber Montag um 8", E)
+        self.assertEqual((a["art"], a["ziel_id"]), ("termin_aendern", "e-2"))
+        [a] = regel_aktionen("Kino eine Stunde früher, also 18:00", E)
+        self.assertEqual((a["art"], a["ziel_id"]), ("termin_aendern", "e-1"))
+        self.assertIn("18:00", a["ausschnitt"], "die neue Uhrzeit muss im Ausschnitt stehen")
+        # Ohne neue Zeit rechnet keine Regel, das Modell entscheidet.
+        self.assertIsNone(regel_aktionen("Zahnarzt etwas später", E))
+
+    def test_abhaken_wird_nie_zur_absage(self):
+        modell = [{"art": "termin_loeschen", "ausschnitt": "Müll", "titel": None, "ziel_id": "e-1",
+                   "umfang": None, "typ": None}]
+        self.assertEqual(nachschaerfen(modell, "hak den Müll ab", E), [])
+        # Eine echte Absage bleibt.
+        self.assertEqual(len(nachschaerfen(modell, "sag das Kino ab", E)), 1)
+
+    def test_kennung_pruefen(self):
+        def a(art, ziel):
+            return {"art": art, "ziel_id": ziel}
+        self.assertIsNone(kennung_pruefen(a("termin_loeschen", "e-1"), E))
+        self.assertIsNone(kennung_pruefen(a("termin_anlegen", None), E))
+        self.assertIn("t-9", kennung_pruefen(a("aufgabe_erledigt", "t-9"), E))
+        self.assertIn("passt nicht", kennung_pruefen(a("termin_loeschen", "t-1"), E))
+        self.assertIn("ohne Eintrag", kennung_pruefen(a("sitzung_verschieben", None), E))
 
 
 if __name__ == "__main__":

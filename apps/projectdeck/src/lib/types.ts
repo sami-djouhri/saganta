@@ -22,6 +22,10 @@ export interface Project {
   next_action: string | null;
   /** Wichtigste offene, nicht wartende Aufgabe (Dienst, nie gespeichert). */
   naechste_aufgabe?: string | null;
+  /** Von Hand gewaehlte naechste Aufgabe (Kennung); gilt, solange sie offen ist und nicht wartet. */
+  naechste_aufgabe_id?: string | null;
+  /** Ob `naechste_aufgabe` die gewaehlte ist. */
+  naechste_gewaehlt?: boolean;
   deadline_date: string | null;
   deadline_type: string | null;
   deadline_confidence: number | null;

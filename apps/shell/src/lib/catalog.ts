@@ -3,7 +3,7 @@ import { appUrl, appsFuer, type SagantaApp } from '@saganta/ui';
 
 // ── Downloads (Proton-Stil) ──────────────────────────────────────────────────
 
-export type Platform = 'web' | 'android' | 'windows' | 'linux';
+export type Platform = 'web' | 'android';
 
 export interface PlatformInfo {
   id: Platform;
@@ -14,11 +14,16 @@ export interface PlatformInfo {
 export const platforms: PlatformInfo[] = [
   { id: 'web', label: 'Browser', icon: 'globe' },
   { id: 'android', label: 'Android', icon: 'smartphone' },
-  { id: 'linux', label: 'Linux', icon: 'monitor' },
-  { id: 'windows', label: 'Windows', icon: 'monitor' },
 ];
 
-export const artefaktPlattformen: Platform[] = ['android', 'linux'];
+/**
+ * Plattformen, deren Knopf aus einem ausgelieferten Artefakt entsteht.
+ *
+ * Was hier steht, entscheidet NICHT diese Datei, sondern das
+ * Downloads-Volume: liegt dort ein Manifest, ist der Knopf da. Alles andere
+ * bleibt „bald".
+ */
+export const artefaktPlattformen: Platform[] = ['android'];
 
 export type DownloadStatus = 'available' | 'soon';
 
@@ -102,12 +107,9 @@ const NUR_DOWNLOAD: AppDownload[] = [
     plattformen: ['android'],
   },
   {
-    // Eigenes Spiel (Godot, Repo games/spaceclone), keine Web-App und deshalb
-    // nicht in apps.ts. Die PC-Fassungen liegen im Gitea-Release des Repos,
-    // die Ablage hier gibt nur APKs und Arch-Pakete heraus.
-    id: 'spaceclone',
-    release: 'spaceclone',
-    name: 'Spaceclone',
+    id: 'stagefall',
+    release: 'stagefall',
+    name: 'Stagefall',
     description:
       'Raketen aus Teilen bauen, starten, Stufen abwerfen und in die Umlaufbahn um Aurel fliegen. Läuft ganz ohne Netz.',
     icon: 'rocket',

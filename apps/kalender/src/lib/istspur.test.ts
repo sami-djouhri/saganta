@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dauerKurz, handyJeTag, istJeTag, istTitel, spurLage, type IstBlock } from './istspur';
+import { dauerKurz, handyJeTag, istFenster, istJeTag, istSicht, istTitel, spurLage, type IstBlock, type IstStreifen } from './istspur';
 
 const block = (start: string, ende: string, mehr: Partial<IstBlock> = {}): IstBlock => ({
   start, ende, minuten: 0, art: 'handy', quelle: 'handy', ...mehr,
@@ -67,5 +67,30 @@ describe('Ist-Spur', () => {
     expect(dauerKurz(45)).toBe('45 min');
     expect(dauerKurz(120)).toBe('2 h');
     expect(dauerKurz(370)).toBe('6 h 10');
+  });
+});
+
+describe('Stundenfenster mit Gemessenem', () => {
+  const st = (von: number, bis: number): IstStreifen =>
+    ({ von, bis, titel: 'x', art: 'handy', minuten: bis - von, ziel: false, spur: 'handy', detail: '' }) as IstStreifen;
+
+  it('ein Stück nach Mitternacht zieht das Raster nicht auf 0 Uhr', () => {
+    expect(istFenster(7 * 60, 21 * 60, [st(0, 30)])).toEqual({ startMin: 7 * 60, endMin: 21 * 60 });
+  });
+
+  it('früher Morgen zählt bis 5 Uhr, später Abend ganz', () => {
+    expect(istFenster(7 * 60, 21 * 60, [st(6 * 60 + 10, 6 * 60 + 40)]).startMin).toBe(6 * 60);
+    expect(istFenster(7 * 60, 21 * 60, [st(4 * 60, 5 * 60 + 30)]).startMin).toBe(5 * 60);
+    expect(istFenster(7 * 60, 21 * 60, [st(23 * 60 + 20, 24 * 60)]).endMin).toBe(24 * 60);
+  });
+
+  it('ein Termin um 3 Uhr bleibt maßgeblich, Gemessenes ändert daran nichts', () => {
+    expect(istFenster(3 * 60, 21 * 60, [st(0, 30)]).startMin).toBe(3 * 60);
+  });
+
+  it('was vor dem Fenster liegt, wird Marke am oberen Rand, was hineinragt, beschnitten', () => {
+    expect(istSicht(st(0, 30), 7 * 60)).toEqual({ von: 7 * 60, bis: 7 * 60, davor: true });
+    expect(istSicht(st(6 * 60 + 30, 7 * 60 + 30), 7 * 60)).toEqual({ von: 7 * 60, bis: 7 * 60 + 30, davor: false });
+    expect(istSicht(st(9 * 60, 10 * 60), 7 * 60)).toEqual({ von: 9 * 60, bis: 10 * 60, davor: false });
   });
 });

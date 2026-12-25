@@ -121,11 +121,43 @@ _AUFGABE = (r"\baufgabe\b|\bto ?do\b|\bauf die liste\b|\bmerk dir\b|\berinner\w*
 _ABSAGE = (r"\bfaellt\b.*\baus\b|\bfindet nicht statt\b|\bentfaellt\b|\bsag\w*\b.*\bab\b|\babsagen\b|\bloesch\w*\b|\bstreich\w*\b"
            r"|\bgibt es nicht mehr\b|\bkein\w*\b.*\bmehr\b|\bnicht mehr\b|\b(diesen|dieses|diese)\b.*\bnicht\b$")
 _AENDERN = (r"\bschieb\w*\b|\bverschieb\w*\b|\bausnahmsweise\b|\bstatt\b|\bab jetzt\b|\bab sofort\b|\bimmer\b"
-            r"|\bkuenftig\b|\bab (dieser|naechste\w*|kommende\w*) (woche|monat)\b|\berst um\b|\bauf\b")
+            r"|\bkuenftig\b|\bab (dieser|naechste\w*|kommende\w*) (woche|monat)\b|\berst um\b|\bauf\b"
+            r"|\blieber\b|\bspaeter\b|\bfrueher\b")
 _ABWESEND = r"\b(urlaub|betriebsurlaub|krank\w*|krnak|frei|weg)\b"
 _ZEITRAUM = r"\bvom?\b.*\bbis\b|\b(naechste|kommende|diese)\w* woche\b"
 #: Was nach einer Frage oder einer Plauderei klingt, faellt nie unter eine Regel.
 _FRAGE = r"\?|\b(wann|wie|was|wo|warum|welche\w*|gibt es)\b(?!.*\bnicht mehr\b)"
+
+
+#: Eine genannte Dauer („2 Stunden", „90 min", „eine halbe Stunde").
+_DAUER = (r"\b\d+([.,]\d+)?\s*(min\w*|std|stunden?|h)\b"
+          r"|\b(eine|einer|halbe|anderthalb|zwei|drei|vier)\s+(halbe\s+)?stunden?\b")
+#: Wer nach Zeit fragt, legt nichts an („habe ich Samstag 2 Stunden Zeit").
+_ZEITFRAGE = r"\bhab\w* ich\b|\bzeit\b|\bfrei\b|\bluft\b"
+#: „plane mir den Freitag": ein Tag soll verplant werden, kein einzelner Termin.
+_PLANEN = r"\b(plan|plane|planen|planst|tagesplan|organisier\w*|strukturier\w*)\b"
+#: Eine Frage zaehlt nur dann als Planwunsch, wenn sie eine Aufforderung traegt.
+_PLAN_AUFFORDERUNG = (r"\b(plan|plane|organisier\w*|strukturier\w*)\s+(ihn|sie|es|das|den|mir|bitte|mal)\b"
+                      r"|\bkannst du\b.*\b(planen|organisieren)\b")
+#: Woerter, die in einem Planwunsch neben dem Tag stehen duerfen. Bleibt etwas
+#: anderes uebrig („plane morgen 2 Stunden Steuer ein"), ist ein Termin gemeint.
+_PLAN_FUELL = set("""
+plan plane planen planst tagesplan organisier organisiere organisieren strukturier
+strukturiere strukturieren mach mache machst erstell erstelle erstellen tag tages
+durch komplett ganz ganzen ihn sie es soll sollte aufteilen einteilen kannst
+koenntest wie was besten sinnvoll gut voll naechsten kommenden meinen
+""".split())
+
+
+def _ist_planwunsch(teil: str) -> bool:
+    t = _norm(teil)
+    if not re.search(_PLANEN, t):
+        return False
+    if re.search(_FRAGE, t) and not re.search(_PLAN_AUFFORDERUNG, t):
+        return False
+    ohne_datum = re.sub(r"\d{1,2}\.\d{1,2}\.(\d{2,4})?", " ", t)
+    rest = [w for w in re.findall(r"[a-z0-9]+", ohne_datum) if w not in _FUELL and w not in _PLAN_FUELL]
+    return not rest
 
 
 def _hat(muster: str, text: str) -> bool:
@@ -171,6 +203,8 @@ def _aktion(art: str, ausschnitt: str, titel: str | None = None, ziel_id: str | 
 def teil_lesen(teil: str, eintraege: dict[str, dict]) -> dict | None:
     """Eine Aktion fuer einen Teil, oder None, wenn keine Regel sicher passt."""
     t = teil.strip(" ,.;!")
+    if t and _ist_planwunsch(t):
+        return _aktion("tag_planen", t)
     if not t or _hat(_FRAGE, t):
         return None
 
@@ -186,6 +220,10 @@ def teil_lesen(teil: str, eintraege: dict[str, dict]) -> dict | None:
 
     if _hat(_ABWESEND, t) and not _hat(_ABSAGE + r"|\bschieb", t):
         typ = "krank" if _hat(r"\bkrank\w*|\bkrnak\b", t) else ("frei" if _hat(r"\bfrei\b", t) else "urlaub")
+        # „ist Sonntag 3 Stunden frei" fragt nach Zeit und stellt keinen Tagestyp
+        # (Verb vorn oder eine Dauer). „ich hab Freitag frei" bleibt eine Angabe.
+        if typ == "frei" and (_hat(_DAUER, t) or _hat(r"^(ist|sind|hab|habe|haben|hat|bin)\b", t)):
+            return None
         if _hat(_ZEITRAUM, t):
             return _aktion("urlaub_bereich", t, typ=typ)
         if _hat(_TAG, t) and typ in ("krank", "frei", "urlaub") and not _hat(r"\bweg\b", t):
@@ -212,6 +250,9 @@ def teil_lesen(teil: str, eintraege: dict[str, dict]) -> dict | None:
     # Neuer Termin: Tag und Uhrzeit genannt, nichts deutet auf Aendern oder
     # Absagen, und kein bekannter Eintrag ist gemeint (oben ausgeschlossen).
     if _hat(_UHRZEIT, t) and _hat(_TAG, t) and not _hat(_ABSAGE + "|" + _AENDERN, t):
+        return _aktion("termin_anlegen", t)
+    if (_hat(_DAUER, t) and _hat(_TAG, t)
+            and not _hat(_ABSAGE + "|" + _AENDERN + "|" + _ZEITFRAGE, t)):
         return _aktion("termin_anlegen", t)
     return None
 
@@ -244,11 +285,35 @@ def regel_antwort(aktionen: list[dict]) -> str:
     return "Ein Vorschlag." if len(aktionen) == 1 else f"{len(aktionen)} Vorschläge."
 
 
+def kennung_pruefen(aktion: dict, eintraege: dict[str, dict]) -> str | None:
+    """Grund, warum die Aktion verworfen wird, oder None.
+
+    Eine Kennung, die nicht im Kontext stand, oder eine der falschen Art (eine
+    Aufgabe „absagen") trifft sonst etwas Falsches. Dienst und Messskript
+    fragen beide hier, damit die Messung zeigt, was der Nutzer sieht.
+    """
+    kurz = str(aktion.get("ziel_id") or "")
+    art = aktion.get("art")
+    noetig = {"termin_aendern": "termin", "termin_loeschen": "termin",
+              "aufgabe_erledigt": "aufgabe", "sitzung_verschieben": "sitzung"}.get(art)
+    if not kurz:
+        return f"{art} ohne Eintrag aus der Liste" if noetig else None
+    ziel = eintraege.get(kurz)
+    if ziel is None:
+        return f"unbekannte Kennung {kurz}"
+    if noetig and ziel.get("art") != noetig:
+        return f"{art} passt nicht zu {kurz}"
+    return None
+
+
 # ── Stufe 2: Modell-Aktionen nachschaerfen ───────────────────────────────
 
 def nachschaerfen(aktionen: list[dict], nachricht: str, eintraege: dict[str, dict]) -> list[dict]:
     """Korrigiert, was eine Regel sicher besser weiss; der Rest bleibt, wie er ist."""
     ergebnis = [dict(a) for a in aktionen if isinstance(a, dict)]
+
+    if _hat(_ERLEDIGT, nachricht) and not _hat(_ABSAGE, nachricht):
+        ergebnis = [a for a in ergebnis if a.get("art") != "termin_loeschen"]
 
     # „nur morgen Training um 17 Uhr statt 18": das Modell sagte den Termin ab
     # und legte einen neuen an. Gemeint ist Verschieben dieses einen Termins.

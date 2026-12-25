@@ -1,4 +1,5 @@
-// Liste, Neu, Papierkorb und ein Kontakt, alles erfunden. ?seite=liste|neu|papierkorb|kontakt
+// Liste, Neu, Papierkorb und ein Kontakt, alles erfunden.
+// ?seite=liste|liste-waehlen|liste-verschoben|neu|papierkorb|kontakt
 import { mount } from 'svelte';
 import Probe from './Probe.svelte';
 import Liste from '../../src/routes/+page.svelte';
@@ -43,5 +44,19 @@ const seiten: Record<string, [unknown, Record<string, unknown>]> = {
     projekte: { liste: [{ id: 1, slug: 'umzug', name: 'Umzug', status: 'aktiv', rolle: 'Helferin' }], stumm: false },
   }],
 };
-const [Seite, daten] = seiten[new URLSearchParams(location.search).get('seite') ?? 'liste'] ?? seiten.liste;
-mount(Probe, { target: document.getElementById('app')!, props: { Seite, daten, layout: { user, host: 'kontakte.home.arpa' } } });
+seiten['liste-waehlen'] = seiten.liste;
+seiten['liste-verschoben'] = seiten.liste;
+const name = new URLSearchParams(location.search).get('seite') ?? 'liste';
+const [Seite, daten] = seiten[name] ?? seiten.liste;
+// Massenaktion: Ergebnis der Server-Aktion mit Rueckgaengig-Knopf.
+const form = name === 'liste-verschoben' ? { verschoben: ['k2', 'k3'] } : null;
+mount(Probe, { target: document.getElementById('app')!, props: { Seite, daten, form, layout: { user, host: 'kontakte.home.arpa' } } });
+// messen.mjs klickt nicht: den Waehlmodus mit zwei Haken stellt die Probe selbst her.
+if (name === 'liste-waehlen') {
+  setTimeout(() => {
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Auswählen'))?.click();
+    setTimeout(() => {
+      document.querySelectorAll<HTMLInputElement>('ul input[type=checkbox]').forEach((c, i) => { if (i === 1 || i === 2) c.click(); });
+    }, 50);
+  }, 50);
+}

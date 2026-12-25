@@ -17,12 +17,10 @@
    * Dateiname des Artefakts unter `/downloads/`.
    *
    * Android bleibt beim festen Namen, auf den die Seite seit immer verlinkt
-   * (die versionierte Kopie gehört dem Updater). Linux nennt seine Datei im
-   * Manifest, weil der Paketname die Fassung trägt.
+   * (die versionierte Kopie gehört dem Updater).
    */
   function dateiname(pf: Platform, releaseName: string): string | undefined {
-    if (pf === 'android') return `saganta-${releaseName}.apk`;
-    return release(pf, releaseName)?.datei;
+    return pf === 'android' ? `saganta-${releaseName}.apk` : undefined;
   }
 
   function formatSize(bytes: number): string {
@@ -45,7 +43,7 @@
 <section class="space-y-8">
   <header class="space-y-1">
     <h1 class="font-display text-3xl">Apps & Downloads</h1>
-    <p class="text-muted">Jede App im Browser, als Android-App und als Programm für Linux.</p>
+    <p class="text-muted">Jede App im Browser und als Android-App.</p>
   </header>
 
     <div class="space-y-4">

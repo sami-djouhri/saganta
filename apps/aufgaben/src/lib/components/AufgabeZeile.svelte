@@ -18,6 +18,7 @@
     zeigeDatum?: boolean;
     /** Zeigt Bereich oder Projekt; aus, wenn die Seite schon danach filtert. */
     zeigeBereich?: boolean;
+    wartet?: string | null;
     oeffnen?: (a: Aufgabe) => void;
   }
   let {
@@ -28,6 +29,7 @@
     notizen = [],
     zeigeDatum = true,
     zeigeBereich = true,
+    wartet = null,
     oeffnen,
   }: Props = $props();
 
@@ -63,6 +65,7 @@
     // Das Projekt vorn und immer, damit es in einer langen Zeile nicht abgeschnitten wird (wie die App seit 0.13.0).
     if (projekt) t.push({ text: `▸ ${projekt.name}`, klasse: 'font-semibold text-akzent', titel: 'Projekt' });
     if (!offen) t.push({ text: 'erledigt', klasse: 'font-medium text-erfolg' });
+    if (offen && wartet) t.push({ text: wartet, klasse: 'font-medium', titel: 'Wiedervorlage im Dialog unter „Warten“' });
     if (zeit) t.push({ text: zeit, klasse: 'font-medium text-akzent' });
     const frist = offen && zeigeDatum ? fristEtikett(aufgabe, heute) : null;
     if (frist)
@@ -82,7 +85,8 @@
     // Bleibt liegen. Nicht als Vorwurf, sondern damit „machen oder streichen" sichtbar wird.
     if (offen && (aufgabe.defer_count ?? 0) >= 3) t.push({ text: `${aufgabe.defer_count}× verschoben`, klasse: 'text-warnung' });
     const liegt = offen ? liegtSeit(aufgabe.angelegt_am, heute) : null;
-    if (liegt !== null && liegt > LIEGT_AB_TAGEN)
+    // Wartendes liegt mit Absicht; der Hinweis riete sonst zu dem, was schon geschehen ist.
+    if (!wartet && liegt !== null && liegt > LIEGT_AB_TAGEN)
       t.push({ text: `liegt seit ${liegt} Tagen`, klasse: 'text-warnung', titel: 'erledigen, streichen oder mit „wartet bis“ neu vorlegen' });
     if (fokus.aktiv?.aufgabeId === aufgabe.id) t.push({ text: 'im Fokus', klasse: 'font-medium text-akzent' });
     return t;

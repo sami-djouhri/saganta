@@ -50,6 +50,18 @@ def token(**abweichend) -> str:
     return jwt.encode(nutzlast, GEHEIMNIS, algorithm=ALGO)
 
 
+def token_ohne(feld: str) -> str:
+    """Ein sonst gueltiges Token, dem genau dieses Feld fehlt."""
+    nutzlast = {
+        "sub": "nutzer-1",
+        "iss": "saganta",
+        "aud": ZIELGRUPPE,
+        "exp": int(time.time()) + 60,
+    }
+    del nutzlast[feld]
+    return jwt.encode(nutzlast, GEHEIMNIS, algorithm=ALGO)
+
+
 def bearer(t: str) -> str:
     return f"Bearer {t}"
 
@@ -100,6 +112,23 @@ class PruefeBearerTest(unittest.TestCase):
         """Ein Token fuer Dienst A darf bei Dienst B nicht gelten."""
         with self.assertRaises(HTTPException) as f:
             pruefe(bearer(token(aud="ein-anderer-dienst")))
+        self.assertEqual(f.exception.status_code, 401)
+
+    def test_token_ohne_zielgruppe(self):
+        """Ohne ``aud`` gaelte ein Token bei jedem Dienst mit demselben Schluessel."""
+        with self.assertRaises(HTTPException) as f:
+            pruefe(bearer(token_ohne("aud")))
+        self.assertEqual(f.exception.status_code, 401)
+
+    def test_token_ohne_ablauf(self):
+        """Ohne ``exp`` gaelte ein Token fuer immer."""
+        with self.assertRaises(HTTPException) as f:
+            pruefe(bearer(token_ohne("exp")))
+        self.assertEqual(f.exception.status_code, 401)
+
+    def test_zielgruppe_als_liste_mit_fremdem_dienst(self):
+        with self.assertRaises(HTTPException) as f:
+            pruefe(bearer(token(aud=["ein-anderer-dienst", "noch-einer"])))
         self.assertEqual(f.exception.status_code, 401)
 
     def test_fremder_aussteller(self):
@@ -202,41 +231,13 @@ class PrueferAlsAbhaengigkeitTest(unittest.TestCase):
         self.assertIsInstance(me, EigenesMe)
         self.assertEqual(me.sub, "nutzer-1")
 
-    def test_tarif_kommt_aus_dem_token(self):
-        pruefer = baue_pruefer(zielgruppe=ZIELGRUPPE, einstellungen=Einstellungen())
-        me = asyncio.run(pruefer(bearer(token(plan="pro"))))
-        self.assertEqual(me.plan, "pro")
+    def test_alter_plan_claim_wird_angenommen_und_ignoriert(self):
+        """Tokens aus Apps, die noch vor dem 25.12.2026 gebaut sind, tragen ``plan``.
 
-    def test_token_ohne_tarif_ist_free(self):
-        """Ein BFF, der den Claim noch nicht stempelt, darf nichts verschenken.
-
-        Waere der Rueckfall 'pro' oder ein leerer String, den eine spaetere
-        Pruefung als wahr liest, bekaeme jedes Konto waehrend eines
-        Teil-Rollouts still Pro.
+        Bis jede App neu gebaut ist, stempelt ihr BFF den Claim weiter. Er darf
+        die Anmeldung nicht brechen und landet in keinem Feld mehr.
         """
         pruefer = baue_pruefer(zielgruppe=ZIELGRUPPE, einstellungen=Einstellungen())
-        self.assertEqual(asyncio.run(pruefer(bearer(token()))).plan, "free")
-
-    def test_erfundener_tarif_im_token_wird_free(self):
-        """Ein manipuliertes oder veraltetes Token darf keinen Tarif erfinden."""
-        pruefer = baue_pruefer(zielgruppe=ZIELGRUPPE, einstellungen=Einstellungen())
-        for wert in ("premium", "PRO", "", None, "pro "):
-            with self.subTest(wert=wert):
-                me = asyncio.run(pruefer(bearer(token(plan=wert))))
-                self.assertEqual(me.plan, "free")
-
-    def test_eigene_me_klasse_ohne_plan_feld_kracht_nicht(self):
-        """shell-api bringt sein eigenes ``Me`` mit, das den Tarif nicht kennt."""
-
-        class MeOhnePlan(BaseModel):
-            sub: str
-            email: str = ""
-            name: str | None = None
-            groups: list[str] = []
-
-        pruefer = baue_pruefer(
-            zielgruppe=ZIELGRUPPE, einstellungen=Einstellungen(), me_klasse=MeOhnePlan
-        )
         me = asyncio.run(pruefer(bearer(token(plan="pro"))))
         self.assertEqual(me.sub, "nutzer-1")
         self.assertFalse(hasattr(me, "plan"))

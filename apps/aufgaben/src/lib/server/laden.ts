@@ -18,6 +18,7 @@ import {
   type Ziel,
 } from '$lib/aufgaben-bff';
 import { notizenZu } from '@saganta/notizen-anschluss';
+import { wartend } from '$lib/warten';
 import { ausDeck, teilbaeume } from '@saganta/ui';
 import { alsAufgabe, dienstCtx, dienstFetch, ladeDeckProjekte, type DienstAufgabe } from '$lib/server/aufgaben-dienst';
 import { projekteAus } from '$lib/ordnen';
@@ -120,9 +121,11 @@ export async function ladeBestand(
   if (tagesbildRes.status === 'fulfilled' && tagesbildRes.value) {
     const bild = tagesbildRes.value as Tagesbild;
     // „Bleibt liegen" rechnet der Kalender aus SEINEN Todos, und die sind seit
-    // dem Umzug leer. Der Zaehler steht jetzt an der Aufgabe selbst.
+    // dem Umzug leer. Der Zaehler steht jetzt an der Aufgabe selbst. Wartendes
+    // bleibt draussen (wie App 0.26.0): es liegt mit Absicht.
+    const warten = wartend(bestand.aufgaben, heute);
     bild.backlog = bestand.aufgaben
-      .filter((a) => !a.completed && (a.defer_count ?? 0) >= 3)
+      .filter((a) => !a.completed && !warten.has(a.id) && (a.defer_count ?? 0) >= 3)
       .sort((a, b) => (b.defer_count ?? 0) - (a.defer_count ?? 0))
       .map((a) => ({ todo_id: a.id, title: a.title, defer_count: a.defer_count ?? 0, due_date: a.due_date ?? null }));
     bestand.tagesbild = bild;

@@ -47,7 +47,7 @@ else
     printf 'JWT_SECRET=%s\n' "${GEHEIM_ZEILE#SAGANTA_BACKEND_SECRET=}"
     echo "JWT_ALGORITHM=HS256"
     printf '%s\n' "$SUBS_ZEILE"
-    echo "LLM_GATEWAY_URL=http://192.0.2.10:8128"
+    echo "LLM_GATEWAY_URL=https://192.0.2.10:8448"
     echo "LLM_MODEL=homelab-fast"
     echo "MEALPREP_URL=http://mealprep:8000"
   } > "$ENV_DATEI"

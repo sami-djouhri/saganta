@@ -12,7 +12,7 @@ Faellt ein Nachbar aus, sagt die Antwort es (``aufgaben_fehlen``,
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import httpx
 from fastapi import APIRouter, Depends, Query
@@ -43,11 +43,26 @@ def schritt_im_teilbaum(p: Project, offen: list[dict], teil_slugs: set[str]) -> 
     """
     if p.next_action:
         return p.next_action, p.slug
-    im_teil = [a for a in offen if a.get("projekt") in teil_slugs]
-    titel = aufgaben_dienst.naechste_aus([{**a, "projekt": "_"} for a in im_teil]).get("_")
-    if not titel:
+    im_teil = [{**a, "projekt": "_", "_zuhause": a["projekt"]} for a in offen if a.get("projekt") in teil_slugs]
+    beste = aufgaben_dienst.naechste_aufgabe_aus(im_teil, {"_": p.naechste_aufgabe_id}).get("_")
+    if not beste:
         return None, None
-    return titel, next(a["projekt"] for a in im_teil if a.get("titel") == titel)
+    return aufgaben_dienst.schritt_text(beste), beste["_zuhause"]
+
+
+def zuletzt_bewegt(log_tage: list[date | None], zuletzt_erledigt: str | None) -> date | None:
+    """Juengster Tag mit Bewegung: Logbuch (Eintraege, Vermerke) oder erledigte Aufgabe.
+
+    Bis 2026-12-25 zaehlte nur das Logbuch; ein Projekt, in dem diese Woche
+    sieben Aufgaben erledigt wurden, stand dann mit „vor 20 Tagen“ da.
+    """
+    tage = [t for t in log_tage if t]
+    if zuletzt_erledigt:
+        try:
+            tage.append(date.fromisoformat(str(zuletzt_erledigt)[:10]))
+        except ValueError:
+            pass
+    return max(tage, default=None)
 
 
 @router.get("/lage")
@@ -94,7 +109,8 @@ def lage(tage: int = Query(42, ge=1, le=180), me: Me = CurrentUser,
              for k in ("offen", "hoch", "ueberfaellig", "erledigt_7")}
         schritt, schritt_slug = schritt_im_teilbaum(w, offen, ts)
         naechstes = next((e for e in zeitleiste if e["projekt"] in ts and e["datum"] >= str(heute)), None)
-        bewegt = max((letzte[i] for i in teil_ids[w.id] if letzte.get(i)), default=None)
+        bewegt = zuletzt_bewegt([letzte.get(i) for i in teil_ids[w.id]],
+                                (zaehlung or {}).get(w.slug, {}).get("zuletzt_erledigt"))
         budget = None
         if je_budget is not None:
             je = [je_budget[s] for s in ts if s in je_budget]

@@ -48,7 +48,6 @@ const seiten: Record<string, [unknown, Record<string, unknown>]> = {
   briefing: [Briefing, {
     configured: true, interests: [{ tag: 'technik', label: 'Technik' }, { tag: 'politik', label: 'Politik' }], profile: briefingProfil,
     delivery: { feed_url: null, json_url: null, webhook_url: null, webhook_configured: false },
-    plan: { plan: 'voll', features: {}, voll: true, voller_umfang: [] },
     today: { date: heute, has_audio: true, audio_mime: 'audio/mpeg', content: {
       date: heute, generated_at: jetzt, top_story: item('Erfundene Topmeldung des Tages', ['technik']),
       top_items: [item('Zweite erfundene Meldung', ['politik'])],

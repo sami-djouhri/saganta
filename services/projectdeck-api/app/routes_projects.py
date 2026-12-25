@@ -59,7 +59,8 @@ def list_projects(
     # Fehlt die Antwort, bleibt der Zaehler 0. Das ist hier vertretbar:
     # er ist eine Anzeige an der Kachel, kein Urteil wie ein Befund.
     je_slug = (aufgaben_dienst.zaehlung(me) or {}) if projekte else {}
-    naechste = aufgaben_dienst.naechste_je_projekt(me) if projekte else {}
+    naechste = aufgaben_dienst.naechste_je_projekt(
+        me, gewaehlt={p.slug: p.naechste_aufgabe_id for p in projekte}) if projekte else {}
     gl = mit_gliederung(db, me, projekte)
     return [
         ProjectOut.model_validate(p).model_copy(update={
@@ -68,7 +69,7 @@ def list_projects(
             "open_high": je_slug.get(p.slug, {}).get("hoch", 0),
             "overdue_tasks": je_slug.get(p.slug, {}).get("ueberfaellig", 0),
             "done_7d": je_slug.get(p.slug, {}).get("erledigt_7", 0),
-            "naechste_aufgabe": naechste.get(p.slug),
+            **naechste.get(p.slug, {}),
         })
         for p in projekte
     ]
@@ -93,9 +94,10 @@ def create_project(
 
 
 def _mit_gl(db: Session, me: Me, p: Project) -> ProjectOut:
-    naechste = aufgaben_dienst.naechste_je_projekt(me, [p.slug]).get(p.slug)
+    naechste = aufgaben_dienst.naechste_je_projekt(
+        me, [p.slug], {p.slug: p.naechste_aufgabe_id}).get(p.slug, {})
     return ProjectOut.model_validate(p).model_copy(
-        update={**mit_gliederung(db, me, [p])[p.id], "naechste_aufgabe": naechste})
+        update={**mit_gliederung(db, me, [p])[p.id], **naechste})
 
 
 @router.get("/by-slug/{slug}", response_model=ProjectOut)
@@ -256,14 +258,4 @@ def aufgabe_loeschen(
     _aufgabe_im_projekt(me, p, aufgabe_id)
     _durch(me, "DELETE", f"/api/aufgaben/{aufgabe_id}")
     return Response(status_code=204)
-
-
-
-@router.get("/{project_id}/milestones")
-def meilensteine_uebergang(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -> list:
-    """Uebergang, nur lesend und immer leer: die Projekte-App bis 0.21 laedt die
-    Projektansicht nur, wenn auch diese Route antwortet (sie bricht sonst ganz ab).
-    Entfernen, sobald keine App unter 0.22 mehr fragt (apk-stand)."""
-    _owned_project(db, me, project_id)
-    return []
 

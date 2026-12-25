@@ -295,7 +295,8 @@ def akte(project_id: int, me: Me = CurrentUser, db: Session = Depends(get_db)) -
                        "unterprojekte": len(teil) - 1})
 
     gl = mit_gliederung(db, me, [p])[p.id]
-    gl["naechste_aufgabe"] = aufgaben_dienst.naechste_aus(offen).get(p.slug)
+    gl.update(aufgaben_dienst.anzeige_je_projekt(offen, {p.slug: p.naechste_aufgabe_id}).get(
+        p.slug, {"naechste_aufgabe": None}))
     return {
         "projekt": ProjectOut.model_validate(p).model_copy(update=gl).model_dump(mode="json"),
         "pfad": [_kurz(projekte[i]) for i in gliederung.pfad_zur_wurzel(eltern, p.id) if i in projekte],

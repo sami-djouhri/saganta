@@ -180,7 +180,7 @@
       <span class="rounded bg-surface-2 px-1.5 py-0.5 font-mono">{p.slug}</span>
     </div>
     {#if p.next_action || p.naechste_aufgabe}
-      <p class="mt-2 max-w-2xl text-sm text-muted" title={p.next_action ? undefined : "Aus der wichtigsten offenen Aufgabe"}>→ {p.next_action || p.naechste_aufgabe}</p>
+      <p class="mt-2 max-w-2xl text-sm text-muted" title={p.next_action ? undefined : p.naechste_gewaehlt ? 'Als nächste gewählt' : 'Aus der wichtigsten offenen Aufgabe'}>→ {p.next_action || p.naechste_aufgabe}</p>
     {/if}
     {#if kopfBudget}
       <button type="button" onclick={() => (tab = 'aufwand')} class="mt-1 inline-flex items-center gap-1 text-xs text-muted hover:text-text">
@@ -866,6 +866,17 @@
     {#if t.faellig && !t.erledigt}<span class="text-xs {t.faellig < heute ? 'text-fehler' : 'text-muted'}">{t.faellig < heute ? 'überfällig seit' : 'fällig'} {kurzDatum(t.faellig)}</span>{/if}
     {#if t.dauer_min}<span class="text-xs text-muted">{fmtMinutes(t.dauer_min)}</span>{/if}
     {#if t.prioritaet === 'hoch' && !t.erledigt}<span class="text-xs text-akzent">hoch</span>{/if}
+    {#if !t.erledigt && !t.wartet && t.projekt === p.slug}
+      {@const gewaehlt = !!p.naechste_aufgabe_id && t.id.startsWith(p.naechste_aufgabe_id)}
+      <form method="POST" action="?/naechsteWaehlen" use:enhance>
+        <input type="hidden" name="id" value={gewaehlt ? '' : t.id} />
+        <button
+          class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] transition-colors duration-fast ease-saganta {gewaehlt ? 'text-akzent' : 'text-muted hover:text-text'}"
+          title={gewaehlt ? 'Als nächste gewählt, Wahl aufheben' : 'Als nächste festlegen'}
+          aria-label={gewaehlt ? 'Wahl als nächste aufheben' : 'Als nächste festlegen'}
+          aria-pressed={gewaehlt}><Icon name="arrow-right" size={14} /></button>
+      </form>
+    {/if}
     <form method="POST" action="?/deleteTask" use:enhance>
       <input type="hidden" name="id" value={t.id} />
       <button class="relative grid size-6 place-items-center before:absolute before:-inset-2.5 before:content-[''] text-muted transition-colors duration-fast ease-saganta hover:text-fehler" title="Löschen" aria-label="Löschen"><Icon name="x" size={14} /></button>

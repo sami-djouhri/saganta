@@ -279,7 +279,8 @@ def passt(ist: dict, soll: dict) -> list[str]:
 def bewerten(aktionen: list[dict], erwartet: list[dict]) -> list[str]:
     """Leere Liste = richtig. Reihenfolge egal, je Erwartung eine passende Aktion."""
     if [e["art"] for e in erwartet] == ["frage"]:
-        aenderungen = [a for a in aktionen if a.get("art") != "frage"]
+        # freie_zeit ist eine Auskunft des Planers ohne Karte, keine Aenderung.
+        aenderungen = [a for a in aktionen if a.get("art") not in ("frage", "freie_zeit")]
         return [f"Frage loeste Aenderung aus: {[a.get('art') for a in aenderungen]}"] if aenderungen else []
     if len(aktionen) != len(erwartet):
         return [f"{len(aktionen)} Aktionen statt {len(erwartet)}: {[a.get('art') for a in aktionen]}"]
@@ -325,11 +326,12 @@ def dienstweg():
     Modell mit einem Text, den der Dienst gar nicht mehr schickt.
     """
     try:
-        from app.assistent_regeln import nachschaerfen, regel_aktionen, regel_antwort
+        from app.assistent_regeln import kennung_pruefen, nachschaerfen, regel_aktionen, regel_antwort
         from app.routes_assistent import SCHEMA as D_SCHEMA, SYSTEM as D_SYSTEM
     except Exception:  # noqa: BLE001 - ausserhalb des Containers: alter Weg
         return None
     return {"regeln": regel_aktionen, "antwort": regel_antwort, "nach": nachschaerfen,
+            "kennung": kennung_pruefen,
             "system": D_SYSTEM, "schema": D_SCHEMA}
 
 
@@ -391,6 +393,12 @@ def eval_stdin(modell: str, url: str, kopf: dict, mit_schema: bool, nur_modell: 
                     # Wie im Dienst: die Aktionen des Modells nachschaerfen.
                     obj["aktionen"] = weg["nach"](
                         [a for a in obj.get("aktionen") or [] if isinstance(a, dict)], fall["eingabe"], eintraege)
+                    # Wie im Dienst: eine Kennung, die nicht im Kontext steht
+                    # oder nicht zur Art passt, wird verworfen und nie zur Karte.
+                    verworfen = [a for a in obj["aktionen"] if weg["kennung"](a, eintraege)]
+                    if verworfen:
+                        obj["aktionen"] = [a for a in obj["aktionen"] if a not in verworfen]
+                        zeile["verworfen"] = [weg["kennung"](a, eintraege) for a in verworfen]
                     inhalt = json.dumps(obj, ensure_ascii=False)
                 zeile["ausgabe"] = {"inhalt": inhalt, "ende": wahl.get("finish_reason")}
         except httpx.HTTPError as e:

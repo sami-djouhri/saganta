@@ -10,6 +10,7 @@
   import { abstand, anlass, anzeigeName, datumLang, gruppenStil, kuerzel } from '$lib/anzeige';
   import { anstehendAus, ansicht, gruppenAus, sortiert } from '$lib/sicht/kontakt';
   import { tresor } from '$lib/sicht/tresor.svelte';
+  import { alleGewaehlt, alleSichtbaren, anzahlText, bereinigen, umschalten } from '$lib/auswahl';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,6 +55,27 @@
     form && typeof form === 'object' && 'zusammengefuehrt' in form ? String(form.zusammengefuehrt) : null,
   );
   const eingelesen = $derived(form && typeof form === 'object' && 'eingelesen' in form ? form.eingelesen : null);
+  const verschoben = $derived(
+    form && typeof form === 'object' && 'verschoben' in form ? (form.verschoben as string[]) : null,
+  );
+  const zurueckgeholt = $derived(
+    form && typeof form === 'object' && 'zurueckgeholt' in form ? Number(form.zurueckgeholt) : null,
+  );
+
+  // Massenaktion: Auswahl nur im Browser, verschoben wird in einem Zug am Dienst.
+  let waehlen = $state(false);
+  let auswahl = $state<Set<string>>(new Set());
+  const sichtbareIds = $derived(gefiltert.map((k) => k.id));
+  const alleSichtbarGewaehlt = $derived(alleGewaehlt(auswahl, sichtbareIds));
+  // Was nach dem Neuladen fehlt, faellt aus der Auswahl (sonst zaehlt der Knopf Geister).
+  $effect(() => {
+    const neu = bereinigen(auswahl, data.kontakte.map((k) => k.id));
+    if (neu.size !== auswahl.size) auswahl = neu;
+  });
+  function waehlenBeenden() {
+    waehlen = false;
+    auswahl = new Set();
+  }
 
   // Doppelte Kontakte, dieselbe Regel wie in der App (`$lib/dubletten`).
   // Gesperrte bleiben draussen: was der Browser nicht lesen kann, vergleicht er nicht.
@@ -164,6 +186,31 @@
   {#if eingelesen}
     <p class="rounded-lg border border-erfolg/40 bg-erfolg/10 px-3 py-2 text-sm">
       Eingelesen: {eingelesen.angelegt}, übersprungen: {eingelesen.uebersprungen}.
+    </p>
+  {/if}
+
+  {#if verschoben}
+    <form
+      method="POST"
+      action="?/zurueckholen"
+      use:enhance
+      class="flex flex-wrap items-center gap-3 rounded-lg border border-erfolg/40 bg-erfolg/10 px-3 py-2 text-sm"
+      role="status"
+    >
+      <span class="flex-1">
+        {verschoben.length ? `${anzahlText(verschoben.length)} im Papierkorb, 30 Tage lang zurückholbar.` : 'Nichts verschoben, die Auswahl war schon weg.'}
+        <a class="underline" href="/papierkorb">Papierkorb</a>
+      </span>
+      {#if verschoben.length}
+        <input type="hidden" name="ids" value={verschoben.join(',')} />
+        <Button type="submit" size="sm" variant="ghost">Rückgängig</Button>
+      {/if}
+    </form>
+  {/if}
+
+  {#if zurueckgeholt !== null}
+    <p class="rounded-lg border border-erfolg/40 bg-erfolg/10 px-3 py-2 text-sm" role="status">
+      Zurückgeholt: {anzahlText(zurueckgeholt)}.
     </p>
   {/if}
 
@@ -278,7 +325,46 @@
         {/if}
       </div>
       <span class="text-sm text-muted">{gefiltert.length} von {kontakte.length}{gesperrt ? `, ${gesperrt} gesperrt` : ''}</span>
+      {#if waehlen}
+        <Button type="button" size="sm" variant="ghost" onclick={waehlenBeenden}>Fertig</Button>
+      {:else}
+        <Button type="button" size="sm" variant="ghost" onclick={() => (waehlen = true)}>
+          <Icon name="check" size={14} /> Auswählen
+        </Button>
+      {/if}
     </div>
+
+    {#if waehlen}
+      <div
+        class="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border-stark bg-surface-2 px-3 py-2 text-sm"
+        role="toolbar"
+        aria-label="Auswahl"
+      >
+        <label class="inline-flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={alleSichtbarGewaehlt}
+            disabled={sichtbareIds.length === 0}
+            onchange={() => (auswahl = alleSichtbaren(auswahl, sichtbareIds))}
+          />
+          Alle {suche || gruppe ? 'gefilterten' : ''} ({sichtbareIds.length})
+        </label>
+        <span class="mr-auto text-muted" aria-live="polite">{auswahl.size ? `${anzahlText(auswahl.size)} gewählt` : 'Nichts gewählt'}</span>
+        <form
+          method="POST"
+          action="?/inPapierkorb"
+          use:enhance={() => async ({ update, result }) => {
+            await update();
+            if (result.type === 'success') waehlenBeenden();
+          }}
+        >
+          <input type="hidden" name="ids" value={[...auswahl].join(',')} />
+          <Button type="submit" size="sm" variant="ghost" disabled={auswahl.size === 0}>
+            <Icon name="trash" size={14} /> In den Papierkorb
+          </Button>
+        </form>
+      </div>
+    {/if}
 
     {#if gruppen.length > 0}
       <div class="flex flex-wrap gap-2" role="group" aria-label="Nach Gruppe filtern">
@@ -311,6 +397,18 @@
       <ul class="divide-y divide-border rounded-xl border border-border">
         {#each gefiltert as k (k.id)}
           <li>
+            {#if waehlen}
+              <label class="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-surface-2/60 {auswahl.has(k.id) ? 'bg-surface-2/60' : ''}">
+                <input type="checkbox" checked={auswahl.has(k.id)} onchange={() => (auswahl = umschalten(auswahl, k.id))} />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-medium {k.gesperrt ? 'text-muted' : ''}">{anzeigeName(k)}</span>
+                  <span class="block truncate text-sm text-muted">{[k.telefon, k.email].filter(Boolean).join(' · ')}</span>
+                </span>
+                {#if k.gruppe}
+                  <span class="hidden rounded-full border px-2 py-0.5 text-xs sm:inline" style={gruppenStil(k.gruppe)}>{k.gruppe}</span>
+                {/if}
+              </label>
+            {:else}
             <a href="/k/{k.id}" class="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60">
               <span
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold"
@@ -328,6 +426,7 @@
               {/if}
               <Icon name="chevron-right" size={16} />
             </a>
+            {/if}
           </li>
         {/each}
       </ul>

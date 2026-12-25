@@ -237,3 +237,40 @@ def test_alter_erfolg_loescht_den_merker_eines_neueren_fehlers_nicht(monkeypatch
         monkeypatch.setattr(kalender, "aufruf", aufruf_alt)
         assert abgleich.abgleichen(db, alt) is True
         assert abgleich.offen(db, me.sub) is True
+
+
+def test_sammel_papierkorb_und_zurueck(kal, client, kopf, kopf_zwei):
+    gesehen, _ = kal
+    a = client.post("/api/kontakte", json={"name": "Anna", "geburtstag": "1990-05-01"}, headers=kopf).json()
+    b = client.post("/api/kontakte", json={"name": "Bert"}, headers=kopf).json()
+    c = client.post("/api/kontakte", json={"name": "Clara"}, headers=kopf).json()
+    fremd = client.post("/api/kontakte", json={"name": "Fremd"}, headers=kopf_zwei).json()
+    vorher = len(_abgleiche(gesehen))
+
+    r = client.post("/api/papierkorb/sammel", headers=kopf,
+                    json={"ids": [a["id"], b["id"], a["id"], fremd["id"], "gibt-es-nicht"]})
+    assert r.status_code == 200, r.text
+    # Doppelte, fremde und unbekannte Kennungen fallen still heraus.
+    assert r.json()["ids"] == [a["id"], b["id"]]
+    assert [k["name"] for k in client.get("/api/kontakte", headers=kopf).json()["kontakte"]] == ["Clara"]
+    assert {k["id"] for k in client.get("/api/papierkorb", headers=kopf).json()} == {a["id"], b["id"]}
+    # Ein Abgleich fuer die ganze Auswahl, und Anna ist darin nicht mehr.
+    abgl = _abgleiche(gesehen)
+    assert len(abgl) == vorher + 1 and all(e["name"] != "Anna" for e in abgl[-1])
+    assert client.get("/api/kontakte", headers=kopf_zwei).json()["kontakte"][0]["name"] == "Fremd"
+
+    # Schon im Papierkorb: ein zweiter Zug verschiebt nichts.
+    assert client.post("/api/papierkorb/sammel", headers=kopf, json={"ids": [a["id"]]}).json()["ids"] == []
+
+    r = client.post("/api/papierkorb/sammel/wiederherstellen", headers=kopf,
+                    json={"ids": [a["id"], b["id"], c["id"]]})
+    assert r.json()["ids"] == [a["id"], b["id"]]
+    assert len(client.get("/api/kontakte", headers=kopf).json()["kontakte"]) == 3
+    assert any(e["name"] == "Anna" for e in _abgleiche(gesehen)[-1])
+
+
+def test_sammel_braucht_eine_auswahl(kal, client, kopf):
+    assert client.post("/api/papierkorb/sammel", headers=kopf, json={"ids": []}).status_code == 422
+    assert client.post("/api/papierkorb/sammel", headers=kopf,
+                       json={"ids": [str(i) for i in range(501)]}).status_code == 422
+    assert client.post("/api/papierkorb/sammel", json={"ids": ["x"]}).status_code == 401

@@ -19,7 +19,6 @@ import {
   type KalenderEvent,
   type KalenderGoal,
   type KalenderProject,
-  type KalenderTodo,
   type ReviewableActivity,
   type ReviewableResponse,
   type Tagesdecke,
@@ -73,7 +72,8 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   const failures: { bff?: string } = {};
   let upcoming: UpcomingResponse | null = null;
   let calendars: KalenderCalendar[] = [];
-  let todos: KalenderTodo[] = [];
+  // Heute und frueher faellige offene Aufgaben (Zahl fuer die Kachel).
+  let heuteFaellig = 0;
   let goals: KalenderGoal[] = [];
   let projects: KalenderProject[] = [];
   let assistant: AssistantToday | null = null;
@@ -184,7 +184,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
         ? jahrLaden(baseUrl, token, fetch, jahr)
         : kalenderBffFetch<UpcomingResponse>(baseUrl, eventsPath, token, fetch),
       kalenderBffFetch<KalenderCalendar[]>(baseUrl, '/api/events/calendars', token, fetch),
-      kalenderBffFetch<KalenderTodo[]>(baseUrl, '/api/todos', token, fetch),
+      kalenderBffFetch<{ offen?: number }>(baseUrl, '/api/aufgaben/faellig', token, fetch),
       kalenderBffFetch<KalenderGoal[]>(baseUrl, `/api/goals?date=${today}`, token, fetch),
       kalenderBffFetch<KalenderProject[]>(baseUrl, '/api/projects', token, fetch),
       kalenderBffFetch<AssistantToday>(baseUrl, '/api/assistant/today', token, fetch),
@@ -269,8 +269,8 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
       calendars = calendarsRes.value;
     }
     // Aufgaben & Ziele fail-soft: ein Fehler darf die Terminliste nicht kippen.
-    if (todosRes.status === 'fulfilled' && Array.isArray(todosRes.value)) {
-      todos = todosRes.value;
+    if (todosRes.status === 'fulfilled' && typeof todosRes.value?.offen === 'number') {
+      heuteFaellig = todosRes.value.offen;
     }
     if (goalsRes.status === 'fulfilled' && Array.isArray(goalsRes.value)) {
       goals = goalsRes.value;
@@ -380,7 +380,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
     kontakteNach,
     konflikte,
     calendars,
-    todos,
+    heuteFaellig,
     goals,
     projects,
     assistant,

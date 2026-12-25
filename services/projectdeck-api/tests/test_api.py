@@ -97,17 +97,14 @@ class TestProjectLifecycle(unittest.TestCase):
 
 
 class TestEntfernteTeile(unittest.TestCase):
-    """Seit 2026-12-22 entfernt (Aufgabe 7c5e2aa5); nur GET milestones bleibt als leerer Uebergang."""
+    """Seit 2026-12-22 entfernt (Aufgabe 7c5e2aa5); die leere Uebergangsroute GET milestones seit 2026-12-24."""
 
-    def test_routen_sind_weg_und_meilensteine_leer(self):
+    def test_routen_sind_weg(self):
         pid = client.post("/api/projects", json={"name": "Entfernt-Test"}).json()["id"]
-        for pfad in ("assets", "reviews", "readiness", "shutdown"):
+        for pfad in ("assets", "reviews", "readiness", "shutdown", "milestones"):
             self.assertIn(client.get(f"/api/projects/{pid}/{pfad}").status_code, (404, 405), pfad)
         self.assertIn(client.post(f"/api/projects/{pid}/milestones", json={"title": "m"}).status_code, (404, 405))
         self.assertEqual(client.get("/api/focus").status_code, 404)
-        r = client.get(f"/api/projects/{pid}/milestones")
-        self.assertEqual((r.status_code, r.json()), (200, []))
-        self.assertEqual(client.get(f"/api/projects/{pid + 99999}/milestones").status_code, 404)
 
 
 class TestAuth(unittest.TestCase):

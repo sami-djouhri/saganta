@@ -34,7 +34,6 @@ from ..config import settings
 from ..models import FeedItem, FeedSource, UserItemState
 from . import interest_taxonomy as tax
 from . import kalender_client
-from . import plans
 from . import weather as weather_svc
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -348,15 +347,17 @@ def _rubrik(titel: str, tags: list[str], weights: dict[str, float]) -> str | Non
     )[0]
 
 
+#: Erlaubte Briefing-Laengen; Unbekanntes wird ``mittel``.
+LAENGEN = ("kurz", "mittel", "lang")
+
+
 def assemble(db: Session, profile: BriefingProfile, for_date: date | None = None) -> dict:
     """Baut das content-JSON für genau diesen User. Reiner Lese-Zugriff auf den Pool."""
     now = _utcnow()
     for_date = for_date or now.date()
     weights = _interest_weights(profile)
-    # Kostenbremse: Freitext-Themen nur mit voller Rechenzeit; Länge auf das Erlaubte begrenzen.
-    plan_feats = plans.features(profile.plan)
-    free_topics = (profile.free_topics or []) if plan_feats["custom_topics"] else []
-    eff_length = plans.clamp_length(profile.plan, profile.length)
+    free_topics = profile.free_topics or []
+    eff_length = profile.length if profile.length in LAENGEN else "mittel"
     feedback = _feedback_map(db, profile.sub)
     optout = set(profile.feed_optout or [])
 

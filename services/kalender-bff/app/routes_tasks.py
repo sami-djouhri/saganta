@@ -11,7 +11,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
-from .routes_aufgaben import aufgabe_anlegen, aufgabe_aus_kalender
+from .routes_aufgaben import abhaken, aufgabe_anlegen, aufgabe_aus_kalender
 from .upstream import upstream as _upstream
 
 router = APIRouter()
@@ -116,12 +116,24 @@ async def create_todo(data: TodoIn, me: Me = CurrentUser) -> dict:
 
 @router.post("/api/todos/{todo_id}/complete")
 async def complete_todo(todo_id: str, me: Me = CurrentUser) -> dict:
+    """Abhaken: zuerst im Aufgaben-Dienst, dem die Aufgaben seit 03.11. gehoeren.
+
+    Seit 2026-12-24. Vorher ging jede Kennung an die Todo-Tabelle des
+    Kalenders und gab fuer eine Aufgabe des Dienstes 404. Kennt der Dienst die
+    Kennung nicht, ist es ein altes Kalender-Todo (Rueckweg).
+    """
+    erledigt = await abhaken(me, todo_id)
+    if erledigt is not None:
+        return erledigt
     r = await _upstream("POST", f"/api/todos/{todo_id}/complete")
     return r.json() if r.content else {}
 
 
 @router.post("/api/todos/{todo_id}/uncomplete")
 async def uncomplete_todo(todo_id: str, me: Me = CurrentUser) -> dict:
+    wieder_offen = await abhaken(me, todo_id, offen=True)
+    if wieder_offen is not None:
+        return wieder_offen
     r = await _upstream("POST", f"/api/todos/{todo_id}/uncomplete")
     return r.json() if r.content else {}
 

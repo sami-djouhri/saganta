@@ -5,6 +5,7 @@ Ziel-Bucket). Das ist sowohl die Grundlage für Dashboard-Warnungen als auch fü
 die KI-Empfehlungen (die nie ohne diese Begründung antworten).
 """
 
+from . import aufgaben_dienst
 from .deadline_risk import has_schedulable_tasks
 from .enums import (
     DeadlineType,
@@ -36,8 +37,10 @@ def evaluate_project(
     aufgaben: list | None = None,
     aufgaben_unbekannt: bool = False,
     hat_kinder: bool = False,
+    offene_kennungen: set[str] | None = None,
 ) -> list[Finding]:
     """``aufgaben``: aus dem Aufgaben-Dienst; ``None`` liest ``p.tasks``.
+    ``offene_kennungen``: Kennungen aller offenen Aufgaben, ``None`` = unbekannt.
 
     Antwortet der Dienst nicht (``aufgaben_unbekannt``), entfaellt der
     Aufgaben-Befund, statt fuer jedes Projekt mit Frist zu behaupten, es habe
@@ -61,6 +64,7 @@ def evaluate_project(
         p.status == ProjectStatus.ACTIVE
         and not (p.next_action and p.next_action.strip())
         and (aufgaben_unbekannt or not has_schedulable_tasks(p, aufgaben))
+        and not any(getattr(t, "wiedervorlage", False) for t in aufgaben or [])
         and not hat_kinder
         and p.slug not in settings.ohne_naechste_aktion
     ):
@@ -70,6 +74,20 @@ def evaluate_project(
                 "warn",
                 p,
                 "Aktiv, aber keine nächste Aktion definiert.",
+                "without_next_action",
+            )
+        )
+
+    # Der Freitext nennt nur noch erledigte Aufgaben. Er geht der errechneten
+    # naechsten Aufgabe vor, deshalb zeigt das Projekt sonst still einen alten Stand.
+    alt = aufgaben_dienst.erledigte_kennungen(p.next_action, offene_kennungen)
+    if alt and p.status == ProjectStatus.ACTIVE:
+        out.append(
+            _f(
+                "next_action_names_closed_task",
+                "warn",
+                p,
+                f"Nächste Aktion nennt nur erledigte Aufgaben ({', '.join(alt)}): Text leeren oder neu fassen.",
                 "without_next_action",
             )
         )
@@ -179,7 +197,8 @@ def evaluate_all(
     ``mit_kindern``: Kennungen der Projekte, unter denen andere haengen."""
     out: list[Finding] = []
     kinder = mit_kindern or set()
+    offene = None if aufgaben_je is None or aufgaben_unbekannt else aufgaben_je.get(aufgaben_dienst.OFFENE_KENNUNGEN)
     for p in projects:
         aufgaben = None if aufgaben_je is None else aufgaben_je.get(p.slug, [])
-        out.extend(evaluate_project(p, aufgaben, aufgaben_unbekannt, p.id in kinder))
+        out.extend(evaluate_project(p, aufgaben, aufgaben_unbekannt, p.id in kinder, offene))
     return out

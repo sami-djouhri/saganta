@@ -128,7 +128,7 @@
                 <span class="mt-1 h-2 w-2 shrink-0 rounded-full" style="background-color:{color}"></span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-1.5 font-medium">
-                    <span class="truncate">{ev.title}</span>
+                    <span class="line-clamp-2 break-words">{ev.title}</span>
                     {#if istSerie(ev)}<span class="shrink-0 text-muted" title="Wiederkehrend"><Icon name="refresh-cw" size={12} /></span>{/if}
                   </span>
                   {#if ev.location}

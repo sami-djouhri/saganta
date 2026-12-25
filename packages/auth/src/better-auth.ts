@@ -113,17 +113,12 @@ interface BetterAuthUser {
   name?: string | null;
   emailVerified?: boolean;
   image?: string | null;
-  /** Zusatzfeld aus der auth-DB (user.additionalFields in auth-service/auth.ts). */
-  plan?: string | null;
 }
 
 /** Übersetzt einen better-auth-User in das interne SagantaUser-Modell. */
 export function mapBetterAuthUser(u: BetterAuthUser): SagantaUser {
   const user: SagantaUser = { sub: u.id, email: u.email, groups: [] };
   if (u.name) user.name = u.name;
-  // Fail-closed: alles, was nicht ausdrücklich 'pro' ist, gilt als 'free'.
-  // Ein leeres, fehlendes oder unbekanntes Feld darf niemals Merkmale öffnen.
-  user.plan = u.plan === 'pro' ? 'pro' : 'free';
   return user;
 }
 

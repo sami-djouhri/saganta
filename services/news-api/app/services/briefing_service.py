@@ -14,13 +14,11 @@ from sqlalchemy.orm import Session
 from ..briefing_models import BriefingProfile, DeliveryConfig, UserBriefing
 from ..models import UserItemState
 from ..config import settings
-from saganta_dienst import tarife
 
 from zoneinfo import ZoneInfo
 
 from . import abschnitte, briefing_assembly, briefing_tts, delivery, kalender_client
 from . import interest_taxonomy as tax
-from . import plans
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -41,34 +39,6 @@ def get_or_create_profile(db: Session, sub: str) -> BriefingProfile:
             if vorhanden is None:
                 raise
             return vorhanden
-        db.refresh(prof)
-    return prof
-
-
-def profil_mit_tarif(db: Session, me) -> BriefingProfile:
-    """Holt das Profil und gleicht seinen Tarif am Konto ab.
-
-    Warum ``briefing_profiles.plan`` trotz der Umstellung bleibt: der
-    Briefing-Scheduler laeuft ohne Anfrage und sieht deshalb nie einen Token.
-    Er braucht den Tarif als lesbaren Wert in dieser Datenbank. Die Spalte ist
-    seit dem 02.09.2026 aber kein eigener Bestand mehr, sondern ein **Spiegel**
-    des Kontos: die Wahrheit steht in ``user.plan`` der auth-DB und kommt mit
-    jeder Anfrage im ``plan``-Claim mit.
-
-    Der Abgleich passiert hier, weil dies die eine Stelle ist, an der ein
-    angemeldeter Nutzer und sein Profil zusammentreffen. Aendert der Owner die
-    Kostenbremse am Konto oder wird die Datenbank restauriert, zieht der
-    Spiegel hier nach; das ist die billigere Absicherung gegen zwei Wahrheiten.
-    """
-    prof = get_or_create_profile(db, me.sub)
-    konto_tarif = tarife.normalisiere(getattr(me, "plan", None))
-    if (prof.plan or tarife.FREI) != konto_tarif:
-        log.info(
-            "briefing.tarif.spiegel_nachgezogen",
-            sub=me.sub, vorher=prof.plan, nachher=konto_tarif,
-        )
-        prof.plan = konto_tarif
-        db.commit()
         db.refresh(prof)
     return prof
 
@@ -235,19 +205,16 @@ def rueckfall_push_faellig(content: dict | None, jetzt: datetime) -> bool:
 
 
 def audio_erlaubt(prof: BriefingProfile | None) -> bool:
-    """Darf fuer dieses Profil ueberhaupt synthetisiert werden?
+    """Darf fuer dieses Profil synthetisiert werden? Ja, wenn der Nutzer Audio will.
 
-    Zwei Bedingungen, und beide muessen halten: der Nutzer will Audio, und sein
-    Tarif schliesst es ein. Die Tarif-Bedingung ist seit dem 30.08.2026 dabei,
-    weil die Synthese der teure Teil des Briefings ist (XTTS single-threaded,
-    20 bis 40 s) und bei offener Registrierung sonst jeder Angemeldete taeglich
-    Rechenzeit im Haus bindet.
+    Bis zum 25.12.2026 hing hier zusaetzlich die Kostenbremse free/pro. Sie ist
+    entfallen, weil Saganta privat ist: ein Spiegelwert ``free`` in der Datenbank
+    nahm dem Owner sonst wortlos die Sprachfassung. Den Rechenzeit-Deckel je
+    Durchlauf haelt weiter der Scheduler (``briefing_audio_max_per_tick``).
 
     An einer Stelle, damit Scheduler und Lesepfad dieselbe Antwort bekommen.
     """
-    if not prof or not prof.audio_enabled:
-        return False
-    return bool(plans.features(prof.plan)["audio"])
+    return bool(prof and prof.audio_enabled)
 
 
 def render_audio(db: Session, sub: str, for_date: date | None = None,
@@ -272,10 +239,7 @@ def render_audio(db: Session, sub: str, for_date: date | None = None,
     if not ub:
         return False
     prof = db.get(BriefingProfile, sub)
-    if not plans.features(prof.plan if prof else None)["audio"]:
-        # Auch hier und nicht nur beim Aufrufer: dies ist die einzige Stelle, an
-        # der wirklich synthetisiert wird, und damit die einzige, die den Tarif
-        # zuverlaessig durchsetzen kann.
+    if prof is None:
         return False
     alt = ub.content or {}
     if nur_mit_modell and any(a.get("gehoert_am") for a in alt.get("abschnitte") or []):

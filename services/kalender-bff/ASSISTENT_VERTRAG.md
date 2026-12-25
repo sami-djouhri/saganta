@@ -79,7 +79,7 @@ mit JSON-Schema; die Fassung steht in `scripts/assistent-messen.py` (`SCHEMA`,
 | `sitzung_verschieben` / `annehmen` / `absagen` | `ziel_id` (`s-`), neuer Tag aus dem Ausschnitt |
 | `gewohnheit_wochenziel` | Stunden aus dem Ausschnitt (noch nicht gemessen) |
 | `tagestyp_setzen` / `urlaub_bereich` | `typ`, Tag(e) aus dem Ausschnitt; steuert den Wecker, Karte trägt einen Hinweis |
-| `tag_planen` | Planer verteilt offene Aufgaben in freie Zeit |
+| `tag_planen` | seit 2026-12-24, **ohne Modell**: Vorschau des Tagesplaners im Aufgaben-Dienst (`POST /api/planen`, `festlegen: false`); je Aufgabe eine Karte `aufgabe_einplanen` (`daten`: `aufgabe_id`, `start`, `ende`; ausgeführt über `POST /api/aufgaben/{id}/einplanen`), höchstens fünf. Wer `aufgabe_einplanen` nicht in `kann` nennt, bekommt dafür `termin_anlegen`-Karten |
 | `ziel_anlegen` | Tag aus dem Ausschnitt (noch nicht gemessen) |
 | `pause_aktion` | seit 2026-12-12, **ohne Modell**: „ich rauche gerade“ / „kurze Pause“ erkennt `routes_chat.absicht` vor dem Modell, der Kalender legt den Pausenblock an (`/api/zeit/pause`, verlängert oder verschiebt die betroffene Sitzung). Karten je Folgeknopf (`aktion`: `verlaengern`, `schieben` mit `sitzung_id`+`minuten`, `timer_anhalten`); die App führt sie über `POST /api/chat/aktion` aus, nicht über einen eigenen Schreibweg |
 
@@ -180,3 +180,34 @@ daraus etwas schließt.
 Zeit: der Assistent wartet seit 22.12. bis 180 s auf das Modell. Das Web fragt
 als Auftrag nach (`apps/kalender/src/lib/server/auftraege.ts`), die App wartet
 weiter 100 s.
+
+## Echte Aufgaben, Tag planen, weitere Regeln (2026-12-24)
+
+**Der Chat las seine offenen Aufgaben aus der Todo-Tabelle des Kalenders,
+und die ist seit dem Umzug in den Aufgaben-Dienst (03.11.) leer.** „Steuer ist
+erledigt“ fand im Betrieb nie eine Aufgabe, und die Eval merkte es nicht: sie
+rechnet mit dem erfundenen Kontext aus `scripts/assistent-messen.py`. Seither:
+
+- Kontext aus `GET /api/aufgaben` des Aufgaben-Dienstes (`routes_aufgaben.
+  aufgaben_fuer_chat`): eigene Aufgaben alle, Projektaufgaben nur geheftet oder
+  bis in 14 Tagen fällig, dringendste zuerst. Bis 150 stehen in der Zuordnung
+  (für den Namensabgleich der Regeln), das Modell liest davon 15
+  (`KONTEXT_AUFGABEN`, jede Zeile kostet auf dem CPU-Wirt rund eine Sekunde).
+  Antwortet der Dienst nicht, arbeitet der Chat ohne Aufgaben weiter.
+- `POST /api/todos/{id}/complete` und `/uncomplete` gehen zuerst an den
+  Aufgaben-Dienst (`/erledigt`, `/offen`); nur bei 404 dort an den Kalender.
+- `kann` in der Anfrage: Kartenarten, die der Aufrufer über den Grundbestand
+  hinaus ausführt. Das Web schickt `aufgabe_einplanen`, die App noch nicht.
+
+Neue feste Regeln: Tag planen („plane mir den Freitag“, auch als Frage mit
+Aufforderung; nur wenn außer dem Tag nichts Eigenes im Satz steht), Termin mit
+Tag und Dauer ohne Uhrzeit, „lieber/später/früher“ an einem bekannten Termin,
+„frei“ als Frage statt als Tagestyp. `nachschaerfen` macht aus Abhaken nie eine
+Absage; `kennung_pruefen` verwirft Kennungen, die fehlen oder nicht zur Art
+passen, im Dienst wie im Messskript.
+
+Nachspiel des Laufs vom 22.12. mit diesen Regeln (aufgezeichnete Modellantworten,
+kein neuer Lauf): 127 von 128, 95 davon ohne Modell. ⚠️ Wie am 22.12. gilt:
+die Regeln entstanden mit Blick auf den Katalog. Offen bleibt `falle-003`
+(„Meeting mit Herrn Berg“ trifft „Besprechung“): die Karte nennt den Termin,
+ein Tipp auf Verwerfen genügt.

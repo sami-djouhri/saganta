@@ -263,6 +263,25 @@ export const actions: Actions = {
     return { ok: true };
   },
 
+  /**
+   * Eine Aufgabe als naechste festlegen oder die Wahl aufheben (leere id).
+   * Erledigt oder wartet sie, gilt wieder die errechnete; geloescht werden
+   * muss die Wahl dafuer nicht.
+   */
+  naechsteWaehlen: async ({ request, locals, fetch, params }) => {
+    const p = await resolve(locals, fetch, params.slug);
+    const id = String((await request.formData()).get('id') ?? '').trim();
+    try {
+      await api(locals.user!, `/api/projects/${p.id}`, fetch, {
+        method: 'PATCH',
+        body: JSON.stringify({ naechste_aufgabe_id: id || null }),
+      });
+    } catch (err) {
+      return fail(502, { error: String(err) });
+    }
+    return { ok: true };
+  },
+
   deleteTask: async ({ request, locals, fetch, params }) => {
     const p = await resolve(locals, fetch, params.slug);
     const f = await request.formData();

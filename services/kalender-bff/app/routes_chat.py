@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
 from .config import settings
+from .routes_aufgaben import offene_fuer_chat
 from .upstream import authed_kalender_client, upstream
 
 router = APIRouter()
@@ -168,7 +169,7 @@ def _modell() -> str | None:
     return name if name in ERLAUBTE_MODELLE else None
 
 
-async def _kontext(tage: int) -> tuple[str, int]:
+async def _kontext(tage: int, me: Me) -> tuple[str, int]:
     """Termine und Aufgaben des Fensters als Klartext fuer das Modell."""
     heute = _date.today()
     bis = heute + timedelta(days=tage)
@@ -183,6 +184,9 @@ async def _kontext(tage: int) -> tuple[str, int]:
     if r.status_code >= 400:
         raise HTTPException(r.status_code, f"kalender error: {r.text[:200]}")
     daten = r.json() if r.content else {}
+    eigene = await offene_fuer_chat(me, heute.isoformat(), bis.isoformat())
+    if eigene is not None:
+        daten = {**daten, "todos": eigene}
 
     zeilen: list[str] = [f"Heute ist {heute.isoformat()} ({heute.strftime('%A')})."]
     tagestypen = {t.get("date"): t.get("type") for t in daten.get("daytypes") or []}
@@ -264,7 +268,7 @@ async def frage_stellen(data: FrageIn, me: Me = CurrentUser) -> dict:
             f"{sorted(ERLAUBTE_MODELLE)}.",
         )
 
-    kontext, anzahl = await _kontext(data.tage)
+    kontext, anzahl = await _kontext(data.tage, me)
     nutzer = f"{kontext}\n\nFrage: {data.frage}"
 
     url = settings.llm_gateway_url.rstrip("/") + "/v1/chat/completions"

@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { env } from '$env/dynamic/private';
-import { downloadsFuer, type Platform } from '$lib/catalog';
+import { artefaktPlattformen, downloadsFuer, type Platform } from '$lib/catalog';
 import type { PageServerLoad } from './$types';
 
 const DOWNLOADS_DIR = env.DOWNLOADS_DIR || '/app/downloads';
@@ -13,10 +13,10 @@ export interface ReleaseManifest {
    * Zielplattform des Artefakts.
    *
    * Fehlt das Feld, gilt `android`. Die vier Android-Manifeste im Volume
-   * sind aelter als dieses Feld und tragen es nicht; eine Vorgabe `linux` oder
-   * ein Abbruch haette sie stillschweigend von der Seite genommen.
+   * sind aelter als dieses Feld und tragen es nicht; ein Abbruch haette sie
+   * stillschweigend von der Seite genommen.
    */
-  platform?: Platform;
+  platform?: string;
   versionCode?: number;
   versionName: string;
   /** Dateiname des Artefakts, relativ zu `/downloads/`. */
@@ -45,7 +45,8 @@ async function manifesteLesen(): Promise<ReleaseIndex> {
       const raw = await readFile(join(DOWNLOADS_DIR, file), 'utf-8');
       const manifest = JSON.parse(raw) as ReleaseManifest;
       if (!manifest?.app || !manifest?.versionName) continue;
-      const plattform: Platform = manifest.platform ?? 'android';
+      const plattform = (manifest.platform ?? 'android') as Platform;
+      if (!artefaktPlattformen.includes(plattform)) continue;
       (releases[plattform] ??= {})[manifest.app] = manifest;
     } catch {
       // Ein kaputtes Manifest darf die ganze Seite nicht mitnehmen.

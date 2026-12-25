@@ -31,6 +31,9 @@ export interface DienstAufgabe {
   turnus_tage?: number | null;
   wo?: 'rechner' | 'telefon' | 'unterwegs' | 'ort' | null;
   ort_name?: string | null;
+  wartet_bis?: string | null;
+  wartet_auf_id?: string | null;
+  wartet_grund?: string | null;
 }
 
 export interface DienstPlan {
@@ -82,6 +85,9 @@ export function alsAufgabe(d: DienstAufgabe): Aufgabe {
     turnus_tage: d.turnus_tage ?? null,
     wo: d.wo ?? null,
     ort_name: d.ort_name ?? null,
+    wartet_bis: d.wartet_bis ?? null,
+    wartet_auf_id: d.wartet_auf_id ?? null,
+    wartet_grund: d.wartet_grund ?? null,
   };
 }
 

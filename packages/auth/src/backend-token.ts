@@ -13,12 +13,6 @@ interface BackendClaims {
   email: string;
   name?: string;
   groups: string[];
-  /**
-   * Tarif des Kontos. Quelle ist `user.plan` in der auth-DB, nicht eine
-   * App-Tabelle: nur so kann jedes Backend ihn prüfen, ohne die news-api zu
-   * fragen. Auswertung in `saganta_dienst/tarife.py`, dort fail-closed.
-   */
-  plan: string;
   aud: string;
   iat: number;
   exp: number;
@@ -59,7 +53,6 @@ export function issueBackendToken(opts: IssueBackendTokenOptions): string {
     email: opts.user.email,
     name: opts.user.name,
     groups: opts.user.groups,
-    plan: opts.user.plan === 'pro' ? 'pro' : 'free',
     aud: opts.audience,
     iat: now,
     exp: now + (opts.ttlSeconds ?? 60),

@@ -11,6 +11,7 @@ import { bffCtx, bffFetch, type Planung } from '$lib/aufgaben-bff';
 import { unteraufgabenNach } from '$lib/ordnen';
 import { weitereAus, zuordnungAus } from '$lib/zuordnung';
 import { woAus } from '$lib/wo';
+import { wiedervorlageFelder } from '$lib/warten';
 import {
   alsPlanung,
   dienstCtx,
@@ -292,6 +293,22 @@ export const aufgabenAktionen: Actions = {
         json: { tag: datum },
       });
       return { verschoben: true };
+    } catch (err) {
+      return fail(502, { fehler: String(err) });
+    }
+  },
+
+  wiedervorlage: async ({ locals, fetch, request }) => {
+    const ctx = dienstCtx(locals);
+    if (!ctx) return fail(401, { fehler: 'nicht angemeldet' });
+    const fd = await request.formData();
+    const id = String(fd.get('id') ?? '');
+    if (!id) return fail(400, { fehler: 'id fehlt' });
+    const felder = wiedervorlageFelder(String(fd.get('bis') ?? ''));
+    if ('fehler' in felder) return fail(400, { fehler: felder.fehler });
+    try {
+      await dienstFetch(ctx, `/api/aufgaben/${encodeURIComponent(id)}`, fetch, { method: 'PUT', json: felder });
+      return { gespeichert: true };
     } catch (err) {
       return fail(502, { fehler: String(err) });
     }

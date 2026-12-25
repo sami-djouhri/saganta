@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { ctx, fehlerText } from '$lib/server/gewohnheiten';
 import { kalenderBffFetch } from '$lib/kalender-bff';
-import { alsAntwort, pruefeFrage } from '$lib/assistent';
+import { alsAntwort, KANN, pruefeFrage } from '$lib/assistent';
 import { auftragsbuch } from '$lib/server/auftraege';
 import type { RequestHandler } from './$types';
 
@@ -25,7 +25,7 @@ export const POST: RequestHandler = async ({ locals, fetch, request }) => {
       const roh = await kalenderBffFetch(c.base, '/api/assistent', c.token, fetch, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nachricht: frage.nachricht, verlauf: frage.verlauf, app: 'kalender' }),
+        body: JSON.stringify({ nachricht: frage.nachricht, verlauf: frage.verlauf, app: 'kalender', kann: KANN }),
       });
       const antwort = alsAntwort(roh);
       if (!antwort) return { status: 502, rumpf: { fehler: 'Der Assistent hat keine lesbare Antwort geliefert.' } };

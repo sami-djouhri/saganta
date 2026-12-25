@@ -37,6 +37,8 @@ from .schemas import (
     OrtAnfrage,
     OrtFund,
     Orte,
+    SammelErgebnis,
+    Sammelauswahl,
     UmzugErgebnis,
 )
 from .tage import naechster, tage_von
@@ -340,6 +342,45 @@ def loeschen(kontakt_id: str, me: Me = Depends(verify_jwt), db: Session = Depend
     if _hat_tage(k):
         abgleich.abgleichen(db, me)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _sammel(db: Session, me: Me, ids: list[str], *, geloescht: bool) -> list[Kontakt]:
+    """Eigene Kontakte aus der Auswahl, die im gesuchten Zustand sind."""
+    eindeutig = list(dict.fromkeys(ids))
+    bedingung = Kontakt.geloescht_am.is_not(None) if geloescht else Kontakt.geloescht_am.is_(None)
+    gefunden = {k.id: k for k in db.scalars(
+        select(Kontakt).where(Kontakt.owner_sub == me.sub, Kontakt.id.in_(eindeutig), bedingung)
+    ).all()}
+    return [gefunden[i] for i in eindeutig if i in gefunden]
+
+
+@router.post("/papierkorb/sammel", response_model=SammelErgebnis)
+def sammel_loeschen(
+    auswahl: Sammelauswahl, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)
+) -> SammelErgebnis:
+    """Mehrere Kontakte in den Papierkorb, in einem Zug und mit einem Kalender-Abgleich."""
+    kontakte = _sammel(db, me, auswahl.ids, geloescht=False)
+    zeit = jetzt()
+    for k in kontakte:
+        k.geloescht_am = zeit
+    db.commit()
+    if any(_hat_tage(k) for k in kontakte):
+        abgleich.abgleichen(db, me)
+    return SammelErgebnis(ids=[k.id for k in kontakte])
+
+
+@router.post("/papierkorb/sammel/wiederherstellen", response_model=SammelErgebnis)
+def sammel_wiederherstellen(
+    auswahl: Sammelauswahl, me: Me = Depends(verify_jwt), db: Session = Depends(get_db)
+) -> SammelErgebnis:
+    """Rueckweg der Sammelaktion: dieselbe Auswahl wieder aus dem Papierkorb."""
+    kontakte = _sammel(db, me, auswahl.ids, geloescht=True)
+    for k in kontakte:
+        k.geloescht_am = None
+    db.commit()
+    if any(_hat_tage(k) for k in kontakte):
+        abgleich.abgleichen(db, me)
+    return SammelErgebnis(ids=[k.id for k in kontakte])
 
 
 @router.get("/papierkorb", response_model=list[KontaktAus])

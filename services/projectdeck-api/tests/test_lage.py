@@ -49,6 +49,35 @@ class TestLage(unittest.TestCase):
         self.assertNotIn("Kind spaeter", titel)  # hinter dem Fenster
         self.assertEqual(l["projekte"][kind["slug"]]["id"], kind["id"])
 
+    def test_zuletzt_bewegt_kennt_erledigte_aufgaben(self):
+        from app.db import SessionLocal
+        from app.models import ProjectLogEintrag
+
+        nur_log = _neu("Lage Nur Logbuch", status="active")
+        dach = _neu("Lage Bewegt Dach", status="active")
+        kind = _neu("Lage Bewegt Kind", status="active", eltern_ids=[dach["id"]])
+        # Die Vermerke vom Anlegen zehn Tage zurueck, sonst bewegt sich alles heute.
+        with SessionLocal() as db:
+            db.query(ProjectLogEintrag).filter(ProjectLogEintrag.project_id.in_(
+                [nur_log["id"], dach["id"], kind["id"]])).update(
+                {ProjectLogEintrag.datum: date.today() - timedelta(days=10)}, synchronize_session=False)
+            db.commit()
+        a = client.post(f"/api/projects/{kind['id']}/aufgaben", json={"titel": "Kind erledigt"}).json()
+        client.post(f"/api/projects/{kind['id']}/aufgaben/{a['id']}/erledigt")
+
+        karten = {k["slug"]: k for k in client.get("/api/lage").json()["karten"]}
+        self.assertEqual(karten[nur_log["slug"]]["zuletzt_bewegt"], _tag(-10))
+        self.assertEqual(karten[dach["slug"]]["zuletzt_bewegt"], str(date.today()))
+
+    def test_zuletzt_bewegt_rechnung(self):
+        from app.routes_lage import zuletzt_bewegt
+
+        d = date(2026, 12, 5)
+        self.assertEqual(zuletzt_bewegt([d, None], "2026-12-20"), date(2026, 12, 20))
+        self.assertEqual(zuletzt_bewegt([date(2026, 12, 24)], "2026-12-20"), date(2026, 12, 24))
+        self.assertEqual(zuletzt_bewegt([None], None), None)
+        self.assertEqual(zuletzt_bewegt([d], "kaputt"), d)
+
     def test_freitext_geht_vor(self):
         p = _neu("Lage Freitext", status="active", next_action="Angebot schreiben")
         client.post(f"/api/projects/{p['id']}/aufgaben", json={"titel": "Etwas anderes", "prioritaet": "hoch"})

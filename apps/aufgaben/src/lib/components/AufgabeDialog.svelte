@@ -16,6 +16,7 @@
   import { fristVorschlaege } from '$lib/ueberblick';
   import { fokus } from '$lib/fokus-speicher.svelte';
   import ZuordnungAuswahl from './ZuordnungAuswahl.svelte';
+  import { warteEtikett, wiedervorlagen } from '$lib/warten';
   import ProjektOptionen from './ProjektOptionen.svelte';
 
   interface Props {
@@ -110,6 +111,16 @@
     { tage: 1, label: 'Morgen' },
     { tage: 7, label: 'Nächste Woche' },
   ];
+
+  const wartetFelder = $derived(
+    !!aufgabe && (!!aufgabe.wartet_bis || !!aufgabe.wartet_auf_id || !!aufgabe.wartet_grund?.trim()),
+  );
+  const warteHinweis = $derived(
+    aufgabe && wartetFelder && !(aufgabe.wartet_bis && aufgabe.wartet_bis.slice(0, 10) <= heute)
+      ? warteEtikett(aufgabe, () => undefined)
+      : null,
+  );
+  const vorlagen = $derived(wiedervorlagen(heute).filter((v) => v.tag !== null || wartetFelder));
 </script>
 
 {#if offen && aufgabe}
@@ -505,6 +516,26 @@
           <Button type="submit" variant="ghost" size="sm"><Icon name="plus" size={14} /> Dazu</Button>
         </form>
       </section>
+
+      <!-- Warten mit Wiedervorlage: eigene Absicht wie Verschieben, deshalb ein
+           eigenes Formular auf `?/wiedervorlage`. -->
+      {#if aufgabe.status !== 'done'}
+        <form method="POST" action="?/wiedervorlage" use:enhance class="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
+          <input type="hidden" name="id" value={aufgabe.id} />
+          <span class="text-sm {warteHinweis ? 'font-medium text-text' : 'text-muted'}">{warteHinweis ?? 'Warten'}</span>
+          <select
+            name="bis"
+            aria-label="Wiedervorlage"
+            class="min-h-9 rounded-md border border-border-stark bg-surface-2 px-2 py-1 text-sm"
+          >
+            {#each vorlagen as v (v.text)}<option value={v.tag ?? ''}>{v.text}</option>{/each}
+          </select>
+          <Button type="submit" variant="ghost" size="sm">
+            <Icon name="clock" size={14} />
+            Vorlegen
+          </Button>
+        </form>
+      {/if}
 
       <!-- Verschieben und Löschen stehen außerhalb des Bearbeiten-Formulars:
            sie sind eigene Absichten, kein Sonderfall von „Speichern". -->

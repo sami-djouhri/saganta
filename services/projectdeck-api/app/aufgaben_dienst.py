@@ -12,6 +12,7 @@ geprueften Token der Anfrage.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from datetime import date
@@ -92,6 +93,7 @@ def als_task(aufgabe: dict) -> SimpleNamespace:
     return SimpleNamespace(
         status="done" if aufgabe.get("erledigt") else "open",
         can_schedule=not aufgabe.get("wartet"),
+        wiedervorlage=bool(aufgabe.get("wartet") and (aufgabe.get("wartet_bis") or aufgabe.get("wartet_auf_id"))),
         remaining_minutes=None,
         estimated_minutes=aufgabe.get("dauer_min"),
         deadline=_datum(aufgabe.get("faellig")),
@@ -113,14 +115,19 @@ def offene_je_projekt(me: Me) -> dict[str, list[SimpleNamespace]] | None:
     for a in alle:
         if a.get("projekt"):
             je.setdefault(a["projekt"], []).append(als_task(a))
+    # Unter einem Schluessel, den kein Slug tragen kann (Slugs haben kein Leerzeichen).
+    je[OFFENE_KENNUNGEN] = {str(a.get("id", ""))[:8] for a in alle if not a.get("erledigt")}
     return je
 
+
+#: Schluessel in ``offene_je_projekt`` fuer die Kennungen aller offenen Aufgaben.
+OFFENE_KENNUNGEN = " kennungen"
 
 _RANG = {"hoch": 0, "mittel": 1, "niedrig": 2}
 
 
-def naechste_aus(aufgaben: list[dict]) -> dict[str, str]:
-    """Slug -> Titel der wichtigsten offenen, nicht wartenden Aufgabe.
+def naechste_aufgabe_aus(aufgaben: list[dict], gewaehlt: dict[str, str | None] | None = None) -> dict[str, dict]:
+    """Slug -> die wichtigste offene Aufgabe, wartende nur ersatzweise.
 
     Reihenfolge: Prioritaet, dann die frueheste Frist, dann der Titel (stabil).
     Nur das Zuhause zaehlt, nicht ``weitere_projekte``: sonst zeigte ein
@@ -128,24 +135,87 @@ def naechste_aus(aufgaben: list[dict]) -> dict[str, str]:
     Entscheid 05.12.: die naechste Aktion entsteht aus den Aufgaben, ein
     Freitext im Projekt geht nur vor, wenn er gesetzt ist; von Hand gepflegt
     veraltete sie laufend.
+
+    ``gewaehlt`` (Slug -> Kennung, Feld ``naechste_aufgabe_id``, 25.12.)
+    geht allem vor, aber nur, solange die Aufgabe offen ist und nicht wartet.
+    So faellt die Wahl von selbst weg, ohne dass jemand sie loeschen muss:
+    vorher entschied bei gleicher Prioritaet und ohne Frist das Alphabet.
+
+    Wartet alles, zaehlt die Aufgabe mit der fruehesten Wiedervorlage
+    (25.12.): vorher stand an solchen Projekten nichts, und der Stand wurde als
+    Freitext von Hand nachgetragen, der dann stehen blieb.
     """
     beste: dict[str, tuple] = {}
     for a in aufgaben:
         slug = a.get("projekt")
-        if not slug or a.get("erledigt") or a.get("wartet"):
+        if not slug or a.get("erledigt") or not a.get("titel"):
             continue
-        schluessel = (_RANG.get(a.get("prioritaet") or "mittel", 1), a.get("faellig") or "9999-12-31",
-                      a.get("titel") or "")
+        wartet = bool(a.get("wartet"))
+        ist_wahl = bool(gewaehlt) and not wartet and _gleiche_kennung(gewaehlt.get(slug), a.get("id"))
+        schluessel = (not ist_wahl, wartet, (a.get("wartet_bis") or "9999-12-31") if wartet else "",
+                      _RANG.get(a.get("prioritaet") or "mittel", 1), a.get("faellig") or "9999-12-31",
+                      a["titel"])
         if slug not in beste or schluessel < beste[slug][0]:
-            beste[slug] = (schluessel, a.get("titel"))
-    return {slug: titel for slug, (_, titel) in beste.items() if titel}
+            beste[slug] = (schluessel, a)
+    return {slug: a for slug, (_, a) in beste.items()}
 
 
-def naechste_je_projekt(me: Me, slugs: list[str] | None = None) -> dict[str, str]:
-    """Wie ``naechste_aus`` am Dienst; ohne Antwort leer (eine Anzeige, kein Urteil)."""
+def _gleiche_kennung(wahl: str | None, kennung) -> bool:
+    """Volle Kennung oder ihr Anfang (mindestens 8 Zeichen, wie in Freitexten)."""
+    return bool(wahl) and len(wahl) >= 8 and str(kennung or "").startswith(wahl)
+
+
+def anzeige_je_projekt(aufgaben: list[dict], gewaehlt: dict[str, str | None] | None = None) -> dict[str, dict]:
+    """Slug -> ``naechste_aufgabe`` (Text) und ``naechste_gewaehlt`` fuer ``ProjectOut``."""
+    return {slug: {"naechste_aufgabe": schritt_text(a),
+                   "naechste_gewaehlt": bool(gewaehlt) and not a.get("wartet")
+                   and _gleiche_kennung(gewaehlt.get(slug), a.get("id"))}
+            for slug, a in naechste_aufgabe_aus(aufgaben, gewaehlt).items()}
+
+
+def schritt_text(aufgabe: dict, heute: date | None = None) -> str:
+    """Der Titel; an einer wartenden Aufgabe steht davor, bis wann sie wartet."""
+    if not aufgabe.get("wartet"):
+        return aufgabe["titel"]
+    tag = _datum((aufgabe.get("wartet_bis") or "")[:10] or None)
+    if not tag:
+        return f"Wartet: {aufgabe['titel']}"
+    jahr = "" if tag.year == (heute or date.today()).year else str(tag.year)
+    return f"Wartet bis {tag:%d.%m.}{jahr}: {aufgabe['titel']}"
+
+
+def naechste_aus(aufgaben: list[dict]) -> dict[str, str]:
+    """Slug -> Text des naechsten Schritts, siehe ``naechste_aufgabe_aus``."""
+    return {slug: schritt_text(a) for slug, a in naechste_aufgabe_aus(aufgaben).items()}
+
+
+#: Kennung einer Aufgabe, wie sie in Freitexten genannt wird (erste 8 Zeichen).
+_KENNUNG = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}(?![0-9a-f])")
+
+
+def erledigte_kennungen(text: str | None, offene: set[str] | None) -> list[str]:
+    """Kennungen im Freitext, wenn KEINE davon mehr offen ist; sonst leer.
+
+    Der Freitext der naechsten Aktion nennt seine Aufgabe ueber die Kennung.
+    Ist die Aufgabe erledigt, bleibt der Text stehen und geht der errechneten
+    Aufgabe weiter vor (am 25.12. bei vier Projekten so gefunden). ``offene``
+    sind die Kennungen aller offenen Aufgaben, auch fremder Projekte; ``None``
+    heisst, der Dienst hat nicht geantwortet, dann wird nichts behauptet.
+    """
+    if not text or offene is None:
+        return []
+    genannt = _KENNUNG.findall(text)
+    if not genannt or any(k in offene for k in genannt):
+        return []
+    return genannt
+
+
+def naechste_je_projekt(me: Me, slugs: list[str] | None = None,
+                        gewaehlt: dict[str, str | None] | None = None) -> dict[str, dict]:
+    """Wie ``anzeige_je_projekt`` am Dienst; ohne Antwort leer (eine Anzeige, kein Urteil)."""
     params = {"projekt": ",".join(slugs)} if slugs else None
     try:
-        return naechste_aus(aufruf(me, "GET", "/api/aufgaben", params=params) or [])
+        return anzeige_je_projekt(aufruf(me, "GET", "/api/aufgaben", params=params) or [], gewaehlt)
     except (AufgabenNichtErreichbar, httpx.HTTPStatusError):
         return {}
 

@@ -54,7 +54,13 @@ Token bleiben server-side im nginx-Block (`set $TOKEN "…"`), der Browser sieht
 | Netz       | Mitglieder                                        | Zweck                       |
 |------------|---------------------------------------------------|-----------------------------|
 | `cc-proxy` | edge, shell, shell-api                            | Ingress-Traffic             |
-| `cc-core`  | shell, shell-api, auth-proxy, kalender, briefkasten, life-ops-api | BFF↔Auth-Proxy↔Backend |
+| `cc-core`  | shell, shell-api, auth-proxy, kalender-bff, briefkasten, life-ops-api | BFF↔Backend |
+| `cc-apps`  | kalender (nativ), kalender-bff, briefkasten, life-ops-api | Zugang zu den nativen Diensten |
+
+Gemessen 2026-12-25: der native `kalender` haengt nicht mehr in `cc-core`, sondern in
+`cc-apps`, `kalender-net` und `notify-net`. Der BFF erreicht ihn ueber `cc-apps`. Der
+`auth-proxy` sitzt nur in `cc-core` und erreicht `kalender:8085` damit nicht; er bekam
+seit dem Start am 21.12. auch keine einzige Anfrage ausser seinem Healthcheck.
 
 `cc-apps` ist für Apps mit eigener DB reserviert, `cc-mgmt` für Observability (siehe Homelab-NETWORK_ZONES).
 

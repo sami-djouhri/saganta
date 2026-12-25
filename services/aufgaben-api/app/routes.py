@@ -271,24 +271,38 @@ def _zaehlzeilen(db: Session, me: Me) -> list[tuple]:
     ).all()
 
 
-def _zaehlen(zeilen: list[tuple], gruppen_von) -> dict[str, dict[str, int]]:
+def _leer(mit_datum: bool = False) -> dict:
+    leer: dict = dict.fromkeys(_ZAEHLFELDER, 0)
+    if mit_datum:
+        leer["zuletzt_erledigt"] = None
+    return leer
+
+
+def _zaehlen(zeilen: list[tuple], gruppen_von, mit_datum: bool = False) -> dict[str, dict]:
     """Zaehlt jede Aufgabe einmal je Gruppe, in der eines ihrer Projekte liegt.
 
     ``gruppen_von(slugs)`` nennt zu den Projekten einer Aufgabe (Zuhause plus
     ``weitere_projekte``) die Gruppen, in die sie faellt. Als Menge, damit eine
     Aufgabe in Eltern und Kind derselben Gruppe nicht doppelt zaehlt.
+    ``mit_datum`` setzt ``zuletzt_erledigt`` (Tag der juengsten Erledigung,
+    ISO, sonst None): das ProjectDeck rechnet daraus „zuletzt bewegt“, das
+    vorher nur Logbuch-Eintraege kannte.
     """
     heute = _berlin_jetzt().date()
     seit = _berlin_jetzt() - timedelta(days=7)
-    ergebnis: dict[str, dict[str, int]] = {}
+    ergebnis: dict[str, dict] = {}
     for projekt, weitere, erledigt, prioritaet, faellig, erledigt_am in zeilen:
         slugs = ({projekt} if projekt else set()) | set(weitere or [])
         for gruppe in gruppen_von(slugs):
-            eintrag = ergebnis.setdefault(gruppe, dict.fromkeys(_ZAEHLFELDER, 0))
+            eintrag = ergebnis.setdefault(gruppe, _leer(mit_datum))
             if erledigt:
                 eintrag["erledigt"] += 1
                 if erledigt_am is not None and erledigt_am >= seit:
                     eintrag["erledigt_7"] += 1
+                if mit_datum and erledigt_am is not None:
+                    tag = erledigt_am.date().isoformat()
+                    if eintrag["zuletzt_erledigt"] is None or tag > eintrag["zuletzt_erledigt"]:
+                        eintrag["zuletzt_erledigt"] = tag
                 continue
             eintrag["offen"] += 1
             if prioritaet == "hoch":
@@ -316,11 +330,13 @@ def projekte_zaehlung(me: Me = Depends(verify_jwt), db: Session = Depends(get_db
 @router.post("/projekte/zaehlung/gruppen")
 def projekte_zaehlung_gruppen(
     gruppen: dict[str, list[str]], me: Me = Depends(verify_jwt), db: Session = Depends(get_db),
-) -> dict[str, dict[str, int]]:
+) -> dict[str, dict]:
     """Stand je Gruppe von Slugs (etwa ein Teilbaum), jede Aufgabe einmal je Gruppe.
 
     Rumpf ``{"<name>": ["slug", ...]}``. Gruppen ohne Aufgabe stehen mit
     Nullen in der Antwort, damit der Aufrufer „keine“ von „fehlt“ trennen kann.
+    Dazu ``zuletzt_erledigt`` (ISO-Tag oder None), nur hier, nicht in
+    ``GET /projekte/zaehlung``.
     """
     if len(gruppen) > 500 or any(len(v) > 500 for v in gruppen.values()):
         raise _unzulaessig("hoechstens 500 Gruppen mit je 500 Slugs")
@@ -329,8 +345,9 @@ def projekte_zaehlung_gruppen(
         for slug in slugs:
             je_slug.setdefault(slug, set()).add(name)
     ergebnis = _zaehlen(_zaehlzeilen(db, me),
-                        lambda slugs: set().union(*(je_slug.get(s, set()) for s in slugs)))
-    return {name: ergebnis.get(name, dict.fromkeys(_ZAEHLFELDER, 0)) for name in gruppen}
+                        lambda slugs: set().union(*(je_slug.get(s, set()) for s in slugs)),
+                        mit_datum=True)
+    return {name: ergebnis.get(name, _leer(True)) for name in gruppen}
 
 
 @router.post("/projekte/{slug}/loesen")

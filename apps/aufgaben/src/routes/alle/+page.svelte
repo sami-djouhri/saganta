@@ -1,10 +1,4 @@
 <script lang="ts">
-  /**
-   * Alle offenen als eine Liste, wie in der App (Stand 0.13.0, vorher vier
-   * Felder einer Matrix): oben die Bereiche als Chips, Suche mit Filter-Menue
-   * daneben, darunter alles Offene nach Prioritaet oder Frist, Ueberfaelliges
-   * zuerst. Die Sortierung merkt sich der Browser.
-   */
   import { FehlerZustand, Icon, LeerZustand, appUrlById, inhaltsfarbe } from '@saganta/ui';
   import { page } from '$app/stores';
   import AufgabeZeile from '$lib/components/AufgabeZeile.svelte';
@@ -15,6 +9,7 @@
   import { BEREICH_PROJEKTE, SORTIERUNG_NAME, bereichsLeiste, imBereich, sortiert, type Sortierung } from '$lib/ueberblick';
   import { filterSlugs, passtZuProjekten } from '$lib/projektfilter';
   import ProjektOptionen from '$lib/components/ProjektOptionen.svelte';
+  import { nachWiedervorlage, warteEtikett, wartend } from '$lib/warten';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -53,19 +48,23 @@
   const offen = $derived(data.aufgaben.filter((a) => istOffen(a) && imBereich(a, bereich)));
   const gefiltert = $derived(!!prio || !!projekt);
   const suchend = $derived(!!suche.trim() || gefiltert);
-  const gezeigt = $derived(
-    sortiert(
-      offen
-        .filter((a) => !prio || a.priority === prio)
-        .filter((a) => !projektSlugs || passtZuProjekten(a, projektSlugs))
-        .filter((a) => {
-          const s = suche.trim().toLowerCase();
-          return !s || a.title.toLowerCase().includes(s) || (a.description ?? '').toLowerCase().includes(s);
-        }),
-      heute,
-      sortierung,
-    ),
+  const treffer = $derived(
+    offen
+      .filter((a) => !prio || a.priority === prio)
+      .filter((a) => !projektSlugs || passtZuProjekten(a, projektSlugs))
+      .filter((a) => {
+        const s = suche.trim().toLowerCase();
+        return !s || a.title.toLowerCase().includes(s) || (a.description ?? '').toLowerCase().includes(s);
+      }),
   );
+  // Einmal je Stand gerechnet, nicht je Zeile.
+  const wartendeIds = $derived(wartend(data.aufgaben, heute));
+  const titelNach = $derived(new Map(data.aufgaben.map((a) => [a.id, a.title])));
+  const gezeigt = $derived(sortiert(treffer.filter((a) => !wartendeIds.has(a.id)), heute, sortierung));
+  const warten = $derived(nachWiedervorlage(treffer.filter((a) => wartendeIds.has(a.id))));
+  let warteOffen = $state(false);
+  const warteAuf = $derived(warteOffen || suchend);
+  const etikett = (a: Aufgabe) => (wartendeIds.has(a.id) ? warteEtikett(a, (id) => titelNach.get(id)) : null);
 
   let gewaehlt = $state<Aufgabe | null>(null);
   const bearbeitet = $derived(gewaehlt ? (data.aufgaben.find((a) => a.id === gewaehlt!.id) ?? gewaehlt) : null);
@@ -181,7 +180,7 @@
     </div>
   {/if}
 
-  {#if gezeigt.length === 0}
+  {#if gezeigt.length === 0 && warten.length === 0}
     <LeerZustand
       icon={suchend ? 'search' : 'list-todo'}
       text={gefiltert ? 'Kein Treffer für diese Filter.' : suchend ? 'Nichts gefunden.' : bereich ? 'In diesem Bereich ist nichts offen.' : 'Keine offene Aufgabe.'}
@@ -192,15 +191,47 @@
           : undefined}
     />
   {:else}
-    <h2 class="flex items-baseline justify-between">
-      <span class="feldkopf">{suchend ? 'Treffer' : 'Offen'}</span>
-      <span class="font-mono text-xs text-muted">{gezeigt.length} · nach {SORTIERUNG_NAME[sortierung]}</span>
-    </h2>
-    <ul class="space-y-1.5">
-      {#each gezeigt as a (a.id)}
-        <AufgabeZeile aufgabe={a} {heute} {...zeile(a)} zeigeBereich={bereich === null || bereich === BEREICH_PROJEKTE} oeffnen={(x) => (gewaehlt = x)} />
-      {/each}
-    </ul>
+    {#if gezeigt.length > 0}
+      <h2 class="flex items-baseline justify-between">
+        <span class="feldkopf">{suchend ? 'Treffer' : 'Offen'}</span>
+        <span class="font-mono text-xs text-muted">{gezeigt.length} · nach {SORTIERUNG_NAME[sortierung]}</span>
+      </h2>
+      <ul class="space-y-1.5">
+        {#each gezeigt as a (a.id)}
+          <AufgabeZeile aufgabe={a} {heute} {...zeile(a)} zeigeBereich={bereich === null || bereich === BEREICH_PROJEKTE} oeffnen={(x) => (gewaehlt = x)} />
+        {/each}
+      </ul>
+    {/if}
+    {#if warten.length > 0}
+      <h2>
+        <button
+          type="button"
+          onclick={() => (warteOffen = !warteOffen)}
+          disabled={suchend}
+          aria-expanded={warteAuf}
+          class="flex min-h-11 w-full items-baseline justify-between rounded-md text-left hover:text-text disabled:cursor-default"
+        >
+          <span class="feldkopf">Wartet</span>
+          <span class="font-mono text-xs text-muted"
+            >{warten.length} · {suchend ? 'nach Wiedervorlage' : warteAuf ? 'einklappen' : 'zeigen'}</span
+          >
+        </button>
+      </h2>
+      {#if warteAuf}
+        <ul class="space-y-1.5">
+          {#each warten as a (a.id)}
+            <AufgabeZeile
+              aufgabe={a}
+              {heute}
+              {...zeile(a)}
+              wartet={etikett(a)}
+              zeigeBereich={bereich === null || bereich === BEREICH_PROJEKTE}
+              oeffnen={(x) => (gewaehlt = x)}
+            />
+          {/each}
+        </ul>
+      {/if}
+    {/if}
   {/if}
 </div>
 

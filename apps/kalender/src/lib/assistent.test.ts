@@ -102,6 +102,16 @@ describe('kartenAufrufe', () => {
 
   it('unbekannte Art oder kaputte Daten fuehren nichts aus', () => {
     expect(kartenAufrufe('tag_planen', {}, null, s)).toBeNull();
+  });
+
+  it('plant eine Aufgabe an der Aufgabe selbst ein, nicht als Termin', () => {
+    const daten = { aufgabe_id: 'a 1', start: '2026-11-06T09:00:00', ende: '2026-11-06T10:00:00' };
+    expect(kartenAufrufe('aufgabe_einplanen', daten, null, s)).toEqual([
+      { methode: 'POST', pfad: '/api/aufgaben/a%201/einplanen', rumpf: { start: daten.start, ende: daten.ende } },
+    ]);
+    expect(kartenAufrufe('aufgabe_einplanen', { ...daten, ende: daten.start }, null, s)).toBeNull();
+    expect(kartenAufrufe('aufgabe_einplanen', { ...daten, start: 'morgen' }, null, s)).toBeNull();
+    expect(kartenAufrufe('aufgabe_einplanen', { start: daten.start, ende: daten.ende }, null, s)).toBeNull();
     expect(kartenAufrufe('termin_loeschen', null, null, s)).toBeNull();
     expect(kartenAufrufe('termin_loeschen', [1], null, s)).toBeNull();
   });

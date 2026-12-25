@@ -29,9 +29,6 @@ const useSecureCookies = process.env.AUTH_INSECURE_COOKIES !== 'true';
 
 // pg-Falle: ohne 'error'-Listener crasht ein idle-client-Fehler (z. B. DB-Neustart,
 // Verbindungsabbruch) den gesamten Prozess. Abfangen + loggen, Pool heilt selbst.
-// Exportiert, weil server.ts den Tarif am Konto setzt (POST /api/intern/tarif).
-// Denselben Pool nutzen statt einen zweiten aufzumachen: eine Verbindungsquelle,
-// ein Fehler-Listener, ein Ort zum Nachsehen.
 export const pool = new Pool({ connectionString: required('DATABASE_URL') });
 pool.on('error', (err) => {
   console.error('[saganta-auth] Postgres-Pool-Fehler (idle client):', err.message);
@@ -58,14 +55,6 @@ export const auth = betterAuth({
     expiresIn: 60 * 60, // 1h
     sendVerificationEmail: async ({ user, token }) => {
       await sendVerificationMail(user.email, user.name ?? undefined, token);
-    },
-  },
-  user: {
-    additionalFields: {
-      plan: { type: 'string', defaultValue: 'free', required: false, input: false },
-      // Zustand des Abos aus Stripe-Sicht (active/past_due/canceled). Rein
-      // informativ fuer die Oberflaeche; ueber Merkmale entscheidet `plan`.
-      planStatus: { type: 'string', required: false, input: false },
     },
   },
   session: {

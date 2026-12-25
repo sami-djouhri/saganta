@@ -14,7 +14,7 @@ BFF="$SAGANTA/services/kalender-bff"
 if [[ "${1:-}" != "--nur-messen" ]]; then
   echo "== 1/3 Key einsetzen"
   python3 "$HOME/docker/llm-gateway/scripts/key-einsetzen.py" saganta-kalender-bff "$BFF/.env" \
-    --setze LLM_GATEWAY_URL=http://192.0.2.10:8128 \
+    --setze LLM_GATEWAY_URL=https://192.0.2.10:8448 \
     --setze LLM_MODEL=homelab-smart \
     --sops-ziel "$SAGANTA/infra/secrets/vault/kalender-bff.env.enc" \
     --aufraeumen

@@ -52,7 +52,7 @@ def token(sub: str) -> str:
     kopf = b64(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
     last = b64(json.dumps({
         "iss": "saganta", "sub": sub, "email": f"{sub}@pruefung.invalid",
-        "groups": [], "plan": "free", "aud": AUD,
+        "groups": [], "aud": AUD,
         "iat": jetzt, "exp": jetzt + 180, "jti": sub[:12],
     }).encode())
     sig = b64(hmac.new(geheim.encode(), f"{kopf}.{last}".encode(), hashlib.sha256).digest())

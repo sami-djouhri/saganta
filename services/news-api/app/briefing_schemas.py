@@ -15,7 +15,6 @@ class InterestOption(BaseModel):
 
 class ProfileOut(BaseModel):
     enabled: bool
-    plan: str
     interests: list[dict]
     free_topics: list[str]
     feed_optout: list[str]
@@ -26,16 +25,6 @@ class ProfileOut(BaseModel):
     weather_lat: float | None = None
     weather_lon: float | None = None
     weather_place: str | None = None
-
-
-class PlanOut(BaseModel):
-    """Die Kostenbremse des Kontos. ``plan`` traegt den gespeicherten Wert
-    (``free`` = begrenzt, ``pro`` = volle Rechenzeit), ``voll`` die Antwort."""
-
-    plan: str
-    features: dict
-    voll: bool
-    voller_umfang: list[str]
 
 
 class ProfilePatch(BaseModel):

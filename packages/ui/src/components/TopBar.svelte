@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menue } from '../menue';
   import AppSwitcher from './AppSwitcher.svelte';
   import Icon from './Icon.svelte';
   import { appUrlById, SAGANTA_APPS, signaturFuer } from '../apps';
@@ -51,17 +52,7 @@
   let sinnbild = $derived(SAGANTA_APPS.find((a) => a.id === currentAppId)?.icon);
 
   let open = $state(false);
-  let wrap: HTMLDivElement | undefined = $state();
-
-  function onWindowClick(e: MouseEvent) {
-    if (open && wrap && !wrap.contains(e.target as Node)) open = false;
-  }
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') open = false;
-  }
 </script>
-
-<svelte:window onclick={onWindowClick} onkeydown={onKeydown} />
 
 <!--
   Standard-Konto-Menue fuer jede App, die kein eigenes `menu` mitbringt.
@@ -160,7 +151,7 @@
     <div class="flex shrink-0 items-center gap-1 sm:gap-3">
       {@render actions?.()}
       {#if user}
-        <div class="relative" bind:this={wrap}>
+        <div class="relative" use:menue={{ spalten: 1, setzen: (wert) => (open = wert) }}>
           <!--
             Das Personensymbol wie in den Android-Apps (Konto-Baustein seit
             2026-11-07). Am Handy steht nur das Symbol, ab sm der Name dazu.
@@ -183,14 +174,14 @@
           </button>
           {#if open}
             <div
-              role="menu"
-              class="absolute right-0 top-full z-40 mt-1.5 w-60 overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg"
+              role="menu" aria-label="Konto"
+              class="absolute right-0 top-full z-40 mt-1.5 w-60 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-border bg-surface-2 shadow-lg"
             >
               <div class="border-b border-border px-4 py-3">
                 {#if user.name}<div class="truncate font-medium text-text">{user.name}</div>{/if}
                 <div class="truncate text-xs text-muted">{user.email}</div>
               </div>
-              <div class="p-1.5" onclick={() => (open = false)} role="none">
+              <div class="p-1.5 [&_[role=menuitem]]:min-h-11" onclick={() => (open = false)} role="none">
                 {#if menu}
                   {@render menu()}
                 {:else}

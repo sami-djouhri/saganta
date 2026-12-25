@@ -13,6 +13,6 @@ export const handle: Handle = createBetterAuthHandle({
     '/healthz',
     '/robots.txt',
     '/favicon.ico',
-    /^\/downloads\/[^/]+\.(apk|json|pkg\.tar\.zst|db|files|pub)(\.sig)?$/,
+    /^\/downloads\/[^/]+\.(apk|json)$/,
   ],
 });

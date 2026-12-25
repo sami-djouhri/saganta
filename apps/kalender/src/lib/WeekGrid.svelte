@@ -19,7 +19,7 @@
     minutesOfDay,
   } from '$lib/cal';
   import { dauerText } from '$lib/terminzeit';
-  import { dauerKurz, handyJeTag, istFarbe, istJeTag, spurAnzahl, spurLage, type IstBlock } from '$lib/istspur';
+  import { dauerKurz, handyJeTag, istFarbe, istFenster, istJeTag, istSicht, spurAnzahl, spurLage, type IstBlock } from '$lib/istspur';
 
   interface Props {
     days: string[]; // 7 Keys Mo–So
@@ -284,10 +284,7 @@
     }
 
     for (const liste of istJeTag(ist, days).values()) {
-      for (const st of liste) {
-        startMin = Math.min(startMin, Math.floor(st.von / 60) * 60);
-        endMin = Math.max(endMin, Math.ceil(st.bis / 60) * 60);
-      }
+      ({ startMin, endMin } = istFenster(startMin, endMin, liste));
     }
 
     startMin = Math.max(0, startMin);
@@ -549,13 +546,14 @@
 
         <!-- Ist-Spur: was gemessen wurde, rechts neben dem Geplanten. -->
         {#each istHier as st, i (i)}
+          {@const sicht = istSicht(st, layout.startHour * 60)}
           <div
             class="absolute rounded-sm opacity-80"
-            style="right:{spurLage(st, istHier).index * IST_PX}px; top:{((st.von - layout.startHour * 60) / 60) * HOUR_H}px; height:{Math.max(
+            style="right:{spurLage(st, istHier).index * IST_PX}px; top:{((sicht.von - layout.startHour * 60) / 60) * HOUR_H}px; height:{Math.max(
               3,
-              ((st.bis - st.von) / 60) * HOUR_H,
+              ((sicht.bis - sicht.von) / 60) * HOUR_H,
             )}px; width:{IST_PX - 2}px; background-color:{istFarbe(st)}"
-            title="{st.titel} · {dauerText(st.minuten)} (gemessen){st.detail ? `: ${st.detail}` : ''}"
+            title="{st.titel} · {dauerText(st.minuten)} (gemessen{sicht.davor ? `, vor ${layout.startHour} Uhr` : ''}){st.detail ? `: ${st.detail}` : ''}"
           ></div>
         {/each}
 

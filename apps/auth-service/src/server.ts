@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import { toNodeHandler } from 'better-auth/node';
-import { auth, pool } from './auth.js';
+import { auth } from './auth.js';
 
 // Audiences, für die native Apps ein Backend-JWT anfordern dürfen.
 // lager/mealprep/fitness akzeptieren das gleiche HS256-Backend-JWT (aud=<app>-api,
@@ -30,11 +30,6 @@ if (!BACKEND_SECRET || BACKEND_SECRET === 'change-me') {
 }
 const MOBILE_TOKEN_TTL = 3600; // 1h
 
-// Zielgruppe der dienstinternen Aufrufe (Tarif setzen). Bewusst eine eigene:
-// so kann ein erbeutetes Nutzer-Token diese Route nicht bedienen.
-const INTERN_AUDIENCE = 'auth-service-intern';
-const ERLAUBTE_TARIFE = new Set(['free', 'pro']);
-
 function b64url(input: string): string {
   return Buffer.from(input).toString('base64url');
 }
@@ -46,7 +41,7 @@ function b64url(input: string): string {
  * diese paar Zeilen reine node:crypto-HMAC-Logik. Secret + Format sind identisch.
  */
 function issueBackendToken(
-  user: { sub: string; email: string; name?: string; plan?: string },
+  user: { sub: string; email: string; name?: string },
   aud: string,
 ): string {
   const now = Math.floor(Date.now() / 1000);
@@ -58,11 +53,6 @@ function issueBackendToken(
       email: user.email,
       name: user.name,
       groups: [],
-      // Muss hier genauso stehen wie im BFF-Pfad. Dies ist der Weg der
-      // NATIVEN Apps; fehlte der Claim nur hier, saehen genau sie ueberall
-      // 'free', waehrend im Browser alles stimmt, und niemand suchte den
-      // Fehler in der Auth-Kette.
-      plan: user.plan === 'pro' ? 'pro' : 'free',
       aud,
       iat: now,
       exp: now + MOBILE_TOKEN_TTL,
@@ -72,58 +62,6 @@ function issueBackendToken(
   const signing = `${header}.${claims}`;
   const sig = createHmac('sha256', BACKEND_SECRET).update(signing).digest('base64url');
   return `${signing}.${sig}`;
-}
-
-/**
- * Prüft ein dienstinternes HS256-Token (Gegenrichtung zu issueBackendToken).
- *
- * Der Tarif gehört zum Konto, also gehört er in diese Datenbank. Geschrieben
- * wird er aber woanders ausgelöst: der Stripe-Webhook landet bei der news-api,
- * weil dort das Briefing-Produkt und der Stripe-Schlüssel liegen. Statt der
- * news-api einen zweiten Datenbankzugang zu geben, ruft sie hier an.
- *
- * Kein neues Geheimnis: news-api und dieser Dienst teilen bereits
- * SAGANTA_BACKEND_SECRET (dasselbe, mit dem hier Backend-Tokens gestempelt und
- * dort geprüft werden). Die eigene `aud` trennt die Richtungen sauber: ein
- * Nutzer-Token für 'news-api' taugt hier nicht, und dieses taugt bei keinem
- * Backend.
- */
-function pruefeInternesToken(authorization: string | undefined): Record<string, unknown> | null {
-  if (!authorization?.startsWith('Bearer ')) return null;
-  const teile = authorization.slice(7).trim().split('.');
-  if (teile.length !== 3) return null;
-  const [kopf, last, sig] = teile as [string, string, string];
-  const erwartet = createHmac('sha256', BACKEND_SECRET)
-    .update(`${kopf}.${last}`)
-    .digest('base64url');
-  // Längengleicher Vergleich vor timingSafeEqual: unterschiedliche Längen
-  // würden dort werfen statt abzulehnen.
-  if (sig.length !== erwartet.length) return null;
-  let gleich = 0;
-  for (let i = 0; i < sig.length; i++) gleich |= sig.charCodeAt(i) ^ erwartet.charCodeAt(i);
-  if (gleich !== 0) return null;
-  try {
-    const c = JSON.parse(Buffer.from(last, 'base64url').toString()) as Record<string, unknown>;
-    if (c.iss !== 'saganta') return null;
-    if (c.aud !== INTERN_AUDIENCE) return null;
-    if (typeof c.exp !== 'number' || c.exp < Math.floor(Date.now() / 1000)) return null;
-    return c;
-  } catch {
-    return null;
-  }
-}
-
-function leseRumpf(req: IncomingMessage): Promise<string> {
-  return new Promise((fertig, fehler) => {
-    let daten = '';
-    req.on('data', (stueck) => {
-      daten += stueck;
-      // Ein interner Aufruf mit drei Feldern braucht keine 8 KB.
-      if (daten.length > 8192) fehler(new Error('Rumpf zu gross'));
-    });
-    req.on('end', () => fertig(daten));
-    req.on('error', fehler);
-  });
 }
 
 // node http req.headers (Record) → Web Headers für auth.api.getSession.
@@ -176,9 +114,6 @@ const server = createServer((req, res) => {
             sub: session.user.id,
             email: session.user.email,
             name: session.user.name ?? undefined,
-            // Fail-closed schon hier: fehlt das Feld (alte Zeile in der DB),
-            // ist der Tarif 'free' und nicht 'undefined'.
-            plan: (session.user as { plan?: string | null }).plan ?? 'free',
           },
           aud,
         );
@@ -187,61 +122,6 @@ const server = createServer((req, res) => {
       })
       .catch((err: unknown) => {
         console.error('[saganta-auth] mobile token error', err);
-        if (!res.headersSent) {
-          res.writeHead(500, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ error: 'internal' }));
-        } else {
-          res.end();
-        }
-      });
-    return;
-  }
-
-  // Dienstinterner Schreibweg für den Tarif. Aufrufer ist heute der
-  // Stripe-Webhook der news-api; die Wahrheit liegt aber hier, weil der Tarif
-  // zum Konto gehört und nicht zum Briefing-Produkt.
-  if (url === '/api/intern/tarif' && req.method === 'POST') {
-    const claims = pruefeInternesToken(req.headers.authorization);
-    if (!claims) {
-      res.writeHead(401, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'unauthorized' }));
-      return;
-    }
-    leseRumpf(req)
-      .then(async (roh) => {
-        const körper = JSON.parse(roh || '{}') as {
-          sub?: string;
-          plan?: string;
-          status?: string | null;
-        };
-        const sub = körper.sub;
-        const plan = körper.plan;
-        if (!sub || !plan || !ERLAUBTE_TARIFE.has(plan)) {
-          res.writeHead(400, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ error: 'invalid_request' }));
-          return;
-        }
-        // Direkt auf die Tabelle: better-auth bietet für ein Zusatzfeld ohne
-        // Nutzersitzung keinen Weg an, und ein Admin-Plugin nur für zwei
-        // Spalten wäre mehr Fläche als Nutzen.
-        const ergebnis = await pool.query(
-          'UPDATE "user" SET "plan" = $1, "planStatus" = $2, "updatedAt" = now() WHERE id = $3',
-          [plan, körper.status ?? null, sub],
-        );
-        if (ergebnis.rowCount === 0) {
-          res.writeHead(404, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ error: 'unknown_user' }));
-          return;
-        }
-        console.log(
-          '[saganta-auth] Tarif gesetzt',
-          JSON.stringify({ sub, plan, status: körper.status ?? null }),
-        );
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, sub, plan }));
-      })
-      .catch((err: unknown) => {
-        console.error('[saganta-auth] Tarif setzen fehlgeschlagen', err);
         if (!res.headersSent) {
           res.writeHead(500, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ error: 'internal' }));

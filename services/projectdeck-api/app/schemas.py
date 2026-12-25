@@ -129,6 +129,8 @@ class ProjectPatch(Eingang):
     minimum_weekly_minutes: int | None = Field(None, ge=0)
     maximum_weekly_minutes: int | None = Field(None, ge=0)
     next_action: str | None = None
+    #: Kennung der Aufgabe, die als naechste gilt; ``null`` hebt die Wahl auf.
+    naechste_aufgabe_id: str | None = Field(None, pattern=r"^[0-9a-f-]{8,36}$")
     deadline_date: date_type | None = None
     deadline_type: str | None = None
     deadline_confidence: float | None = Field(None, ge=0, le=1)
@@ -167,6 +169,7 @@ class ProjectOut(BaseModel):
     minimum_weekly_minutes: int | None
     maximum_weekly_minutes: int | None
     next_action: str | None
+    naechste_aufgabe_id: str | None = None
     deadline_date: date_type | None
     deadline_type: str | None
     deadline_confidence: float | None
@@ -205,6 +208,9 @@ class ProjectOut(BaseModel):
     #: In den letzten sieben Tagen erledigt: lebt das Projekt oder liegt es?
     done_7d: int = 0
     naechste_aufgabe: str | None = None
+    #: Ob ``naechste_aufgabe`` die von Hand gewaehlte ist (``naechste_aufgabe_id``).
+    #: ``False`` bei einer gesetzten Wahl heisst: sie ist erledigt oder wartet.
+    naechste_gewaehlt: bool = False
     eltern_ids: list[int] = []
     kinder_ids: list[int] = []
 

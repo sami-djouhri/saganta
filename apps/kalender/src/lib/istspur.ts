@@ -102,6 +102,22 @@ export function istJeTag(bloecke: IstBlock[], tage: string[]): Map<string, IstSt
   return aus;
 }
 
+export const IST_FRUEH = 5 * 60;
+
+export function istFenster(startMin: number, endMin: number, streifen: Iterable<IstStreifen>): { startMin: number; endMin: number } {
+  for (const st of streifen) {
+    if (st.bis > IST_FRUEH) startMin = Math.min(startMin, Math.max(IST_FRUEH, Math.floor(st.von / 60) * 60));
+    endMin = Math.max(endMin, Math.ceil(st.bis / 60) * 60);
+  }
+  return { startMin, endMin };
+}
+
+/** Sichtbarer Teil eines Streifens ab `startMin`; liegt er ganz davor, eine Marke am oberen Rand. */
+export function istSicht(st: IstStreifen, startMin: number): { von: number; bis: number; davor: boolean } {
+  if (st.bis <= startMin) return { von: startMin, bis: startMin, davor: true };
+  return { von: Math.max(st.von, startMin), bis: st.bis, davor: false };
+}
+
 /** Farbe der Spur: Ziel grün, Spielen blau, Handy gelb, sonst gedämpft. */
 export function istFarbe(s: IstStreifen): string {
   if (s.ziel || s.art === 'lernen') return 'var(--color-erfolg)';
