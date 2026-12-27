@@ -1,0 +1,11 @@
+# Gilt für den benannten Bau-Kontext `geteilt` (infra/docker-compose.yml,
+# additional_contexts). Die .dockerignore im Repo-Stamm greift hier nicht.
+#
+# build/ und *.egg-info entstehen bei jedem lokalen `pip install` und sind
+# gitignored. Liegen sie im Kontext, kopiert setuptools beim Bau im Image
+# build/lib mit: ein im Repo gelöschtes Modul (am 25.12. tarife.py) stand so
+# weiter in jedem neu gebauten Dienst.
+build
+*.egg-info
+.ruff_cache
+**/__pycache__

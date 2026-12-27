@@ -1,0 +1,47 @@
+{
+  "9101": {
+    "GET /api/products": {"items": [
+      {"id": 1, "name": "Vollmilch", "bereich": "lebensmittel", "default_unit": "ml", "category": "Milchprodukte", "typical_pack_sizes": [1000], "shelf_life_days_default": 10, "synonyms": []},
+      {"id": 2, "name": "Haferflocken", "bereich": "lebensmittel", "default_unit": "g", "category": "Getreide", "typical_pack_sizes": [500], "shelf_life_days_default": 300, "synonyms": []},
+      {"id": 3, "name": "Spülmittel", "bereich": "haushalt", "default_unit": "piece", "category": null, "typical_pack_sizes": [], "shelf_life_days_default": null, "synonyms": []},
+      {"id": 4, "name": "Butter", "bereich": "lebensmittel", "default_unit": "g", "category": "Milchprodukte", "typical_pack_sizes": [250], "shelf_life_days_default": 30, "synonyms": []},
+      {"id": 5, "name": "Rinderhack", "bereich": "lebensmittel", "default_unit": "g", "category": "Fleisch", "typical_pack_sizes": [500], "shelf_life_days_default": 3, "synonyms": []},
+      {"id": 6, "name": "Kaffeebohnen", "bereich": "lebensmittel", "default_unit": "g", "category": "Getränke", "typical_pack_sizes": [1000], "shelf_life_days_default": 365, "synonyms": []},
+      {"id": 7, "name": "Passierte Tomaten", "bereich": "lebensmittel", "default_unit": "g", "category": "Konserven", "typical_pack_sizes": [500], "shelf_life_days_default": 500, "synonyms": []}
+    ], "total": 7, "offset": 0, "limit": 200},
+    "GET /api/shopping-list": [
+      {"product_id": 1, "product_name": "Vollmilch", "suggested_quantity": 2000, "unit": "ml", "reason": "low_stock", "current_stock": 0},
+      {"product_id": 2, "product_name": "Haferflocken", "suggested_quantity": 500, "unit": "g", "reason": "weekly_average", "current_stock": 100},
+      {"product_id": 3, "product_name": "Spülmittel", "suggested_quantity": 1, "unit": "piece", "reason": "low_stock", "current_stock": 0},
+      {"product_id": 4, "product_name": "Butter", "suggested_quantity": 250, "unit": "g", "reason": "expired", "current_stock": 0},
+      {"product_id": 6, "product_name": "Kaffeebohnen", "suggested_quantity": 1000, "unit": "g", "reason": "low_stock", "current_stock": 120}
+    ],
+    "GET /api/preise": [
+      {"product_id": 1, "unit": "ml", "preis_je_einheit": 0.00109, "letzter_preis": 1.09, "letzte_menge": 1000, "je_kette": [
+        {"kette": "lidl", "unit": "ml", "preis_je_einheit": 0.00099, "letzter_preis": 0.99, "letzte_menge": 1000, "am": "2026-11-10"},
+        {"kette": "kaufland", "unit": "ml", "preis_je_einheit": 0.00109, "letzter_preis": 1.09, "letzte_menge": 1000, "am": "2026-11-03"}]},
+      {"product_id": 2, "unit": "g", "preis_je_einheit": 0.00158, "letzter_preis": 0.79, "letzte_menge": 500, "je_kette": [
+        {"kette": "kaufland", "unit": "g", "preis_je_einheit": 0.00158, "letzter_preis": 0.79, "letzte_menge": 500, "am": "2026-11-08"}]},
+      {"product_id": 3, "unit": "piece", "preis_je_einheit": 1.45, "letzter_preis": 1.45, "letzte_menge": 1, "je_kette": [
+        {"kette": "lidl", "unit": "piece", "preis_je_einheit": 1.45, "letzter_preis": 1.45, "letzte_menge": 1, "am": "2026-10-28"}]},
+      {"product_id": 4, "unit": "g", "preis_je_einheit": 0.00876, "letzter_preis": 2.19, "letzte_menge": 250, "je_kette": [
+        {"kette": "kaufland", "unit": "g", "preis_je_einheit": 0.00876, "letzter_preis": 2.19, "letzte_menge": 250, "am": "2026-11-12"}]},
+      {"product_id": 5, "unit": "g", "preis_je_einheit": 0.00998, "letzter_preis": 4.99, "letzte_menge": 500, "je_kette": [
+        {"kette": "lidl", "unit": "g", "preis_je_einheit": 0.00998, "letzter_preis": 4.99, "letzte_menge": 500, "am": "2026-11-09"}]},
+      {"product_id": 6, "unit": "g", "preis_je_einheit": 0.01299, "letzter_preis": 12.99, "letzte_menge": 1000, "je_kette": [
+        {"kette": "kaufland", "unit": "g", "preis_je_einheit": 0.01299, "letzter_preis": 12.99, "letzte_menge": 1000, "am": "2026-11-01"}]},
+      {"product_id": 7, "unit": "g", "preis_je_einheit": 0.00098, "letzter_preis": 0.49, "letzte_menge": 500, "je_kette": [
+        {"kette": "lidl", "unit": "g", "preis_je_einheit": 0.00098, "letzter_preis": 0.49, "letzte_menge": 500, "am": "2026-11-09"}]}
+    ]
+  },
+  "9102": {
+    "GET /api/einkauf/fehlend": {"tage": 7, "nur_gewaehlt": true, "zutaten": [
+      {"zutat_id": 11, "name": "Rinderhack", "menge": 500, "einheit": "g", "lager_product_id": 5, "gerichte": ["Chili con Carne"]},
+      {"zutat_id": 12, "name": "Passierte Tomaten", "menge": 500, "einheit": "g", "lager_product_id": 7, "gerichte": ["Chili con Carne"]},
+      {"zutat_id": 13, "name": "Koriander", "menge": 20, "einheit": "g", "lager_product_id": null, "gerichte": ["Chili con Carne"]}
+    ]}
+  },
+  "9103": {
+    "GET /api/budgets/verfuegbar": {"kategorie": "Lebensmittel", "rest": 142.6, "ueberzogen": false}
+  }
+}

@@ -1,0 +1,206 @@
+<script lang="ts">
+  import { Icon, LeerZustand } from '@saganta/ui';
+  import ProjektMarke from './ProjektMarke.svelte';
+  import type { KalenderEvent } from '$lib/kalender-bff';
+  import {
+    type CalMeta,
+    dayKeyOf,
+    dayLabel,
+    dayTypeKeyOf,
+    DAYTYPE_LABEL,
+    eventColor,
+    isPast,
+    istAufgabe,
+    localYmd,
+  } from '$lib/cal';
+  import { agendaTage, agendaZeit, jetztIndex } from '$lib/agenda';
+
+  interface Props {
+    items: KalenderEvent[];
+    selectedCalendar: string;
+    calMeta: Map<string, CalMeta>;
+    nowMs: number | null;
+    onEdit: (ev: KalenderEvent) => void;
+    /** Erster und letzter Tag des Fensters; Mehrtaegiges steht an jedem Tag darin. */
+    von: string;
+    bis: string;
+    onLoeschen: (ev: KalenderEvent, modus: 'serie' | 'vorkommen' | 'ab_hier') => void;
+    /** Projektnamen je Slug fuer die Marke am Termin. */
+    projektNamen?: Record<string, string>;
+  }
+  let { items, selectedCalendar, calMeta, nowMs, onEdit, von, bis, onLoeschen, projektNamen = {} }: Props = $props();
+
+  const grouped = $derived(
+    agendaTage(
+      items.filter(
+        (ev) =>
+          !dayTypeKeyOf(ev) && // Tagestyp-Kontext gehört nicht in die Terminliste
+          (!selectedCalendar || ev.calendar_id === selectedCalendar),
+      ),
+      von,
+      bis,
+    ),
+  );
+  const heute = $derived(nowMs === null ? null : localYmd(new Date(nowMs)));
+  // Tagestyp je Kalendertag (aus Kontext-Events) → Badge in der Tages-Überschrift.
+  const dayTypeByDay = $derived.by(() => {
+    const map = new Map<string, string>();
+    for (const ev of items) {
+      const key = dayTypeKeyOf(ev);
+      if (!key) continue;
+      const k = dayKeyOf(ev);
+      if (k && !map.has(k)) map.set(k, DAYTYPE_LABEL[key] ?? key);
+    }
+    return map;
+  });
+
+  /** Generierte Kalender bleiben tabu: Tagestypen und Geburtstage werden erzeugt. */
+  function istVerwaltet(ev: KalenderEvent): boolean {
+    const cid = ev.calendar_id ?? '';
+    return /^daytype-/.test(cid) || /^system-geburtstage/.test(cid) || istAufgabe(ev);
+  }
+
+  /**
+   * Löschen ist auch bei Serien-Instanzen erlaubt, seit es dafür die feinen
+   * Wege gibt.
+   *
+   * Vorher waren bei einem Serientermin **alle** Knöpfe ausgeblendet: in der
+   * Weboberfläche liess sich ein einzelner wiederkehrender Termin weder ändern
+   * noch absagen. Das war richtig, solange der einzige verfügbare Weg „ganze
+   * Reihe löschen" hiess, seit den zwei BFF-Routen (EXDATE/UNTIL) ist es nur
+   * noch eine unnötige Sackgasse.
+   */
+  function istLoeschbar(ev: KalenderEvent): boolean {
+    return !istVerwaltet(ev);
+  }
+
+  function istSerie(ev: KalenderEvent): boolean {
+    return Boolean(ev.is_recurring_instance || ev.recurrence_rule);
+  }
+
+</script>
+
+{#if grouped.length === 0}
+  <LeerZustand icon="calendar" text={selectedCalendar ? 'Keine Termine in diesem Kalender.' : 'Keine Termine in diesem Zeitraum.'} />
+{:else}
+  <ol class="space-y-5">
+    {#each grouped as [day, eintraege] (day)}
+      {@const linie = day === heute && nowMs !== null ? jetztIndex(eintraege, nowMs) : null}
+      <li class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+        <h3 class="flex items-start gap-2 pt-1 font-mono text-sm uppercase tracking-wider text-muted sm:flex-col sm:gap-1">
+          <span class="text-text">{dayLabel(day, nowMs)}</span>
+          {#if dayTypeByDay.get(day)}
+            <span class="w-fit rounded-full border border-border px-2 py-0.5 text-xs normal-case tracking-normal text-muted">
+              {dayTypeByDay.get(day)}
+            </span>
+          {/if}
+        </h3>
+        <ul class="space-y-1.5">
+          {#each eintraege as eintrag, i (eintrag.ev.id)}
+            {@const ev = eintrag.ev}
+            {@const color = eventColor(ev, calMeta)}
+            {@const [zeitOben, zeitUnten] = agendaZeit(eintrag)}
+            {#if linie === i}
+              <li class="flex items-center gap-2 px-1 text-xs text-fehler" aria-label="Jetzt">
+                <span class="h-2 w-2 rounded-full bg-fehler"></span><span class="h-px flex-1 bg-fehler/70"></span>jetzt
+              </li>
+            {/if}
+            <li
+              class="group flex items-start gap-2 rounded-lg border border-border bg-surface-2/60 transition-colors hover:border-border-stark {isPast(
+                ev,
+                nowMs,
+              )
+                ? 'opacity-50'
+                : ''}"
+            >
+              <!-- Die ganze Zeile oeffnet die Terminkarte, wie in Woche und Monat.
+                   Vorher ging das nur ueber einen Stift, der erst beim Ueberfahren
+                   erschien: am Handy gab es aus der Agenda keinen Weg zum Termin. -->
+              <button
+                type="button"
+                onclick={() => onEdit(ev)}
+                class="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-3 py-2.5 text-left"
+              >
+                <span class="w-[4.75rem] shrink-0 whitespace-nowrap font-mono leading-tight">
+                  <span class="block text-xs text-text">{zeitOben}</span>
+                  {#if zeitUnten}<span class="block text-[0.7rem] text-muted">{zeitUnten}</span>{/if}
+                </span>
+                <span class="mt-1 h-2 w-2 shrink-0 rounded-full" style="background-color:{color}"></span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-1.5 font-medium">
+                    <span class="line-clamp-2 break-words">{ev.title}</span>
+                    {#if istSerie(ev)}<span class="shrink-0 text-muted" title="Wiederkehrend"><Icon name="refresh-cw" size={12} /></span>{/if}
+                  </span>
+                  {#if ev.location}
+                    <span class="flex items-center gap-1 truncate text-xs text-muted"><Icon name="map" size={12} class="shrink-0" /><span class="truncate">{ev.location}</span></span>
+                  {/if}
+                  {#if ev.projekt}
+                    <!-- Ohne Link: ein Link im Knopf ist ungueltig, zum Projekt geht es ueber die Karte. -->
+                    <span class="mt-1 block"><ProjektMarke slug={ev.projekt} name={projektNamen[ev.projekt]} /></span>
+                  {/if}
+                </span>
+              </button>
+              {#if istLoeschbar(ev)}
+                <!-- Nur mit Zeiger: am Handy laege ein unsichtbarer Loeschknopf unter
+                     dem Finger. Dort loescht man in der Terminkarte. -->
+                <div class="hidden shrink-0 items-center gap-2 self-center pr-3 text-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:hover)]:flex">
+                  {#if istLoeschbar(ev) && !istSerie(ev)}
+                    <button
+                        type="button"
+                        onclick={() => onLoeschen(ev, 'serie')}
+                        class="text-muted hover:text-kupfer"
+                        title="Löschen (rückgängig machbar)"
+                        aria-label="Termin löschen"><Icon name="x" size={16} /></button
+                      >
+                  {:else if istLoeschbar(ev)}
+                    <!-- Serie: nie stillschweigend die ganze Reihe. Die Auswahl
+                         steht als kleines Aufklappmenü direkt am Termin, damit
+                         der Unterschied beim Klicken sichtbar ist und nicht erst
+                         hinterher auffällt. -->
+                    <details class="relative">
+                      <summary
+                        class="cursor-pointer list-none text-muted hover:text-kupfer"
+                        title="Serientermin absagen"
+                        aria-label="Serientermin absagen"><Icon name="x" size={16} /></summary
+                      >
+                      <div
+                        class="absolute right-0 z-20 mt-1 w-56 space-y-1 rounded-lg border border-border bg-surface-2 p-1.5 shadow-lg"
+                      >
+                        <p class="px-2 pb-1 pt-0.5 text-xs text-muted">
+                          Wiederkehrend, was soll entfallen?
+                        </p>
+                          <button
+                            type="button"
+                            onclick={() => onLoeschen(ev, 'vorkommen')}
+                            class="w-full rounded px-2 py-1 text-left text-xs hover:bg-surface"
+                            >Nur dieser Termin</button
+                          >
+                          <button
+                            type="button"
+                            onclick={() => onLoeschen(ev, 'ab_hier')}
+                            class="w-full rounded px-2 py-1 text-left text-xs hover:bg-surface"
+                            >Dieser und alle folgenden</button
+                          >
+                          <button
+                            type="button"
+                            onclick={() => onLoeschen(ev, 'serie')}
+                            class="w-full rounded px-2 py-1 text-left text-xs text-kupfer hover:bg-surface"
+                            >Ganze Serie löschen</button
+                          >
+                      </div>
+                    </details>
+                  {/if}
+                </div>
+              {/if}
+            </li>
+          {/each}
+          {#if linie !== null && linie === eintraege.length}
+            <li class="flex items-center gap-2 px-1 text-xs text-fehler" aria-label="Jetzt">
+              <span class="h-2 w-2 rounded-full bg-fehler"></span><span class="h-px flex-1 bg-fehler/70"></span>jetzt
+            </li>
+          {/if}
+        </ul>
+      </li>
+    {/each}
+  </ol>
+{/if}

@@ -1,0 +1,40 @@
+{
+ "_hinweis": "Pruefvektoren fuer das Sichtmodell der Notizen (README.md daneben). Web, App und Dienst muessen sie oeffnen koennen. Zufall bzw. erfunden.",
+ "tagebuch": {
+  "passphrase": "korrekt pferd batterie heftklammer",
+  "pakete": {
+   "kdf": "PBKDF2-SHA256",
+   "kdf_iterationen": 1000,
+   "salz_passphrase": "gi3bGvaalRH34y1vK4Cemw==",
+   "wrap_passphrase": "7NkgHj+DVXyRQpxjAKt6ZZHjHnPlTkP1y3a4FnoHFOWbqKCIgN9OEjB+ihGUnLV6",
+   "wrap_passphrase_iv": "SGCKFu+FhpNx/2Ym"
+  },
+  "dek": "ifIIR9nnBuBsSqLMVxCSje6j9X8jSyqzEEI0LFYEyOE="
+ },
+ "notizen": {
+  "nk_wrap": "vFoqat2FzuAyY/QHciDR8pOjZQxi/ar6gZ3KR2K03TQ6Uf3l7RFXv8VvBIDIn9Ur",
+  "nk_iv": "cD7lLzI8DFgeSciL",
+  "einwurf_pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPGMGuwEp2eSI1JfeE2Dyw6WS7fqwvliFqVS7DnAILBLfjXmvDqWb3q/YPE+wZuUeiV3U3JTRCKaxl0Hf5zQamw==",
+  "einwurf_priv": "h2R0wVbrhu0YZirjBHJuDllsXWIGeuKKv8uhnHYtxr/SRonl8onMmSEVpInu6gZVQAmUUVKqGzasGP7qPHcl6F/fMo9Nnz2p+0FLxBTLMlSRaYRCqgVmrhkhCbv07MO030eg0PyWR+6axwwVgQ7z8Xk4s1nH5c8DBum0F6dJoqPMT1f/aZZRr9iFwn7rOMi4uD1MZKMsba1fsg==",
+  "einwurf_priv_iv": "ZXJObvMVOGGvDB8j"
+ },
+ "nk": "uFokdKcu+1N7CqejN6R8uUHJso/TNzI+yNn9Kpn8Da0=",
+ "einwurf_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgm+WSLr0Kt4tAeoJ48c6KZZjuVUfoRnCT7Dot7Qnywa6hRANCAAQ8Ywa7ASnZ5IjUl94TYPLDpZLt+rC+WIWpVLsOcAgsEt+Nea8OpZver9g8T7Bm5R6JXdTclNEIprGXQd/nNBqb",
+ "klartext": {
+  "titel": "Prüfnotiz ÄÖÜ ß",
+  "inhalt": "Zeile 1\n[[Andere Notiz]] und `code`\n- [ ] offen",
+  "tags": [
+   "haus",
+   "test"
+  ]
+ },
+ "chiffre_nk": "{\"v\":1,\"art\":\"nk\",\"iv\":\"Q2cwydPmpZKpXlDR\",\"c\":\"O4ztEA+TcUYqT19H/eNzxurypsOPmw1fsk/h9wEzPNrX2OgD19Awa8qCgIiOcb9d1vSN64I/g5uPviBkkepF/6xCpjbhTMfaJmD8096td4dV2BzDVVjKdEUO+efqBoSq6oR2MmVmJ6aFECNhXhElDSuJYDWqKHQvJ3naf+vf9a5I1o6X\"}",
+ "chiffre_einwurf": "{\"v\":1,\"art\":\"einwurf\",\"epk\":\"BOBPTB3W7pa9oybMaPxHiTj2wf9KrmycGoo+kfZIgnbLh8meGjpmHl9BrvYa5xwFtUK1I81NFs4Kzt4lC3ykzl0=\",\"iv\":\"m729PpgVSWqRlxwJ\",\"c\":\"X648LVjJgyCapOGmMliV0jrMFsxN4fNgsg/pknd8cP8gMTyqr2bsKfXc5uLECEUYdayDNGwaL4mtSQZsq8a6TBiURAYBfGH9SCmtYo8GkK8yzkxkqbbyGhxeiitkpUu5lYgYqdWz0pEnMv9107SDMQ6bfT3paw9X7pkOtkNAuNfCZMAe\"}",
+ "datei_klar": "iVBORw0KGgpQcnVlZmJpbGQ=",
+ "datei_chiffrat": "rDse51vcRvJpyyi2AQPdobXCw1w5qCVPvxmjPXQKZ1reacwoOH2vNYtAMQqT",
+ "meta_klar": {
+  "dateiname": "bild.png",
+  "mime": "image/png"
+ },
+ "meta_chiffre": "{\"v\":1,\"art\":\"nk\",\"iv\":\"4uRNzgI51blyY3Q4\",\"c\":\"kFFctlxwYysWQc/KoL8mLPmiHaLBuf83PxsmLXpqDg//OvV1/Kqdq0x0xzTCddOiAmklYpFoPpCRW4A=\"}"
+}

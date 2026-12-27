@@ -1,0 +1,10 @@
+[Unit]
+Description=Anleitungen nachts in die Notizen spiegeln
+
+[Timer]
+OnCalendar=*-*-* 05:10
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
