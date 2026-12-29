@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ENERGIE, istLeer, zeilen, type Rueckblick } from '$lib/rueckblick';
+  import { ENERGIE, istLeer, zeilen, type Rueckblick } from '#lib/rueckblick.ts';
 
   interface Props {
     tag: string;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, LeerZustand } from '@saganta/ui';
-  import { RISK_COLORS, DEADLINE_TYPE, fmtMinutes } from '$lib/meta';
+  import { RISK_COLORS, DEADLINE_TYPE, fmtMinutes } from '#lib/meta.ts';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>

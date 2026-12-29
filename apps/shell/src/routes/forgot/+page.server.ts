@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { requestPasswordReset } from '@saganta/auth';
-import { getAuthConfig } from '$lib/server/auth';
-import { captchaOk, captchaEnabled } from '$lib/server/captcha';
+import { getAuthConfig } from '#lib/server/auth.ts';
+import { captchaOk, captchaEnabled } from '#lib/server/captcha.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {

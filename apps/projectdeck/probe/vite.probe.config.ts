@@ -18,9 +18,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@saganta/ui': hier('./ui-schlank.ts'),
-      $lib: hier('../src/lib'),
+      '#lib': hier('../src/lib'),
       '$app/forms': hier('./app-attrappe.ts'),
-      '$app/stores': hier('./app-attrappe.ts'),
+      '$app/state': hier('./app-attrappe.ts'),
       '$app/navigation': hier('./app-attrappe.ts'),
     },
   },

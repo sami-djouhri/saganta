@@ -4,8 +4,10 @@ import {
   notizOeffnen,
   notizSchluesselOeffnen,
   notizTresorAnlegen,
+  passphraseNeuVerpacken,
   sichererKontext,
   tagebuchOeffnen,
+  wurzelErzeugen,
   type NotizKlartext,
   type NotizPakete,
   type Schluessel,
@@ -164,6 +166,49 @@ class Tresor {
     this.zustand = 'offen';
     this.kanal?.postMessage('offen');
     return ergebnis;
+  }
+
+  /**
+   * Die Passphrase wechseln: im Gerät neu verpacken, dann an die Wurzel.
+   *
+   * Gilt für alles, was an der einen Passphrase hängt (Notizen, Kontakte).
+   * Die Pakete werden vorher frisch geholt, damit ein Wechsel auf einem
+   * anderen Gerät nicht mit einem veralteten Stand überschrieben wird.
+   */
+  async passphraseWechseln(geheimnis: string, mitNotfallzettel: boolean, neu: string): Promise<void> {
+    const frisch = await fetch('/tresor', { headers: { Accept: 'application/json' } }).catch(() => null);
+    const p = frisch?.ok ? ((await frisch.json()) as TresorAntwort) : null;
+    if (!p?.tagebuch || p.tagebuch_status !== 'ok') throw new Error('Der Schlüsseldienst antwortet gerade nicht.');
+    const paket = await passphraseNeuVerpacken(p.tagebuch, geheimnis, mitNotfallzettel, neu);
+    const r = await fetch('/tresor/passphrase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(paket),
+    });
+    if (r.status === 503) throw new Error('Der Schlüsseldienst antwortet nicht. Die Passphrase ist unverändert.');
+    if (!r.ok) throw new Error(`Wechsel fehlgeschlagen (${r.status}). Die Passphrase ist unverändert.`);
+    const antwort = (await r.json()) as { tagebuch: TagebuchPakete };
+    this.pakete = { ...p, tagebuch: antwort.tagebuch ?? { ...p.tagebuch, ...paket } };
+  }
+
+  async wurzelAnlegen(passphrase: string): Promise<string> {
+    const { pakete, notfallzettel } = await wurzelErzeugen(passphrase);
+    const r = await fetch('/tresor/wurzel', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(pakete),
+    });
+    if (r.status === 409) {
+      // Ein anderes Gerät war schneller: dessen Wurzel gilt, nichts überschrieben.
+      this.pakete = null;
+      await this.paketeLaden();
+      throw new Error('Für dieses Konto gibt es schon einen Tresor. Mit dessen Passphrase entsperren.');
+    }
+    if (r.status === 503) throw new Error('Der Schlüsseldienst antwortet nicht. Es wurde nichts angelegt.');
+    if (!r.ok) throw new Error(`Anlegen fehlgeschlagen (${r.status}). Es wurde nichts angelegt.`);
+    this.pakete = { tagebuch_status: 'ok', tagebuch: pakete, notizen: this.pakete?.notizen ?? null };
+    this.zustand = this.eingerichtet ? 'gesperrt' : 'ohne-tresor';
+    return notfallzettel;
   }
 
   async sperren(): Promise<void> {

@@ -3,14 +3,19 @@
  * Terminsuche, zum kalender-bff. Beide mit einem 60-s-Token im Namen des
  * angemeldeten Nutzers.
  */
-import { env } from '$env/dynamic/private';
+import {
+  KALENDER_BFF_BASE_URL,
+  KONTAKTE_API_BASE_URL,
+  PROJECTDECK_API_BASE_URL,
+  SAGANTA_BACKEND_SECRET,
+} from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
-import type { Fundtermin } from '$lib/typen';
+import type { Fundtermin } from '#lib/typen.ts';
 
 export const KONTAKTE_API_AUDIENCE = 'kontakte-api';
 
 function geheimnis(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) {
     throw new Error('SAGANTA_BACKEND_SECRET ist nicht gesetzt, das Backend-Token kann nicht signiert werden.');
   }
@@ -28,8 +33,8 @@ export interface Ctx {
 
 /** `null`, solange kein Nutzer oder keine Adresse. */
 export function dienstCtx(locals: App.Locals): Ctx | null {
-  if (!locals.user || !env.KONTAKTE_API_BASE_URL) return null;
-  return { base: env.KONTAKTE_API_BASE_URL, token: token(locals.user, KONTAKTE_API_AUDIENCE) };
+  if (!locals.user || !KONTAKTE_API_BASE_URL) return null;
+  return { base: KONTAKTE_API_BASE_URL, token: token(locals.user, KONTAKTE_API_AUDIENCE) };
 }
 
 export class DienstFehler extends Error {
@@ -81,7 +86,7 @@ export async function termineSuchen(
   suche: string,
   fetcher: typeof fetch,
 ): Promise<Fundtermin[]> {
-  const basis = env.KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
+  const basis = KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
   const heute = new Date();
   const von = new Date(heute.getTime() - 60 * 86_400_000).toISOString().slice(0, 10);
   const bis = new Date(heute.getTime() + 180 * 86_400_000).toISOString().slice(0, 10);
@@ -125,7 +130,7 @@ export async function projekteDesKontakts(
   kontaktId: string,
   fetcher: typeof fetch,
 ): Promise<{ liste: ProjektVerweis[]; stumm: boolean }> {
-  const basis = env.PROJECTDECK_API_BASE_URL;
+  const basis = PROJECTDECK_API_BASE_URL;
   if (!basis) return { liste: [], stumm: true };
   try {
     const res = await fetcher(

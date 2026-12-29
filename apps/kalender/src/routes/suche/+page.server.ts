@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { redirect } from '@sveltejs/kit';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
 import type { PageServerLoad } from './$types';
 
 export interface Treffer {
@@ -12,12 +12,12 @@ export interface Treffer {
 }
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) redirect(303, '/');
+  if (!locals.user || !KALENDER_BFF_BASE_URL) redirect(303, '/');
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
   if (!q) return { q, treffer: [] as Treffer[], fehler: null };
   try {
     const antwort = await kalenderBffFetch<{ results?: Treffer[] }>(
-      env.KALENDER_BFF_BASE_URL,
+      KALENDER_BFF_BASE_URL,
       `/api/search?q=${encodeURIComponent(q)}&limit=25`,
       kalenderBffToken(locals.user, backendSecret()),
       fetch,

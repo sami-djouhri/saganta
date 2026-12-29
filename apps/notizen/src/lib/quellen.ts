@@ -15,7 +15,7 @@
  * Liste liefern, und leer sieht aus wie „nichts gefunden".
  */
 
-import { env } from '$env/dynamic/private';
+import { ALLOWED_SUBS, AUFGABEN_API_BASE_URL, BRIEFE_ALLOWED_SUBS, BRIEFKASTEN_BASE_URL, BRIEFKASTEN_INTERNAL_TOKEN, KALENDER_BFF_BASE_URL, KONTAKTE_API_BASE_URL, PROJECTDECK_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 import { projektBaum } from '@saganta/ui';
 import type { Fundstueck, VerknuepfungsTyp } from './types';
@@ -26,7 +26,7 @@ import type { Fundstueck, VerknuepfungsTyp } from './types';
 const MAX_TREFFER = 12;
 
 function token(user: SagantaUser, audience: string): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) throw new Error('SAGANTA_BACKEND_SECRET fehlt');
   return issueBackendToken({ user, secret, audience, ttlSeconds: 60 });
 }
@@ -79,7 +79,7 @@ async function termine(
   suche: string,
   fetcher: typeof fetch,
 ): Promise<Fundstueck[]> {
-  const basis = env.KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
+  const basis = KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
   const kopf = { Authorization: `Bearer ${token(user, 'kalender-bff')}` };
   // Ein Fenster um heute herum: Notizen hängen fast immer an etwas, das
   // ansteht oder gerade war. 120 Tage nach vorn, 60 zurück.
@@ -110,7 +110,7 @@ async function kalenderListe(
   typ: VerknuepfungsTyp,
   zusatzFelder: string[],
 ): Promise<Fundstueck[]> {
-  const basis = env.KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
+  const basis = KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000';
   const kopf = { Authorization: `Bearer ${token(user, 'kalender-bff')}` };
   const daten = await holen(`${basis}${pfad}`, kopf, fetcher);
   return alsListe(daten)
@@ -129,7 +129,7 @@ async function offeneAufgaben(
   suche: string,
   fetcher: typeof fetch,
 ): Promise<Fundstueck[]> {
-  const basis = (env.AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
+  const basis = (AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
   if (!basis) throw new Error('AUFGABEN_API_BASE_URL fehlt');
   const kopf = { Authorization: `Bearer ${token(user, 'aufgaben-api')}` };
   const daten = await holen(`${basis}/api/aufgaben`, kopf, fetcher);
@@ -149,7 +149,7 @@ async function projekte(
   suche: string,
   fetcher: typeof fetch,
 ): Promise<Fundstueck[]> {
-  const basis = env.PROJECTDECK_API_BASE_URL ?? 'http://saganta-projectdeck-api:8000';
+  const basis = PROJECTDECK_API_BASE_URL ?? 'http://saganta-projectdeck-api:8000';
   const kopf = { Authorization: `Bearer ${token(user, 'projectdeck-api')}` };
   const daten = await holen(`${basis}/api/projects`, kopf, fetcher);
   const roh = alsListe(daten);
@@ -195,7 +195,7 @@ async function kontakte(
   suche: string,
   fetcher: typeof fetch,
 ): Promise<Fundstueck[]> {
-  const basis = env.KONTAKTE_API_BASE_URL ?? 'http://saganta-kontakte-api:8000';
+  const basis = KONTAKTE_API_BASE_URL ?? 'http://saganta-kontakte-api:8000';
   const kopf = { Authorization: `Bearer ${token(user, 'kontakte-api')}` };
   const daten = (await holen(`${basis}/api/kontakte`, kopf, fetcher)) as { kontakte?: unknown };
   return alsListe(daten?.kontakte ?? [])
@@ -210,8 +210,8 @@ async function kontakte(
 }
 
 async function briefe(suche: string, fetcher: typeof fetch): Promise<Fundstueck[]> {
-  const basis = env.BRIEFKASTEN_BASE_URL;
-  const geheim = env.BRIEFKASTEN_INTERNAL_TOKEN;
+  const basis = BRIEFKASTEN_BASE_URL;
+  const geheim = BRIEFKASTEN_INTERNAL_TOKEN;
   if (!basis || !geheim) return [];
   const daten = await holen(
     `${basis.replace(/\/$/, '')}/api/internal/letters?limit=200`,
@@ -232,7 +232,7 @@ async function briefe(suche: string, fetcher: typeof fetch): Promise<Fundstueck[
 }
 
 function darfBriefeSehen(user: SagantaUser): boolean {
-  const erlaubt = (env.BRIEFE_ALLOWED_SUBS ?? env.ALLOWED_SUBS ?? '')
+  const erlaubt = (BRIEFE_ALLOWED_SUBS ?? ALLOWED_SUBS ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ZeitStatistik from '$lib/ZeitStatistik.svelte';
+  import ZeitStatistik from '#lib/ZeitStatistik.svelte';
   import type { PageData } from './$types';
 
   interface Props {

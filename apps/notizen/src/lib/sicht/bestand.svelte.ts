@@ -5,8 +5,8 @@
  * der Notiz-Wahl liefert, umfasst deshalb nur offene Notizen. Diese Datei
  * ergänzt die privaten aus dem entschlüsselten Bestand (`/bestand`).
  */
-import { verweisSchluessel } from '$lib/markdown';
-import type { NotizKurz } from '$lib/types';
+import { verweisSchluessel } from '#lib/markdown.ts';
+import type { NotizKurz } from '#lib/types.ts';
 import { textVerweise } from './anzeige';
 import type { NotizKlartext } from './krypto';
 import { tresor } from './tresor.svelte';

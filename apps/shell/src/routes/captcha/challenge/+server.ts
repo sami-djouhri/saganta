@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { createChallenge, captchaEnabled } from '$lib/server/captcha';
+import { createChallenge, captchaEnabled } from '#lib/server/captcha.ts';
 import type { RequestHandler } from './$types';
 
 /** Same-origin PoW-Challenge für das <captcha-guard>-Widget. Lokal signiert

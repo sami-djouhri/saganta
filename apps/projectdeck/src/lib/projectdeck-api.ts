@@ -1,10 +1,10 @@
-import { env } from '$env/dynamic/private';
+import { PROJECTDECK_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 
 export const PROJECTDECK_API_AUDIENCE = 'projectdeck-api';
 
 export function backendSecret(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) throw new Error('SAGANTA_BACKEND_SECRET ist nicht gesetzt: Backend-Token kann nicht signiert werden.');
   return secret;
 }
@@ -19,7 +19,7 @@ export function apiToken(user: SagantaUser, secret: string): string {
 }
 
 export function apiBase(): string {
-  return env.PROJECTDECK_API_BASE_URL ?? 'http://saganta-projectdeck-api:8000';
+  return PROJECTDECK_API_BASE_URL ?? 'http://saganta-projectdeck-api:8000';
 }
 
 export async function api<T>(

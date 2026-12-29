@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon } from '@saganta/ui';
-  import { artefaktPlattformen, platforms, type Platform } from '$lib/catalog';
+  import { artefaktPlattformen, platforms, type Platform } from '#lib/catalog.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -59,9 +59,9 @@
               <h2 class="font-display text-xl">{app.name}</h2>
               <p class="mt-1 text-sm leading-relaxed text-muted">{app.description}</p>
               {#each artefaktPlattformen as pf (pf)}
-                {@const rel = release(pf, app.release)}
+                {const rel = $derived(release(pf, app.release))}
                 {#if rel}
-                  {@const label = platforms.find((p) => p.id === pf)?.label ?? pf}
+                  {const label = $derived(platforms.find((p) => p.id === pf)?.label ?? pf)}
                   <p class="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted/80">
                     <span class="font-mono text-akzent/80">{label} {rel.versionName}</span>
                     <span>{formatSize(rel.size)}</span>
@@ -77,12 +77,11 @@
 
           <div class="flex flex-wrap gap-2 sm:justify-end">
             {#each platforms.filter((p) => !app.plattformen || app.plattformen.includes(p.id)) as pf (pf.id)}
-              {@const href =
-                pf.id === 'web'
+              {const href = $derived(pf.id === 'web'
                   ? app.web
                   : release(pf.id, app.release)
                     ? `/downloads/${dateiname(pf.id, app.release)}`
-                    : undefined}
+                    : undefined)}
               {#if href}
                 <a
                   href={href}

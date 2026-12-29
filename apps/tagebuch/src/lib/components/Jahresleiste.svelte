@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { MONATSNAMEN, tageImMonat } from '$lib/datum';
-  import type { TagAus } from '$lib/tagebuch-api';
+  import { MONATSNAMEN, tageImMonat } from '#lib/datum.ts';
+  import type { TagAus } from '#lib/tagebuch-api.ts';
 
   interface Props {
     jahr: number;
@@ -30,14 +30,14 @@
   <h2 class="text-sm text-muted">{jahr}</h2>
   <div class="mt-2 flex flex-col gap-1.5">
     {#each MONATSNAMEN as name, index}
-      {@const monat = index + 1}
+      {const monat = $derived(index + 1)}
       <div class="flex items-center gap-2">
         <span class="w-8 shrink-0 text-xs text-muted">{name.slice(0, 3)}</span>
         <div class="flex flex-wrap gap-1">
           {#each Array(tageImMonat(jahr, monat)) as _, i}
-            {@const datum = feld(jahr, monat, i + 1)}
-            {@const zeichen = nachDatum.get(datum)}
-            {@const kuenftig = datum > heute}
+            {const datum = $derived(feld(jahr, monat, i + 1))}
+            {const zeichen = $derived(nachDatum.get(datum))}
+            {const kuenftig = $derived(datum > heute)}
             {#if kuenftig}
               <!-- Kein Link, aber weiterhin sichtbar: das Jahr soll nicht in der
                    Mitte abbrechen. Als `<span>` statt `<a>`, damit es weder im

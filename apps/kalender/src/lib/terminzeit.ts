@@ -1,4 +1,4 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 
 const z = (n: number) => String(n).padStart(2, '0');
 

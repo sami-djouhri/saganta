@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { teilMinuten, zeitraumText, type Rueckfrage } from '$lib/rueckfragen';
+  import { teilMinuten, zeitraumText, type Rueckfrage } from '#lib/rueckfragen.ts';
 
   interface Props {
     fragen?: Rueckfrage[];
@@ -25,7 +25,7 @@
           <span class="block text-xs text-muted">{f.grund}. Hat es stattgefunden?</span>
         </p>
         {#if teil?.id === f.session_id}
-          {@const ok = teilMinuten(teil.minuten, f)}
+          {const ok = $derived(teilMinuten(teil.minuten, f))}
           <form
             method="POST"
             action="?/rueckfrage"

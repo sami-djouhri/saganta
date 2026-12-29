@@ -4,8 +4,9 @@ version = "0.1.0"
 description = "Validiert Saganta-JWTs und proxied an life-ops-api mit Backend-Token."
 requires-python = ">=3.12"
 dependencies = [
-  "prometheus-fastapi-instrumentator>=7.0,<8",
-  "fastapi>=0.115",
+  "prometheus-fastapi-instrumentator==8.1.1",
+  "fastapi==0.164.0",
+  "starlette>=1.3.1,<2",
   # FastAPI 0.150+ (0.140 noch nicht) ruft in seiner Telemetrie _logs.get_logger mit einer Signatur,
   # die opentelemetry-api 1.46 nicht mehr kennt: jede Anfrage endet in 500 (leitstand #25).
   "opentelemetry-api<1.46",

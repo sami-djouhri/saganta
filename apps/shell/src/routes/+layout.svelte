@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { TopBar, Icon, CommandPalette, UpdateBanner, PageContainer } from '@saganta/ui';
-  import { appsFallback } from '$lib/apps';
+  import { appsFallback } from '#lib/apps.ts';
   import type { LayoutData } from './$types';
 
   interface Props {

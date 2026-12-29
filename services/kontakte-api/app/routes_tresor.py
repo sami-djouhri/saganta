@@ -2,7 +2,7 @@
 
 Eine Passphrase fuer Tagebuch, Notizen und Kontakte (Entscheid
 2026-11-22, Vorbild ``notizen-api/app/routes_tresor.py``). Dafuer holt dieser
-Dienst die verpackten Pakete **lesend** beim tagebuch-api ab und reicht sie
+Dienst die verpackten Pakete **lesend** beim tresor-api ab und reicht sie
 durch; die Eintraege des Tagebuchs fragt er nie an. Geoeffnet wird alles im
 Geraet: Passphrase -> Tagebuch-Schluessel -> Kontakt-Schluessel.
 
@@ -11,15 +11,11 @@ und die Oberflaeche sagt es, statt eine falsche Passphrase zu vermuten.
 """
 from __future__ import annotations
 
-import json
-import time
-import urllib.error
-import urllib.request
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from jose import jwt
 from pydantic import BaseModel, Field
+from saganta_dienst import tresor_wurzel
 from sqlalchemy.orm import Session
 
 from . import abgleich
@@ -34,8 +30,8 @@ from .sicht import bestand_versiegeln
 log = structlog.get_logger()
 router = APIRouter()
 
+TRESOR_ZIELGRUPPE = "tresor-api"
 TAGEBUCH_ZIELGRUPPE = "tagebuch-api"
-FRIST_S = 4.0
 
 
 class KontaktSchluessel(BaseModel):
@@ -57,34 +53,22 @@ class EingerichtetAus(BaseModel):
     versiegelt: int
 
 
-def _token(sub: str) -> str:
-    jetzt_s = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": sub, "aud": TAGEBUCH_ZIELGRUPPE, "iat": jetzt_s, "exp": jetzt_s + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
-
-
 def tagebuch_pakete(sub: str) -> tuple[str, dict | None]:
-    """Die verpackten Tagebuch-Schluessel; (status, pakete)."""
-    if not settings.tagebuch_api_url:
-        return "nicht_erreichbar", None
-    anfrage = urllib.request.Request(
-        settings.tagebuch_api_url.rstrip("/") + "/api/tresor",
-        headers={"Authorization": f"Bearer {_token(sub)}", "Accept": "application/json"},
+    """Die verpackten Wurzel-Schluessel; (status, pakete).
+
+    Erst der tresor-api, dahinter der tagebuch-api als Rueckweg, bis dessen
+    URL leer ist (saganta_dienst.tresor_wurzel). Der Name bleibt, weil das
+    Antwortfeld ``tagebuch`` heisst und die Oberflaeche daran haengt.
+    """
+    return tresor_wurzel.pakete_holen(
+        sub,
+        [
+            (settings.tresor_api_url, TRESOR_ZIELGRUPPE),
+            (settings.tagebuch_api_url, TAGEBUCH_ZIELGRUPPE),
+        ],
+        settings.jwt_secret,
+        settings.jwt_algorithm,
     )
-    try:
-        with urllib.request.urlopen(anfrage, timeout=FRIST_S) as antwort:
-            return "ok", json.loads(antwort.read())
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return "fehlt", None
-        log.warning("tagebuch_tresor.fehler", status=exc.code)
-        return "nicht_erreichbar", None
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        log.warning("tagebuch_tresor.nicht_erreichbar", fehler=repr(exc)[:200])
-        return "nicht_erreichbar", None
 
 
 def _schluessel_aus(t: KontaktTresor) -> KontaktSchluessel:

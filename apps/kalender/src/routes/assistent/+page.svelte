@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { NACHRICHT_MAX, type AssistentAntwort, type KartenOption, type Vorschlagskarte } from '$lib/assistent';
+  import { NACHRICHT_MAX, type AssistentAntwort, type KartenOption, type Vorschlagskarte } from '#lib/assistent.ts';
 
   interface Zeile {
     vomNutzer: boolean;
@@ -149,7 +149,7 @@
         >
           <p class="whitespace-pre-line">{z.text}</p>
           {#each z.karten as k (k.id)}
-            {@const zustand = erledigt[k.id]}
+            {const zustand = $derived(erledigt[k.id])}
             <div class="space-y-2 rounded-lg border border-border-stark bg-surface p-3">
               <p class="font-medium">{k.text}</p>
               {#if k.hinweis}<p class="text-xs text-muted">{k.hinweis}</p>{/if}

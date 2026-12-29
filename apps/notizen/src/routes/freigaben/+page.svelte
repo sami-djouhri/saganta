@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon, LeerZustand } from '@saganta/ui';
-  import { bestand } from '$lib/sicht/bestand.svelte';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { bestand } from '#lib/sicht/bestand.svelte.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import KontaktFormular from '$lib/components/KontaktFormular.svelte';
-  import { verschluesseltSpeichern } from '$lib/sicht/speichern';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import KontaktFormular from '#lib/components/KontaktFormular.svelte';
+  import { verschluesseltSpeichern } from '#lib/sicht/speichern.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();

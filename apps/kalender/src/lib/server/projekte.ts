@@ -1,10 +1,10 @@
-import { env } from '$env/dynamic/private';
+import { PROJECTDECK_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 import type { DeckProjektRoh } from '@saganta/ui';
 
 export async function ladeDeckProjekte(user: SagantaUser, fetcher: typeof fetch): Promise<DeckProjektRoh[]> {
-  const secret = env.SAGANTA_BACKEND_SECRET;
-  const basis = env.PROJECTDECK_API_BASE_URL;
+  const secret = SAGANTA_BACKEND_SECRET;
+  const basis = PROJECTDECK_API_BASE_URL;
   if (!secret || !basis) return [];
   const token = issueBackendToken({ user, secret, audience: 'projectdeck-api', ttlSeconds: 60 });
   try {
@@ -31,8 +31,8 @@ export async function deckRuf(
   methode: 'GET' | 'POST',
   pfad: string,
 ): Promise<unknown> {
-  const secret = env.SAGANTA_BACKEND_SECRET;
-  const basis = env.PROJECTDECK_API_BASE_URL;
+  const secret = SAGANTA_BACKEND_SECRET;
+  const basis = PROJECTDECK_API_BASE_URL;
   if (!secret || !basis) throw new Error('ProjectDeck nicht eingerichtet');
   const token = issueBackendToken({ user, secret, audience: 'projectdeck-api', ttlSeconds: 60 });
   const res = await fetcher(`${basis.replace(/\/$/, '')}${pfad}`, {

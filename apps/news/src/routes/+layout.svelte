@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import { TopBar, UpdateBanner, PageContainer, AppRahmen } from '@saganta/ui';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import type { LayoutData } from './$types';
 
   const NAV = [
@@ -31,7 +31,7 @@
   {#if data.user}
     <!-- Feed und Briefing standen bis 2026-11-08 als zwei umrandete Knoepfe im
          Kopf; jetzt wie in den anderen Apps Seitenleiste und Fussleiste. -->
-    <AppRahmen nav={NAV} pfad={$page.url.pathname}>
+    <AppRahmen nav={NAV} pfad={page.url.pathname}>
       {@render children()}
     </AppRahmen>
   {:else}

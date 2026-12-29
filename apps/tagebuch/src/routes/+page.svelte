@@ -1,13 +1,13 @@
 <script lang="ts">
   import { goto, invalidateAll } from '$app/navigation';
   import { Button, Icon } from '@saganta/ui';
-  import TresorEinrichten from '$lib/components/TresorEinrichten.svelte';
-  import TresorOeffnen from '$lib/components/TresorOeffnen.svelte';
-  import Schreibflaeche from '$lib/components/Schreibflaeche.svelte';
-  import Jahresleiste from '$lib/components/Jahresleiste.svelte';
-  import Suche from '$lib/components/Suche.svelte';
-  import { tresor, schliessen } from '$lib/tresor.svelte';
-  import { sprungZiel, vorwaertsMoeglich as darfVor } from '$lib/navigation';
+  import TresorEinrichten from '#lib/components/TresorEinrichten.svelte';
+  import TresorOeffnen from '#lib/components/TresorOeffnen.svelte';
+  import Schreibflaeche from '#lib/components/Schreibflaeche.svelte';
+  import Jahresleiste from '#lib/components/Jahresleiste.svelte';
+  import Suche from '#lib/components/Suche.svelte';
+  import { tresor, schliessen } from '#lib/tresor.svelte.ts';
+  import { sprungZiel, vorwaertsMoeglich as darfVor } from '#lib/navigation.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -26,7 +26,7 @@
   ] as const;
 
   async function zuTag(datum: string) {
-    await goto(`/?tag=${datum}`, { noScroll: true, keepFocus: true });
+    await goto(`/?tag=${datum}`, { reset: false });
   }
 
   /** Blättern um `tage`, gedeckelt auf heute (siehe `$lib/navigation`). */

@@ -16,6 +16,7 @@ export default defineConfig({
       { find: '$app/stores', replacement: hier('./attrappe-app.ts') },
       { find: '$app/state', replacement: hier('./attrappe-state.ts') },
       { find: '$app/environment', replacement: hier('./attrappe-app.ts') },
+      { find: /^\$app\/env$/, replacement: hier('./attrappe-app.ts') },
       { find: '$app/forms', replacement: hier('./attrappe-app.ts') },
       { find: '$env/dynamic/public', replacement: hier('./attrappe-env.ts') },
     ],

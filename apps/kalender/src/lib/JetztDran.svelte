@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
   import { FehlerZustand } from '@saganta/ui';
-  import type { HabitProgress, HabitSession, KalenderEvent } from '$lib/kalender-bff';
-  import { fmtTime } from '$lib/cal';
+  import type { HabitProgress, HabitSession, KalenderEvent } from '#lib/kalender-bff.ts';
+  import { fmtTime } from '#lib/cal.ts';
   import {
     hakenFehler,
     hakenVorlage,
@@ -15,7 +15,7 @@
     STARTEN_VORLAUF_MINUTEN,
     type LaufenderTimer,
     type Schritt,
-  } from '$lib/handzeit';
+  } from '#lib/handzeit.ts';
 
   interface Props {
     timer?: LaufenderTimer | null;

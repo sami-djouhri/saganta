@@ -3,9 +3,8 @@ export function enhance() {
   return { destroy() {} };
 }
 
-/** `$app/stores` fuer den Termin-Editor: nur die Adresse wird gelesen. */
-import { readable } from 'svelte/store';
-export const page = readable({ url: new URL('https://calendar.home.arpa/') });
+/** `$app/state` fuer den Termin-Editor: nur die Adresse wird gelesen. */
+export const page = { url: new URL('https://calendar.home.arpa/') };
 
 /** `$app/navigation` fuer den FehlerZustand: Neuladen wartet nur kurz. */
 export function invalidateAll(): Promise<void> {

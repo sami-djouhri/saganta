@@ -1,12 +1,12 @@
-import { env } from '$env/dynamic/private';
+import { NEWS_API_BASE_URL } from '$app/env/private';
 import { error } from '@sveltejs/kit';
-import { backendSecret, newsApiToken } from '$lib/news-api';
+import { backendSecret, newsApiToken } from '#lib/news-api.ts';
 import type { RequestHandler } from './$types';
 
 /** Authed In-App-Player: streamt das eigene heutige Briefing-Audio (news-api cc-core). */
 export const GET: RequestHandler = async ({ locals, fetch, url }) => {
   if (!locals.user) throw error(401, 'not authenticated');
-  const base = env.NEWS_API_BASE_URL;
+  const base = NEWS_API_BASE_URL;
   if (!base) throw error(503, 'NEWS_API_BASE_URL nicht gesetzt');
 
   const date = url.searchParams.get('date');

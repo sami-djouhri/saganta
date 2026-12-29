@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { apiBase } from '$lib/notizen-api';
+import { apiBase } from '#lib/notizen-api.ts';
 import type { RequestHandler } from './$types';
 
 /**

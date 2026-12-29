@@ -1,10 +1,10 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { LeerZustand } from '@saganta/ui';
-  import { fmtDate, fmtTime } from '$lib/cal';
-  import { minutengenau } from '$lib/handzeit';
-  import { dauerText } from '$lib/terminzeit';
-  import type { HabitProgress, HabitSession } from '$lib/kalender-bff';
+  import { fmtDate, fmtTime } from '#lib/cal.ts';
+  import { minutengenau } from '#lib/handzeit.ts';
+  import { dauerText } from '#lib/terminzeit.ts';
+  import type { HabitProgress, HabitSession } from '#lib/kalender-bff.ts';
 
   interface Props {
     fortschritt?: HabitProgress[];

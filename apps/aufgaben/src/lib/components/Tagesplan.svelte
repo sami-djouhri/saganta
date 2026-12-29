@@ -21,8 +21,8 @@
    */
   import { enhance } from '$app/forms';
   import { Button, Icon } from '@saganta/ui';
-  import type { Planung } from '$lib/aufgaben-bff';
-  import { dauer, tagePlus } from '$lib/ordnen';
+  import type { Planung } from '#lib/aufgaben-bff.ts';
+  import { dauer, tagePlus } from '#lib/ordnen.ts';
 
   interface Props {
     plan: Planung | null;

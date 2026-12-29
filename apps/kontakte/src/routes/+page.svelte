@@ -1,16 +1,16 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { browser } from '$app/environment';
-  import { alsFormular, finden, paarSchluessel, rufnummerVergleichbar, verschiedenLaden, verschiedenMerken, zusammen } from '$lib/dubletten';
-  import { verschluesseltSpeichern } from '$lib/sicht/speichern';
-  import { lesen, schonDa, schreiben } from '$lib/vcard';
-  import type { KontaktSicht } from '$lib/sicht/kontakt';
+  import { browser } from '$app/env';
+  import { alsFormular, finden, paarSchluessel, rufnummerVergleichbar, verschiedenLaden, verschiedenMerken, zusammen } from '#lib/dubletten.ts';
+  import { verschluesseltSpeichern } from '#lib/sicht/speichern.ts';
+  import { lesen, schonDa, schreiben } from '#lib/vcard.ts';
+  import type { KontaktSicht } from '#lib/sicht/kontakt.ts';
   import { Button, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { abstand, anlass, anzeigeName, datumLang, gruppenStil, kuerzel } from '$lib/anzeige';
-  import { anstehendAus, ansicht, gruppenAus, sortiert } from '$lib/sicht/kontakt';
-  import { tresor } from '$lib/sicht/tresor.svelte';
-  import { alleGewaehlt, alleSichtbaren, anzahlText, bereinigen, umschalten } from '$lib/auswahl';
+  import { abstand, anlass, anzeigeName, datumLang, gruppenStil, kuerzel } from '#lib/anzeige.ts';
+  import { anstehendAus, ansicht, gruppenAus, sortiert } from '#lib/sicht/kontakt.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
+  import { alleGewaehlt, alleSichtbaren, anzahlText, bereinigen, umschalten } from '#lib/auswahl.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -265,7 +265,7 @@
         </p>
         <ul class="mt-3 space-y-3">
           {#each paare as p (p.a.id + p.b.id)}
-            {@const verschluesselt = p.a.privat || p.b.privat}
+            {const verschluesselt = $derived(p.a.privat || p.b.privat)}
             <li class="rounded-lg border border-border bg-surface-2/50 p-3">
               <p class="text-sm"><span class="font-medium">{anzeigeName(p.a)}</span> und <span class="font-medium">{anzeigeName(p.b)}</span>
                 <span class="text-muted">· {p.grund}</span></p>

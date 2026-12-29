@@ -2,9 +2,9 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { Button } from '@saganta/ui';
-  import AuthShell from '$lib/AuthShell.svelte';
-  import PasswordField from '$lib/PasswordField.svelte';
-  import CaptchaField from '$lib/CaptchaField.svelte';
+  import AuthShell from '#lib/AuthShell.svelte';
+  import PasswordField from '#lib/PasswordField.svelte';
+  import CaptchaField from '#lib/CaptchaField.svelte';
   import type { ActionData, PageData } from './$types';
 
   interface Props {

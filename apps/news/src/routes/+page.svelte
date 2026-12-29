@@ -7,7 +7,7 @@
     storyZustand,
     zustandsZiel,
     type LeserArtikel,
-  } from '$lib/ansicht';
+  } from '#lib/ansicht.ts';
   import type { PageData } from './$types';
 
   interface Props {
@@ -212,9 +212,9 @@
   {#if f.ansicht === 'stories'}
     <ul class="space-y-3">
       {#each data.stories as s, i (s.story_id ?? `a${s.artikel[0]?.id ?? i}`)}
-        {@const z = storyZustand(s)}
-        {@const ziel = zustandsZiel(s)}
-        {@const haupt = s.artikel[0]}
+        {const z = $derived(storyZustand(s))}
+        {const ziel = $derived(zustandsZiel(s))}
+        {const haupt = $derived(s.artikel[0])}
         <li class="rounded-lg border border-border bg-surface-2 p-4 {s.gelesen ? 'opacity-60' : ''}">
           <div class="flex items-baseline justify-between gap-2">
             <span class="font-mono text-xs uppercase tracking-wider text-muted">

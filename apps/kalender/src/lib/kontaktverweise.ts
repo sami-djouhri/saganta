@@ -1,4 +1,4 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 
 /** Ein Kontakt an einem Termin, wie ihn die kontakte-api nennt. */
 export interface KontaktVerweis {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import { TopBar, UpdateBanner, CommandPalette, buildAppCommands } from '@saganta/ui';
-  import { APP_NAME, APP_ID } from '$lib/meta';
+  import { APP_NAME, APP_ID } from '#lib/meta.ts';
   import type { LayoutData } from './$types';
 
   interface Props {

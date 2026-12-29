@@ -1,6 +1,6 @@
 <script lang="ts">
   import { aufgabeUrl } from '@saganta/ui';
-  import type { Zeitpunkt } from '$lib/types';
+  import type { Zeitpunkt } from '#lib/types.ts';
 
   interface Props {
     eintraege: Zeitpunkt[];
@@ -38,10 +38,10 @@
   <h3 class="mt-5 mb-2 text-xs font-medium uppercase tracking-wide text-muted first:mt-0">{monatsName(monat)}</h3>
   <ol class="relative ml-2 border-l border-border-stark">
     {#each liste as z, i (`${z.art}-${z.ref ?? z.titel}-${z.datum}-${i}`)}
-      {@const vorbei = z.datum < heute}
-      {@const offenVorbei = vorbei && z.art !== 'termin' && z.art !== 'geplant'}
+      {const vorbei = $derived(z.datum < heute)}
+      {const offenVorbei = $derived(vorbei && z.art !== 'termin' && z.art !== 'geplant')}
       <!-- Gelesen werden nur offene Aufgaben: Eingeplantes in der Vergangenheit ist verpasst, nicht erledigt. -->
-      {@const verpasst = vorbei && z.art === 'geplant'}
+      {const verpasst = $derived(vorbei && z.art === 'geplant')}
       <li class="relative py-1.5 pl-5 {vorbei && !offenVorbei && !verpasst ? 'opacity-55' : ''}">
         <span
           class="absolute top-[0.7rem] -left-[5px] h-2.5 w-2.5 rounded-full {z.art === 'termin'

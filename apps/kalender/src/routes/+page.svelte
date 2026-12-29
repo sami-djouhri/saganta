@@ -2,33 +2,33 @@
   import { onMount } from 'svelte';
   import { deserialize, enhance } from '$app/forms';
   import { FehlerZustand, Icon, LeerZustand, appUrlById } from '@saganta/ui';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import type { ActionData, PageData } from './$types';
-  import type { KalenderEvent, Konflikt, KonfliktVorschlag, KonfliktWeg } from '$lib/kalender-bff';
-  import QuickCapture from '$lib/QuickCapture.svelte';
-  import SekretaerHeute from '$lib/SekretaerHeute.svelte';
-  import AktivitaetsInsights from '$lib/AktivitaetsInsights.svelte';
-  import AktivitaetsFeedback from '$lib/AktivitaetsFeedback.svelte';
-  import Gewohnheiten from '$lib/Gewohnheiten.svelte';
-  import JetztDran from '$lib/JetztDran.svelte';
-  import Rueckfragen from '$lib/Rueckfragen.svelte';
-  import Anwesenheit from '$lib/Anwesenheit.svelte';
-  import RueckblickKarte from '$lib/RueckblickKarte.svelte';
-  import YearGrid from '$lib/YearGrid.svelte';
-  import { rueckblickMoeglich } from '$lib/rueckblick';
-  import { dauerKurzText, tageszeit } from '$lib/tageszeit';
-  import { notizKennung } from '$lib/terminkennung';
-  import MonthGrid from '$lib/MonthGrid.svelte';
-  import WeekGrid from '$lib/WeekGrid.svelte';
-  import ProjektzeitWoche from '$lib/ProjektzeitWoche.svelte';
-  import { vorschlagMinuten, vorschlagZeit, type BudgetProjekt } from '$lib/wochenbudget';
-  import AgendaList from '$lib/AgendaList.svelte';
-  import EventModal from '$lib/EventModal.svelte';
-  import TerminKarte from '$lib/TerminKarte.svelte';
-  import type { Schnellgriff } from '$lib/terminkarte';
-  import ProjektMarke from '$lib/ProjektMarke.svelte';
-  import Tagesdecke from '$lib/Tagesdecke.svelte';
-  import { rueckwegLoeschen, rueckwegZeit, verschoben, type Rueckweg } from '$lib/terminzeit';
+  import type { KalenderEvent, Konflikt, KonfliktVorschlag, KonfliktWeg } from '#lib/kalender-bff.ts';
+  import QuickCapture from '#lib/QuickCapture.svelte';
+  import SekretaerHeute from '#lib/SekretaerHeute.svelte';
+  import AktivitaetsInsights from '#lib/AktivitaetsInsights.svelte';
+  import AktivitaetsFeedback from '#lib/AktivitaetsFeedback.svelte';
+  import Gewohnheiten from '#lib/Gewohnheiten.svelte';
+  import JetztDran from '#lib/JetztDran.svelte';
+  import Rueckfragen from '#lib/Rueckfragen.svelte';
+  import Anwesenheit from '#lib/Anwesenheit.svelte';
+  import RueckblickKarte from '#lib/RueckblickKarte.svelte';
+  import YearGrid from '#lib/YearGrid.svelte';
+  import { rueckblickMoeglich } from '#lib/rueckblick.ts';
+  import { dauerKurzText, tageszeit } from '#lib/tageszeit.ts';
+  import { notizKennung } from '#lib/terminkennung.ts';
+  import MonthGrid from '#lib/MonthGrid.svelte';
+  import WeekGrid from '#lib/WeekGrid.svelte';
+  import ProjektzeitWoche from '#lib/ProjektzeitWoche.svelte';
+  import { vorschlagMinuten, vorschlagZeit, type BudgetProjekt } from '#lib/wochenbudget.ts';
+  import AgendaList from '#lib/AgendaList.svelte';
+  import EventModal from '#lib/EventModal.svelte';
+  import TerminKarte from '#lib/TerminKarte.svelte';
+  import type { Schnellgriff } from '#lib/terminkarte.ts';
+  import ProjektMarke from '#lib/ProjektMarke.svelte';
+  import Tagesdecke from '#lib/Tagesdecke.svelte';
+  import { rueckwegLoeschen, rueckwegZeit, verschoben, type Rueckweg } from '#lib/terminzeit.ts';
   import { invalidateAll, goto, replaceState } from '$app/navigation';
   import {
     buildCalMeta,
@@ -60,7 +60,7 @@
     isoWoche,
     minutesOfDay,
     weekStart,
-  } from '$lib/cal';
+  } from '#lib/cal.ts';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -152,9 +152,9 @@
     deckeAktion('deckeBlockVerwerfen', { block_id: blockId });
 
   function deckeTagWechsel(datum: string) {
-    const ziel = new URL($page.url);
+    const ziel = new URL(page.url.href);
     ziel.searchParams.set('decke', datum);
-    goto(ziel, { keepFocus: true, noScroll: true });
+    goto(ziel, { reset: false });
   }
 
   const calMeta = $derived(buildCalMeta(data.calendars));
@@ -187,9 +187,9 @@
   const notizFehler = $derived(
     form && typeof form === 'object' && 'notizFehler' in form ? String(form.notizFehler) : null,
   );
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
-  const kontakteBasis = $derived(appUrlById('kontakte', $page.url.host));
-  const kartenBasis = $derived(appUrlById('karten', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
+  const kontakteBasis = $derived(appUrlById('kontakte', page.url.host));
+  const kartenBasis = $derived(appUrlById('karten', page.url.host));
   const notizenZumTermin = $derived(editing ? (data.notizenNach[notizKennung(editing)] ?? []) : []);
 
   // ── Feierabend heute ──
@@ -297,11 +297,11 @@
     }
   }
   onMount(() => {
-    const kennung = $page.url.searchParams.get('termin');
+    const kennung = page.url.searchParams.get('termin');
     if (!kennung) return;
     const treffer = items.find((ev) => ev.id === kennung || ev.id.startsWith(`${kennung}::`));
     if (treffer) onSelectEvent(treffer);
-    const ohne = new URL($page.url);
+    const ohne = new URL(page.url.href);
     ohne.searchParams.delete('termin');
     // Erst nach dem Router-Start: direkt in onMount kann replaceState werfen.
     setTimeout(() => replaceState(ohne, {}), 0);
@@ -358,7 +358,7 @@
   // Tagesbezug, den ein Kalender braucht: wie viel steht heute an.
   const heuteFaellig = $derived(data.heuteFaellig ?? 0);
   const offeneZiele = $derived((data.goals ?? []).filter((g) => g.status !== 'achieved').length);
-  const aufgabenBasis = $derived(appUrlById('aufgaben', $page.url.host));
+  const aufgabenBasis = $derived(appUrlById('aufgaben', page.url.host));
 
   const kopf = $derived(
     kopfTitel(data.view, { month: data.month, week: data.week, days: data.days, jahr: data.jahr }, data.today),
@@ -618,7 +618,7 @@
             : 'border-border text-muted hover:text-text'}">Alle</a
         >
         {#each uniqueBy( data.calendars.filter((c) => !isContextDaytypeCal(c.id)), (c) => c.id ) as c (c.id)}
-          {@const meta = calMeta.get(c.id)}
+          {const meta = $derived(calMeta.get(c.id))}
           <a
             href={agendaHref({ calendar: c.id })}
             class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 {data.selectedCalendar ===
@@ -1051,7 +1051,7 @@
     onClose={closeModal}
   />
   {#if karte}
-    {@const k = karte}
+    {const k = $derived(karte)}
     <TerminKarte
       ev={k}
       heute={data.today}

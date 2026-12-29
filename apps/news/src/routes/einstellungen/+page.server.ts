@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { engineFuer, leserFuer } from '$lib/server/engine';
-import { profilPatchAus, type ProfilVoll } from '$lib/einstellungen';
+import { engineFuer, leserFuer } from '#lib/server/engine.ts';
+import { profilPatchAus, type ProfilVoll } from '#lib/einstellungen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Themen und Briefing-Zeiten je Konto, am Profil in saganta-news-api

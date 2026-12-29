@@ -8,10 +8,10 @@
     schluesselAusPasswort,
     schluesselExportieren,
     verschluesseln,
-  } from '$lib/krypto';
-  import { basisErreichbar } from '$lib/erreichbar';
-  import { eigeneBasis } from '$lib/meta';
-  import type { Freigabe } from '$lib/types';
+  } from '#lib/krypto.ts';
+  import { basisErreichbar } from '#lib/erreichbar.ts';
+  import { eigeneBasis } from '#lib/meta.ts';
+  import type { Freigabe } from '#lib/types.ts';
 
   let {
     offen = false,

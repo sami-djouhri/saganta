@@ -7,11 +7,11 @@
  */
 import { fail, type Actions } from '@sveltejs/kit';
 import { notizDazuAusFormular } from '@saganta/notizen-anschluss';
-import { bffCtx, bffFetch, type Planung } from '$lib/aufgaben-bff';
-import { unteraufgabenNach } from '$lib/ordnen';
-import { weitereAus, zuordnungAus } from '$lib/zuordnung';
-import { woAus } from '$lib/wo';
-import { wiedervorlageFelder } from '$lib/warten';
+import { bffCtx, bffFetch, type Planung } from '#lib/aufgaben-bff.ts';
+import { unteraufgabenNach } from '#lib/ordnen.ts';
+import { weitereAus, zuordnungAus } from '#lib/zuordnung.ts';
+import { woAus } from '#lib/wo.ts';
+import { wiedervorlageFelder } from '#lib/warten.ts';
 import {
   alsPlanung,
   dienstCtx,
@@ -21,8 +21,8 @@ import {
   naechsterSchrittSetzen,
   type DienstAufgabe,
   type DienstPlan,
-} from '$lib/server/aufgaben-dienst';
-import { notizAnschluss } from '$lib/server/notizen';
+} from '#lib/server/aufgaben-dienst.ts';
+import { notizAnschluss } from '#lib/server/notizen.ts';
 
 /**
  * Prioritaet in drei Worten (Festlegung fuer den Aufgaben-Dienst). Ein altes

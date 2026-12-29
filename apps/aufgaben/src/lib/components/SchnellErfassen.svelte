@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon } from '@saganta/ui';
-  import type { Liste, Projekt } from '$lib/aufgaben-bff';
-  import { endeAus, schnelleingabe, startAus } from '$lib/schnelleingabe';
+  import type { Liste, Projekt } from '#lib/aufgaben-bff.ts';
+  import { endeAus, schnelleingabe, startAus } from '#lib/schnelleingabe.ts';
 
   interface Props {
     projekte: Projekt[];

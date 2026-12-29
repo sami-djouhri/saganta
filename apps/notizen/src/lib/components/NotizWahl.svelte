@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Spinner, LeerZustand, FehlerZustand } from '@saganta/ui';
-  import { bestand } from '$lib/sicht/bestand.svelte';
+  import { bestand } from '#lib/sicht/bestand.svelte.ts';
 
   interface Treffer {
     id: number;

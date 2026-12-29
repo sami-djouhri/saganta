@@ -1,9 +1,9 @@
 <script lang="ts">
   import '../app.css';
   import { TopBar, UpdateBanner, CommandPalette, buildAppCommands, AppRahmen } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import { APP_ID, APP_NAME, NAV } from '$lib/meta';
-  import SichtLeiste from '$lib/components/SichtLeiste.svelte';
+  import { page } from '$app/state';
+  import { APP_ID, APP_NAME, NAV } from '#lib/meta.ts';
+  import SichtLeiste from '#lib/components/SichtLeiste.svelte';
   import type { LayoutData } from './$types';
 
   interface Props {
@@ -19,7 +19,7 @@
     <TopBar app={APP_NAME} user={data.user} currentAppId={APP_ID} host={data.host} />
     <CommandPalette commands={buildAppCommands(APP_ID, data.host)} />
 
-    <AppRahmen nav={NAV} pfad={$page.url.pathname}>
+    <AppRahmen nav={NAV} pfad={page.url.pathname}>
       <div class="mb-4 flex flex-col gap-2"><SichtLeiste host={data.host} /></div>
       {@render children()}
     </AppRahmen>

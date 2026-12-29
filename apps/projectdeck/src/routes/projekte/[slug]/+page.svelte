@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { Button, FehlerZustand, Icon, LeerZustand, NotizenBlock, appUrlById, aufgabeUrl, kalenderCaptureUrl, projektAufgabenUrl } from '@saganta/ui';
   import {
     DEADLINE_TYPE,
@@ -12,11 +12,11 @@
     PRIO_RANG,
     PRIORITAET,
     fmtMinutes,
-  } from '$lib/meta';
-  import type { AkteAufgabe, Aufgabe } from '$lib/types';
-  import { eingerueckt, verboteneEltern } from '$lib/gliederung';
-  import ZeitleisteListe from '$lib/components/ZeitleisteListe.svelte';
-  import { budgetZeile, dauer, satz, stundenText, tageSeit, zuletzt } from '$lib/verwaltung';
+  } from '#lib/meta.ts';
+  import type { AkteAufgabe, Aufgabe } from '#lib/types.ts';
+  import { eingerueckt, verboteneEltern } from '#lib/gliederung.ts';
+  import ZeitleisteListe from '#lib/components/ZeitleisteListe.svelte';
+  import { budgetZeile, dauer, satz, stundenText, tageSeit, zuletzt } from '#lib/verwaltung.ts';
   import type { PageData, ActionData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -31,7 +31,7 @@
     });
   }
   let p = $derived(data.project);
-  const host = $derived($page.url.host);
+  const host = $derived(page.url.host);
 
   // Zeit fuer das Projekt einplanen heisst: einen Termin im Saganta Kalender
   // anlegen. Die Schnelleingabe dort schlaegt bei Dauer ohne Uhrzeit bis zu
@@ -44,7 +44,7 @@
       .sort((a, b) => (a.start ?? a.tag ?? '').localeCompare(b.start ?? b.tag ?? '')),
   );
 
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
   // Getrennt vom uebrigen Formularfehler: sonst erscheint „Bitte einen Titel
   // eingeben" aus dem Notiz-Block oben am Projekt-Formular, wo niemand etwas
   // eingegeben hat.
@@ -70,7 +70,7 @@
     { id: 'calendar', label: 'Kalender' },
   ].filter((t) => !AUSGEBLENDET.has(t.id));
   // Ein Anker waehlt den Reiter (`/projekte/x#zeitleiste`), sonst die Aufgaben.
-  const anker = $page.url.hash.slice(1);
+  const anker = page.url.hash.slice(1);
   let tab = $state(TABS.some((t) => t.id === anker) ? anker : 'tasks');
 
   // Offene nach Prioritaet, Wartende ans Ende; erledigte eingeklappt darunter.
@@ -486,7 +486,7 @@
         <h3 class="mt-5 mb-2 text-xs font-medium uppercase tracking-wide text-muted first:mt-0">{monatsName(monat)}</h3>
         <ul class="divide-y divide-border rounded-lg border border-border">
           {#each uniqueBy(eintraege, (x) => x.id) as e (e.id)}
-            {@const eigen = e.art === 'eintrag'}
+            {const eigen = $derived(e.art === 'eintrag')}
             <li class="flex items-start gap-3 px-3 py-2 text-sm">
               <span class="w-14 shrink-0 tabular-nums text-muted">{kurzDatum(e.datum)}</span>
               <span class="min-w-0 flex-1 whitespace-pre-line {eigen ? 'text-text' : 'text-muted'}">
@@ -512,7 +512,7 @@
     {#if !zeit}
       <FehlerZustand ursache="Der Aufwand ist gerade nicht abrufbar." />
     {:else}
-      {@const w = zeit.diese_woche}
+      {const w = $derived(zeit.diese_woche)}
       <div class="rounded-lg border border-border bg-surface-2/40 p-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -527,7 +527,7 @@
           >
         </div>
         {#if zeit.budget_min > 0}
-          {@const anteil = Math.min(1, w.verplant_min / zeit.budget_min)}
+          {const anteil = $derived(Math.min(1, w.verplant_min / zeit.budget_min))}
           <div class="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" role="presentation">
             <div class="h-full rounded-full {w.verplant_min > zeit.budget_min ? 'bg-warnung' : 'bg-accent-500'}" style="width:{anteil * 100}%"></div>
           </div>
@@ -688,8 +688,8 @@
         Noch kein Budget und keine Buchungen. In Finanzen eine Buchung dem Projekt „{p.slug}“ zuordnen oder ein Projektbudget anlegen.
       </p>
     {:else}
-      {@const g = akte.budget.gesamt}
-      {@const anteil = g.budget_cent ? Math.min(1, g.ausgaben_cent / g.budget_cent) : null}
+      {const g = $derived(akte.budget.gesamt)}
+      {const anteil = $derived(g.budget_cent ? Math.min(1, g.ausgaben_cent / g.budget_cent) : null)}
       <div class="rounded-lg border border-border bg-surface-2/40 p-4">
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div><p class="text-xs text-muted">Budget</p><p class="text-lg tabular-nums">{euro(g.budget_cent)}</p></div>
@@ -758,7 +758,7 @@
     </div>
 
     {#if akte && mitUnterprojekten}
-      {@const unten = akte.notizen.filter((n) => n.projekt !== p.slug)}
+      {const unten = $derived(akte.notizen.filter((n) => n.projekt !== p.slug))}
       {#if unten.length}
         <h3 class="mt-6 mb-2 text-sm font-medium">Aus den Unterprojekten</h3>
         <ul class="divide-y divide-border rounded-lg border border-border text-sm">
@@ -867,7 +867,7 @@
     {#if t.dauer_min}<span class="text-xs text-muted">{fmtMinutes(t.dauer_min)}</span>{/if}
     {#if t.prioritaet === 'hoch' && !t.erledigt}<span class="text-xs text-akzent">hoch</span>{/if}
     {#if !t.erledigt && !t.wartet && t.projekt === p.slug}
-      {@const gewaehlt = !!p.naechste_aufgabe_id && t.id.startsWith(p.naechste_aufgabe_id)}
+      {const gewaehlt = $derived(!!p.naechste_aufgabe_id && t.id.startsWith(p.naechste_aufgabe_id))}
       <form method="POST" action="?/naechsteWaehlen" use:enhance>
         <input type="hidden" name="id" value={gewaehlt ? '' : t.id} />
         <button

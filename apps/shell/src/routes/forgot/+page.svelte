@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Button } from '@saganta/ui';
-  import CaptchaField from '$lib/CaptchaField.svelte';
+  import CaptchaField from '#lib/CaptchaField.svelte';
   import type { ActionData, PageData } from './$types';
 
   let { form, data }: { form: ActionData; data: PageData } = $props();

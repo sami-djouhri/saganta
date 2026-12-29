@@ -15,6 +15,7 @@ ZIELE=(
   "notizen-api|services/notizen-api/.env|saganta-notizen-api|app"
   "projectdeck-api|services/projectdeck-api/.env|saganta-projectdeck-api|app"
   "tagebuch-api|services/tagebuch-api/.env|saganta-tagebuch-api|app"
+  "tresor-api|services/tresor-api/.env|saganta-tresor-api|app"
   "tagebuch|apps/tagebuch/.env|saganta-tagebuch|app"
   "post|apps/post/.env|saganta-post|briefe"
   "notizen|apps/notizen/.env|saganta-notizen|rueckfall"
@@ -39,7 +40,7 @@ Vor dem Oeffnen:  python3 scripts/mandanten-pruefung.py <dienst>   muss 0 melden
 Nach dem Neustart: bash scripts/trennung-beweisen.sh <container> <aud> <pfad> '<json>'
 
 Dienste: mail-api aufgaben fitness lager mealprep kalender-bff
-         news-api notizen-api projectdeck-api tagebuch-api tagebuch post notizen
+         news-api notizen-api projectdeck-api tagebuch-api tresor-api tagebuch post notizen
 EOF
 }
 

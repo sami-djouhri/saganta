@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Icon, Spinner, LeerZustand, FehlerZustand } from '@saganta/ui';
-  import { TYP_BESCHRIFTUNG, TYP_SYMBOL } from '$lib/verknuepfungen';
-  import type { Fundstueck, VerknuepfungsTyp } from '$lib/types';
+  import { TYP_BESCHRIFTUNG, TYP_SYMBOL } from '#lib/verknuepfungen.ts';
+  import type { Fundstueck, VerknuepfungsTyp } from '#lib/types.ts';
 
   let {
     offen = false,

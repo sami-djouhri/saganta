@@ -1,8 +1,8 @@
 import { error, json } from '@sveltejs/kit';
-import { ctx, fehlerText } from '$lib/server/gewohnheiten';
-import { kalenderBffFetch } from '$lib/kalender-bff';
-import { alsAntwort, KANN, pruefeFrage } from '$lib/assistent';
-import { auftragsbuch } from '$lib/server/auftraege';
+import { ctx, fehlerText } from '#lib/server/gewohnheiten.ts';
+import { kalenderBffFetch } from '#lib/kalender-bff.ts';
+import { alsAntwort, KANN, pruefeFrage } from '#lib/assistent.ts';
+import { auftragsbuch } from '#lib/server/auftraege.ts';
 import type { RequestHandler } from './$types';
 
 /**

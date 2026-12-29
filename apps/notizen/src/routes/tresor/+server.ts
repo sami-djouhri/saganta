@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
 import type { RequestHandler } from './$types';
 
 function weiter(e: unknown): never {

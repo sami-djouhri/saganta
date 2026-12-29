@@ -1,10 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
-import type { Anstehend, Kontakt } from '$lib/typen';
-import { rufnummerVergleichbar, zusammen } from '$lib/dubletten';
-import { lesen, schonDa } from '$lib/vcard';
-import { FELDER_STAND } from '$lib/mehrfach';
-import { idsAusFeld } from '$lib/auswahl';
-import { dienst, dienstCtx, ursache } from '$lib/server/dienst';
+import type { Anstehend, Kontakt } from '#lib/typen.ts';
+import { rufnummerVergleichbar, zusammen } from '#lib/dubletten.ts';
+import { lesen, schonDa } from '#lib/vcard.ts';
+import { FELDER_STAND } from '#lib/mehrfach.ts';
+import { idsAusFeld } from '#lib/auswahl.ts';
+import { dienst, dienstCtx, ursache } from '#lib/server/dienst.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Suche und Gruppenfilter leben im Browser: eine Sicht auf dieselbe Liste,

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { KalenderEvent } from '$lib/kalender-bff';
-  import { DAYTYPE_DOT, DAYTYPE_LABEL, DAYTYPE_TINT, FEIERTAG_FARBE, monthLabel } from '$lib/cal';
-  import { jahrMonate, jahrTage, monatsRaster } from '$lib/jahr';
+  import type { KalenderEvent } from '#lib/kalender-bff.ts';
+  import { DAYTYPE_DOT, DAYTYPE_LABEL, DAYTYPE_TINT, FEIERTAG_FARBE, monthLabel } from '#lib/cal.ts';
+  import { jahrMonate, jahrTage, monatsRaster } from '#lib/jahr.ts';
 
   interface Props {
     jahr: number;
@@ -57,9 +57,8 @@
           {/each}
           {#each monatsRaster(monat) as tag, i (tag ?? `leer-${i}`)}
             {#if tag}
-              {@const t = tages(tag)}
-              {@const hintergrund =
-                tag === today ? '' : t?.feiertag ? `${FEIERTAG_FARBE}33` : t?.typ ? DAYTYPE_TINT[t.typ] : ''}
+              {const t = $derived(tages(tag))}
+              {const hintergrund = $derived(tag === today ? '' : t?.feiertag ? `${FEIERTAG_FARBE}33` : t?.typ ? DAYTYPE_TINT[t.typ] : '')}
               <button
                 type="button"
                 onclick={() => onSelectDay(tag)}

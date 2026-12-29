@@ -6,7 +6,7 @@ PY="${PYTHON:-python3}"
 
 declare -A MINDEST=(
   [_geteilt]=100
-  [assistent-api]=78
+  [assistent-api]=89
   [aufgaben-api]=137
   [kalender-bff]=136
   [kontakte-api]=56
@@ -16,6 +16,7 @@ declare -A MINDEST=(
   [projectdeck-api]=75
   [shell-api]=42
   [tagebuch-api]=41
+  [tresor-api]=21
 )
 
 ZIELE=("$@")

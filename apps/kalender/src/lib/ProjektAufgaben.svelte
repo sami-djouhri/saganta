@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FehlerZustand, Icon, LeerZustand, projektUrl } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import type { ProjektAufgabe } from '$lib/projektaufgaben';
+  import { page } from '$app/state';
+  import type { ProjektAufgabe } from '#lib/projektaufgaben.ts';
 
   let { slug, name = null }: { slug: string; name?: string | null } = $props();
 
@@ -55,7 +55,7 @@
 <section class="space-y-2" aria-label="Offene Aufgaben im Projekt">
   <div class="flex items-baseline justify-between gap-2">
     <h4 class="text-xs uppercase tracking-wider text-muted">Projekt-Zeit · offene Aufgaben</h4>
-    <a href={projektUrl(slug, $page.url.host)} class="text-xs text-akzent hover:underline">{name ?? slug} öffnen</a>
+    <a href={projektUrl(slug, page.url.host)} class="text-xs text-akzent hover:underline">{name ?? slug} öffnen</a>
   </div>
   {#if zustand === 'laedt'}
     <p class="text-sm text-muted">Lädt …</p>

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { applySetCookies, signOut } from '@saganta/auth';
-import { getAuthConfig } from '$lib/server/auth';
+import { getAuthConfig } from '#lib/server/auth.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Direktaufruf von /logout (GET) → zur Login-Seite.

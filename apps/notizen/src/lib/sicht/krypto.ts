@@ -82,7 +82,12 @@ export function schluesselNormalisieren(eingabe: string): string {
     .replace(/O/g, '0');
 }
 
-async function kek(geheimnis: string, salz: string, iterationen: number): Promise<CryptoKey> {
+async function kek(
+  geheimnis: string,
+  salz: string,
+  iterationen: number,
+  zwecke: KeyUsage[] = ['unwrapKey'],
+): Promise<CryptoKey> {
   const roh = await crypto.subtle.importKey(
     'raw',
     buf(new TextEncoder().encode(geheimnis)),
@@ -95,7 +100,7 @@ async function kek(geheimnis: string, salz: string, iterationen: number): Promis
     roh,
     { name: 'AES-GCM', length: 256 },
     false,
-    ['unwrapKey'],
+    zwecke,
   );
 }
 
@@ -108,6 +113,7 @@ export async function tagebuchOeffnen(
   pakete: TagebuchPakete,
   geheimnis: string,
   mitNotfallzettel = false,
+  auslesbar = false,
 ): Promise<CryptoKey> {
   fordereKontext();
   if (pakete.kdf !== KDF_NAME) throw new SichtFehler(`Unbekanntes Verfahren ${pakete.kdf}`, 'defekt');
@@ -123,7 +129,7 @@ export async function tagebuchOeffnen(
       k,
       { name: 'AES-GCM', iv: buf(ausBase64(iv)) },
       { name: 'AES-GCM', length: 256 },
-      false,
+      auslesbar,
       ['encrypt', 'decrypt'],
     );
   } catch {
@@ -132,6 +138,127 @@ export async function tagebuchOeffnen(
       'falscher-schluessel',
     );
   }
+}
+
+/** Was `POST /tresor/passphrase` erwartet: nur der Passphrase-Zweig. */
+export interface PassphrasePaket {
+  kdf: string;
+  kdf_iterationen: number;
+  salz_passphrase: string;
+  wrap_passphrase: string;
+  wrap_passphrase_iv: string;
+}
+
+export const MINDESTLAENGE_PASSPHRASE = 12;
+const KDF_ITERATIONEN_MIN = 310_000;
+
+export async function passphraseNeuVerpacken(
+  pakete: TagebuchPakete,
+  geheimnis: string,
+  mitNotfallzettel: boolean,
+  neuePassphrase: string,
+): Promise<PassphrasePaket> {
+  fordereKontext();
+  if (neuePassphrase.length < MINDESTLAENGE_PASSPHRASE) {
+    throw new SichtFehler(`Die neue Passphrase braucht mindestens ${MINDESTLAENGE_PASSPHRASE} Zeichen.`, 'defekt');
+  }
+  const dek = await tagebuchOeffnen(pakete, geheimnis, mitNotfallzettel, true);
+  const iterationen = Math.max(KDF_ITERATIONEN_MIN, pakete.kdf_iterationen);
+  const salz = inBase64(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await kek(neuePassphrase, salz, iterationen, ['wrapKey']);
+  const wrap = await crypto.subtle.wrapKey('raw', dek, k, { name: 'AES-GCM', iv: buf(iv) });
+  const paket: PassphrasePaket = {
+    kdf: KDF_NAME,
+    kdf_iterationen: iterationen,
+    salz_passphrase: salz,
+    wrap_passphrase: inBase64(wrap),
+    wrap_passphrase_iv: inBase64(iv),
+  };
+  const probe = await tagebuchOeffnen({ ...pakete, ...paket }, neuePassphrase, false, true);
+  const [a, b] = await Promise.all([crypto.subtle.exportKey('raw', dek), crypto.subtle.exportKey('raw', probe)]);
+  if (inBase64(a) !== inBase64(b)) throw new SichtFehler('Das neue Paket öffnet nicht denselben Schlüssel.', 'defekt');
+  return paket;
+}
+
+/** Notfallzettel: 20 Byte Zufall, Crockford-Base32 ohne U, wortgleich zu apps/tagebuch/src/lib/krypto.ts. */
+const WIEDERHERSTELLUNG_BYTES = 20;
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** Einen neuen Notfallzettel in Vierergruppen erzeugen. */
+export function notfallzettelErzeugen(): string {
+  fordereKontext();
+  const bytes = crypto.getRandomValues(new Uint8Array(WIEDERHERSTELLUNG_BYTES));
+  let bits = 0;
+  let wert = 0;
+  let zeichen = '';
+  for (const b of bytes) {
+    wert = (wert << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      zeichen += ALPHABET[(wert >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) zeichen += ALPHABET[(wert << (5 - bits)) & 31];
+  return (zeichen.match(/.{1,4}/g) ?? []).join('-');
+}
+
+/** Was `PUT /tresor/wurzel` erwartet: beide Zweige. */
+export type WurzelPakete = Required<TagebuchPakete>;
+
+async function zweigVerpacken(dek: CryptoKey, geheimnis: string, iterationen: number) {
+  const salz = inBase64(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await kek(geheimnis, salz, iterationen, ['wrapKey']);
+  const wrap = await crypto.subtle.wrapKey('raw', dek, k, { name: 'AES-GCM', iv: buf(iv) });
+  return { salz, wrap: inBase64(wrap), iv: inBase64(iv) };
+}
+
+/**
+ * Die Tresor-Wurzel eines neuen Kontos erzeugen: Datenschlüssel, zweimal verpackt.
+ *
+ * Früher gab es das nur im Tagebuch, das stillgelegt wird. Der Datenschlüssel
+ * verlässt diesen Aufruf nicht; zurück kommen nur die Pakete und der
+ * Notfallzettel, der danach nirgends mehr steht.
+ *
+ * Vor der Rückgabe werden beide Zweige wieder geöffnet und gegen den
+ * Datenschlüssel geprüft. Ein Paket, das sich nicht öffnen lässt, sähe beim
+ * Anlegen gut aus und sperrte später alles aus, was darunter hängt.
+ */
+export async function wurzelErzeugen(
+  passphrase: string,
+): Promise<{ pakete: WurzelPakete; notfallzettel: string }> {
+  fordereKontext();
+  if (passphrase.length < MINDESTLAENGE_PASSPHRASE) {
+    throw new SichtFehler(`Die Passphrase braucht mindestens ${MINDESTLAENGE_PASSPHRASE} Zeichen.`, 'defekt');
+  }
+  const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const notfallzettel = notfallzettelErzeugen();
+  const [pass, wied] = await Promise.all([
+    zweigVerpacken(dek, passphrase, KDF_ITERATIONEN_MIN),
+    zweigVerpacken(dek, schluesselNormalisieren(notfallzettel), KDF_ITERATIONEN_MIN),
+  ]);
+  const pakete: WurzelPakete = {
+    kdf: KDF_NAME,
+    kdf_iterationen: KDF_ITERATIONEN_MIN,
+    salz_passphrase: pass.salz,
+    wrap_passphrase: pass.wrap,
+    wrap_passphrase_iv: pass.iv,
+    salz_wiederherstellung: wied.salz,
+    wrap_wiederherstellung: wied.wrap,
+    wrap_wiederherstellung_iv: wied.iv,
+  };
+  const [roh, mitPass, mitZettel] = await Promise.all([
+    crypto.subtle.exportKey('raw', dek),
+    tagebuchOeffnen(pakete, passphrase, false, true).then((k) => crypto.subtle.exportKey('raw', k)),
+    tagebuchOeffnen(pakete, notfallzettel, true, true).then((k) => crypto.subtle.exportKey('raw', k)),
+  ]);
+  const soll = inBase64(roh);
+  if (inBase64(mitPass) !== soll || inBase64(mitZettel) !== soll) {
+    throw new SichtFehler('Die neuen Pakete öffnen nicht denselben Schlüssel.', 'defekt');
+  }
+  return { pakete, notfallzettel };
 }
 
 async function aesOeffnen(schluessel: CryptoKey, iv: Uint8Array, c: Uint8Array): Promise<ArrayBuffer> {

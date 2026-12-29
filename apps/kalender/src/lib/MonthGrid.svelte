@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon } from '@saganta/ui';
-  import type { KalenderEvent } from '$lib/kalender-bff';
+  import type { KalenderEvent } from '#lib/kalender-bff.ts';
   import {
     type CalMeta,
     DAYTYPE_LABEL,
@@ -16,7 +16,7 @@
     isBirthdayEvent,
     monthGridDays,
     shiftDay,
-  } from '$lib/cal';
+  } from '#lib/cal.ts';
 
   interface Props {
     month: string; // YYYY-MM
@@ -121,15 +121,15 @@
   </div>
   <div class="grid grid-cols-7">
     {#each gridDays as day, idx (day)}
-      {@const evs = eventsByDay.get(day) ?? []}
-      {@const dt = dayTypeByDay.get(day)}
-      {@const holiday = holidayTitle(day)}
-      {@const chipEvs = evs.filter((e) => !isHolidayEvent(e))}
-      {@const maxChips = holiday ? 2 : 3}
-      {@const inMonth = isCurrentMonth(day)}
-      {@const isToday = day === today}
-      {@const isSel = day === selectedDay}
-      {@const weekend = isWeekend(day)}
+      {const evs = $derived(eventsByDay.get(day) ?? [])}
+      {const dt = $derived(dayTypeByDay.get(day))}
+      {const holiday = $derived(holidayTitle(day))}
+      {const chipEvs = $derived(evs.filter((e) => !isHolidayEvent(e)))}
+      {const maxChips = $derived(holiday ? 2 : 3)}
+      {const inMonth = $derived(isCurrentMonth(day))}
+      {const isToday = $derived(day === today)}
+      {const isSel = $derived(day === selectedDay)}
+      {const weekend = $derived(isWeekend(day))}
       <!-- div statt button: die Termin-Chips darin sind Knoepfe, und ein Knopf
            im Knopf ist ungueltiges HTML (der Browser bricht ihn beim Laden auf,
            svelte-check warnte). Tastatur wie ein Knopf: Enter und Leertaste. -->
@@ -204,7 +204,7 @@
 
         <div class="hidden flex-1 flex-col gap-0.5 overflow-hidden sm:flex">
           {#each chipEvs.slice(0, maxChips) as ev (ev.id + day)}
-            {@const c = eventColor(ev, calMeta)}
+            {const c = $derived(eventColor(ev, calMeta))}
             <button
               type="button"
               onclick={(e) => {

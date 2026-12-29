@@ -1,7 +1,7 @@
 <script lang="ts">
   import { eingerueckt, projektBaum } from '@saganta/ui';
-  import type { Projekt } from '$lib/aufgaben-bff';
-  import { alsBaum } from '$lib/projektfilter';
+  import type { Projekt } from '#lib/aufgaben-bff.ts';
+  import { alsBaum } from '#lib/projektfilter.ts';
 
   interface Props {
     projekte: Projekt[];

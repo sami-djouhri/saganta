@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FehlerZustand, ursacheVon } from '@saganta/ui';
-  import GewohnheitenListe from '$lib/GewohnheitenListe.svelte';
-  import Zeitbudget from '$lib/Zeitbudget.svelte';
+  import GewohnheitenListe from '#lib/GewohnheitenListe.svelte';
+  import Zeitbudget from '#lib/Zeitbudget.svelte';
   import type { ActionData, PageData } from './$types';
 
   interface Props {

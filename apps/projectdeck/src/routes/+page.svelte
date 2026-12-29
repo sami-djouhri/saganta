@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { FehlerZustand, LeerZustand, inhaltsfarbe } from '@saganta/ui';
-  import ZeitleisteListe from '$lib/components/ZeitleisteListe.svelte';
-  import { bewegtText, dieseWoche, wannText } from '$lib/lage';
+  import ZeitleisteListe from '#lib/components/ZeitleisteListe.svelte';
+  import { bewegtText, dieseWoche, wannText } from '#lib/lage.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
-  const host = $derived($page.url.host);
+  const host = $derived(page.url.host);
 
   const SEVERITY: Record<string, string> = {
     critical: 'text-fehler',

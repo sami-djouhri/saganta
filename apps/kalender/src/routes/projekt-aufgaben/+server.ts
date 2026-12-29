@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
-import { deckRuf, ladeDeckProjekte } from '$lib/server/projekte';
-import { offeneAufgaben } from '$lib/projektaufgaben';
+import { deckRuf, ladeDeckProjekte } from '#lib/server/projekte.ts';
+import { offeneAufgaben } from '#lib/projektaufgaben.ts';
 import type { RequestHandler } from './$types';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;

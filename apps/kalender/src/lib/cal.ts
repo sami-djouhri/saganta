@@ -3,7 +3,7 @@
 // sie war über Monate gehärtet gegen SSR/Client-Hydration-Mismatches (der
 // SSR-Node-Container läuft auf UTC, der Browser auf Europe/Berlin) und gegen
 // Svelte-5 `each_key_duplicate`-Crashes bei doppelten Event-IDs.
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 import { KATEGORIE_HEX, kategorieFarbe } from '@saganta/ui/kategorie';
 
 export const BERLIN = 'Europe/Berlin';

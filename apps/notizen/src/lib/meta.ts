@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/public';
+import { PUBLIC_NOTIZEN_KURZ_BASIS } from '$app/env/public';
 
 export const APP_ID = 'notizen';
 export const APP_NAME = 'Notizen';
@@ -43,7 +43,7 @@ export function kurzBasisPruefen(roh: string | undefined | null): KurzBasisBefun
 }
 
 export function freigabeBasis(origin: string): string {
-  const befund = kurzBasisPruefen(env.PUBLIC_NOTIZEN_KURZ_BASIS);
+  const befund = kurzBasisPruefen(PUBLIC_NOTIZEN_KURZ_BASIS);
   if (befund?.brauchbar) return befund.basis;
   return `${origin.replace(/\/$/, '')}/n`;
 }

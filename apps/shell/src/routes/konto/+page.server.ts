@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { SHELL_API_BASE_URL } from '$app/env/private';
 import { fail, redirect } from '@sveltejs/kit';
 import {
   changePassword,
@@ -13,8 +13,8 @@ import {
   shellApiFetch,
   shellApiToken,
   type ShellApiLoeschantrag,
-} from '$lib/shell-api';
-import { getAuthConfig } from '$lib/server/auth';
+} from '#lib/shell-api.ts';
+import { getAuthConfig } from '#lib/server/auth.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -26,9 +26,9 @@ async function antragAbruf(
   user: NonNullable<App.Locals['user']>,
   init: RequestInit = {},
 ): Promise<ShellApiLoeschantrag | null> {
-  if (!env.SHELL_API_BASE_URL) return null;
+  if (!SHELL_API_BASE_URL) return null;
   const token = shellApiToken(user, backendSecret());
-  return shellApiFetch<ShellApiLoeschantrag>(env.SHELL_API_BASE_URL, '/api/loeschantrag', token, fetch, init);
+  return shellApiFetch<ShellApiLoeschantrag>(SHELL_API_BASE_URL, '/api/loeschantrag', token, fetch, init);
 }
 
 export const load: PageServerLoad = async ({ locals, cookies }) => {

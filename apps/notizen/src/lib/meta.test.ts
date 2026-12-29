@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// `$env/dynamic/public` gibt es ausserhalb eines laufenden SvelteKit-Servers
-// nicht. Der Mock haelt eine veraenderliche Umgebung, weil `freigabeBasis` den
-// Wert bei jedem Aufruf liest und nicht beim Laden des Moduls.
+// `$app/env/public` gibt es ausserhalb eines laufenden SvelteKit-Servers
+// nicht. Der Mock haelt eine veraenderliche Umgebung und reicht sie per Getter
+// durch, damit jeder Test seinen eigenen Wert setzen kann.
 const { umgebung } = vi.hoisted(() => ({ umgebung: {} as Record<string, string> }));
-vi.mock('$env/dynamic/public', () => ({ env: umgebung }));
+vi.mock('$app/env/public', () => ({
+  get PUBLIC_NOTIZEN_KURZ_BASIS() {
+    return umgebung.PUBLIC_NOTIZEN_KURZ_BASIS;
+  },
+}));
 
 const { freigabeBasis, kurzBasisPruefen } = await import('./meta');
 

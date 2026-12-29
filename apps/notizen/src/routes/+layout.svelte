@@ -1,9 +1,9 @@
 <script lang="ts">
   import '../app.css';
   import { TopBar, UpdateBanner, CommandPalette, buildAppCommands, AppRahmen } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import { APP_NAME, NAV } from '$lib/meta';
-  import SichtLeiste from '$lib/components/SichtLeiste.svelte';
+  import { page } from '$app/state';
+  import { APP_NAME, NAV } from '#lib/meta.ts';
+  import SichtLeiste from '#lib/components/SichtLeiste.svelte';
   import type { LayoutData } from './$types';
 
   interface Props {
@@ -12,7 +12,7 @@
   }
   let { children, data }: Props = $props();
 
-  let pfad = $derived($page.url.pathname);
+  let pfad = $derived(page.url.pathname);
   // Die öffentliche Leseseite bekommt kein App-Gerüst: der Empfänger hat hier
   // kein Konto, und eine Navigationsleiste mit Kontomenü wäre für ihn nur eine
   // Sammlung von Türen, die alle verschlossen sind.
@@ -29,7 +29,7 @@
     {#if data.user}
       <TopBar app={APP_NAME} user={data.user} currentAppId="notizen" host={data.host} />
       <CommandPalette commands={buildAppCommands('notizen', data.host)} />
-      <AppRahmen nav={NAV} pfad={$page.url.pathname} breite="breit">
+      <AppRahmen nav={NAV} pfad={page.url.pathname} breite="breit">
         <div class="mb-4 flex flex-col gap-2"><SichtLeiste host={data.host} /></div>
         {@render children()}
       </AppRahmen>

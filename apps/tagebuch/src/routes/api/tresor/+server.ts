@@ -6,7 +6,7 @@
  * Passphrase, und die verlaesst den Browser nicht.
  */
 import { error, json } from '@sveltejs/kit';
-import { ApiFehler, api, type TresorPaketeAus } from '$lib/tagebuch-api';
+import { ApiFehler, api, type TresorPaketeAus } from '#lib/tagebuch-api.ts';
 import type { RequestHandler } from './$types';
 
 function fehlerWeiter(e: unknown): never {

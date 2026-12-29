@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { notizKennung } from '$lib/terminkennung';
+  import { notizKennung } from '#lib/terminkennung.ts';
   import { enhance } from '$app/forms';
   import { Icon, NotizenBlock } from '@saganta/ui';
   import type { NotizKurz } from '@saganta/notizen-anschluss';
-  import type { KalenderEvent } from '$lib/kalender-bff';
-  import { startOf, timeCol } from '$lib/cal';
+  import type { KalenderEvent } from '#lib/kalender-bff.ts';
+  import { startOf, timeCol } from '#lib/cal.ts';
   import {
     artText,
     erinnerungText,
@@ -15,10 +15,10 @@
     wiederholungText,
     type AdressTreffer,
     type Schnellgriff,
-  } from '$lib/terminkarte';
-  import ProjektMarke from '$lib/ProjektMarke.svelte';
-  import ProjektAufgaben from '$lib/ProjektAufgaben.svelte';
-  import type { KontaktVerweis } from '$lib/kontaktverweise';
+  } from '#lib/terminkarte.ts';
+  import ProjektMarke from '#lib/ProjektMarke.svelte';
+  import ProjektAufgaben from '#lib/ProjektAufgaben.svelte';
+  import type { KontaktVerweis } from '#lib/kontaktverweise.ts';
 
   interface Props {
     ev: KalenderEvent;

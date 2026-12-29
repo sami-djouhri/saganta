@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,7 +27,17 @@ log = structlog.get_logger()
 # Fehlgeschlagene Pruefungen bleiben sichtbar.
 zugriffslog_einrichten()
 
+
+@asynccontextmanager
+async def lebenszyklus(_: FastAPI):
+    Base.metadata.create_all(engine)
+    stillgelegte_tabellen_entfernen()
+    log.info("shell-api.startup", cors=settings.cors_origins)
+    yield
+
+
 app = FastAPI(
+    lifespan=lebenszyklus,
     title="Saganta Shell-API",
     version="0.1.0",
     description="User-Settings, App-Registry und Koerperdaten für die Saganta-Suite.",
@@ -37,13 +49,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    Base.metadata.create_all(engine)
-    stillgelegte_tabellen_entfernen()
-    log.info("shell-api.startup", cors=settings.cors_origins)
 
 
 Instrumentator().instrument(app).expose(

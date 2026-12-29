@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import type { AnwesenheitsFrage } from '$lib/anwesenheit';
+  import type { AnwesenheitsFrage } from '#lib/anwesenheit.ts';
 
   interface Props {
     frage?: AnwesenheitsFrage | null;

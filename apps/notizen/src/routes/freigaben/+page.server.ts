@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { freigabeBasis } from '$lib/meta';
-import { ApiFehler, api } from '$lib/notizen-api';
-import type { Freigabe } from '$lib/types';
+import { freigabeBasis } from '#lib/meta.ts';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
+import type { Freigabe } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, fetch }) => {

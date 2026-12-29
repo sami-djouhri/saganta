@@ -1,6 +1,6 @@
 import type { DublettenKontakt, Entwurf } from './dubletten';
-import type { Jahrestag } from '$lib/typen';
-import { adressenAus, einzelfelder, emailsAus, listenVon, sichereUrl, telefoneAus } from '$lib/mehrfach';
+import type { Jahrestag } from '#lib/typen.ts';
+import { adressenAus, einzelfelder, emailsAus, listenVon, sichereUrl, telefoneAus } from '#lib/mehrfach.ts';
 
 const TEL_TYP: Record<string, string> = { mobil: 'CELL', privat: 'HOME', arbeit: 'WORK', sonst: 'VOICE' };
 const MAIL_TYP: Record<string, string> = { privat: 'HOME', arbeit: 'WORK', sonst: 'INTERNET' };

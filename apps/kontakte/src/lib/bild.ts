@@ -1,4 +1,4 @@
-import { chiffreOeffnen, chiffreSchreiben, type Schluessel } from '$lib/sicht/krypto';
+import { chiffreOeffnen, chiffreSchreiben, type Schluessel } from '#lib/sicht/krypto.ts';
 
 export const KANTE = 256;
 

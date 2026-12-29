@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
-import { suchen } from '$lib/quellen';
-import type { VerknuepfungsTyp } from '$lib/types';
+import { suchen } from '#lib/quellen.ts';
+import type { VerknuepfungsTyp } from '#lib/types.ts';
 import type { RequestHandler } from './$types';
 
 const TYPEN: VerknuepfungsTyp[] = ['termin', 'aufgabe', 'ziel', 'projekt', 'kontakt', 'brief'];

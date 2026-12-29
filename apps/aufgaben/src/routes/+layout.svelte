@@ -9,9 +9,9 @@
     RueckgaengigLeiste,
   } from '@saganta/ui';
   import { invalidateAll } from '$app/navigation';
-  import { page } from '$app/stores';
-  import { APP_ID, APP_NAME, NAV } from '$lib/meta';
-  import FokusBand from '$lib/components/FokusBand.svelte';
+  import { page } from '$app/state';
+  import { APP_ID, APP_NAME, NAV } from '#lib/meta.ts';
+  import FokusBand from '#lib/components/FokusBand.svelte';
   import type { LayoutData } from './$types';
 
   interface Props {
@@ -21,7 +21,7 @@
   let { children, data }: Props = $props();
 
   let verborgen = $state<number | null>(null);
-  const korbId = $derived(($page.form as { korbId?: number | null } | null)?.korbId ?? null);
+  const korbId = $derived((page.form as { korbId?: number | null } | null)?.korbId ?? null);
   const leisteText = $derived(korbId !== null && korbId !== verborgen ? 'Aufgabe gelöscht' : null);
 
   async function zurueckholen(): Promise<void> {
@@ -45,7 +45,7 @@
     <CommandPalette commands={buildAppCommands(APP_ID, data.host)} />
     <FokusBand />
 
-    <AppRahmen nav={NAV} pfad={$page.url.pathname}>
+    <AppRahmen nav={NAV} pfad={page.url.pathname}>
       {@render children()}
     </AppRahmen>
     <RueckgaengigLeiste text={leisteText} aktion={zurueckholen} weg={() => (verborgen = korbId)} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
 
   let {
     url,

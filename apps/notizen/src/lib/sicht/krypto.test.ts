@@ -11,8 +11,11 @@ import {
   notizSchluesselOeffnen,
   notizTresorAnlegen,
   notizVerschluesseln,
+  notfallzettelErzeugen,
+  passphraseNeuVerpacken,
   schluesselNormalisieren,
   tagebuchOeffnen,
+  wurzelErzeugen,
   type NotizPakete,
   type TagebuchPakete,
 } from './krypto';
@@ -76,5 +79,53 @@ describe('Rundlauf', () => {
 
   it('der Notfallzettel verzeiht O/0 und I/1', () => {
     expect(schluesselNormalisieren('abcd-oil1 ')).toBe('ABCD0111');
+  });
+});
+
+describe('Passphrase wechseln', () => {
+  const neu = 'eine ganz neue Passphrase';
+
+  it('das neue Paket öffnet dieselbe Kette, die alte Passphrase nicht mehr', async () => {
+    const paket = await passphraseNeuVerpacken(v.tagebuch.pakete, v.tagebuch.passphrase, false, neu);
+    expect(Object.keys(paket).sort()).toEqual(
+      ['kdf', 'kdf_iterationen', 'salz_passphrase', 'wrap_passphrase', 'wrap_passphrase_iv'].sort(),
+    );
+    expect(paket.kdf_iterationen).toBeGreaterThanOrEqual(310_000);
+    const pakete = { ...v.tagebuch.pakete, ...paket };
+    const dek = await tagebuchOeffnen(pakete, neu);
+    const s = await notizSchluesselOeffnen(dek, v.notizen);
+    expect(await notizOeffnen(v.chiffre_nk, s)).toEqual(v.klartext);
+    await expect(tagebuchOeffnen(pakete, v.tagebuch.passphrase)).rejects.toBeInstanceOf(SichtFehler);
+  });
+
+  it('falsche alte Passphrase und zu kurze neue werden abgelehnt', async () => {
+    await expect(passphraseNeuVerpacken(v.tagebuch.pakete, 'falsch', false, neu)).rejects.toBeInstanceOf(SichtFehler);
+    await expect(passphraseNeuVerpacken(v.tagebuch.pakete, v.tagebuch.passphrase, false, 'kurz')).rejects.toThrow(
+      /mindestens 12/,
+    );
+  });
+});
+
+describe('Wurzel anlegen', () => {
+  it('beide Zweige öffnen denselben Schlüssel, und darunter entsteht ein Notiz-Tresor', async () => {
+    const { pakete, notfallzettel } = await wurzelErzeugen('eine lange Probe-Passphrase');
+    expect(pakete.kdf_iterationen).toBeGreaterThanOrEqual(310_000);
+    expect(notfallzettel).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){7}[0-9A-HJKMNP-TV-Z]{4}$/);
+    const mitPass = await tagebuchOeffnen(pakete, 'eine lange Probe-Passphrase');
+    const neu = await notizTresorAnlegen(mitPass);
+    const mitZettel = await tagebuchOeffnen(pakete, notfallzettel.toLowerCase().replace(/0/g, 'o'), true);
+    const s = await notizSchluesselOeffnen(mitZettel, neu.pakete);
+    const klar = { titel: 'Probe', inhalt: 'nur erfunden', tags: [] };
+    expect(await notizOeffnen(await notizVerschluesseln(klar, neu.schluessel), s)).toEqual(klar);
+  });
+
+  it('eine falsche Passphrase öffnet die neue Wurzel nicht, eine kurze wird abgelehnt', async () => {
+    const { pakete } = await wurzelErzeugen('eine lange Probe-Passphrase');
+    await expect(tagebuchOeffnen(pakete, 'eine andere Passphrase')).rejects.toBeInstanceOf(SichtFehler);
+    await expect(wurzelErzeugen('kurz')).rejects.toBeInstanceOf(SichtFehler);
+  });
+
+  it('jeder Notfallzettel ist neu', () => {
+    expect(notfallzettelErzeugen()).not.toBe(notfallzettelErzeugen());
   });
 });

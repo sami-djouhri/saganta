@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
 import type { RequestHandler } from './$types';
 
 /** Notiztitel für die Vorschläge beim Tippen von `[[` im Editor. */

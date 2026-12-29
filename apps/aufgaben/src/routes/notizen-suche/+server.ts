@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { notizenSuchen } from '@saganta/notizen-anschluss';
-import { notizAnschluss } from '$lib/server/notizen';
+import { notizAnschluss } from '#lib/server/notizen.ts';
 import type { RequestHandler } from './$types';
 
 /**

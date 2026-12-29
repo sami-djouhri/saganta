@@ -4,14 +4,14 @@
  * Die Mechanik liegt in `@saganta/notizen-anschluss`, hier steht nur, was dort
  * nicht stehen kann: `$env/dynamic/private` gibt es nur in einer SvelteKit-App.
  */
-import { env } from '$env/dynamic/private';
+import { NOTIZEN_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { anschlussAus, type Anschluss } from '@saganta/notizen-anschluss';
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 
 export { type NotizKurz } from '@saganta/notizen-anschluss';
 
 export function notizAnschluss(locals: App.Locals, fetcher: typeof fetch): Anschluss | null {
-  return anschlussAus(env, locals.user, fetcher);
+  return anschlussAus({ NOTIZEN_API_BASE_URL, SAGANTA_BACKEND_SECRET }, locals.user, fetcher);
 }
 
 /**

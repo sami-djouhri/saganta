@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
-import { api } from '$lib/notizen-api';
-import type { NotizKurz, Notizbuch } from '$lib/types';
+import { api } from '#lib/notizen-api.ts';
+import type { NotizKurz, Notizbuch } from '#lib/types.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -19,12 +19,13 @@ export const GET: RequestHandler = async ({ locals, params, fetch }) => {
   const buch = (await api<Notizbuch[]>(user, '/api/notizbuecher', fetch)).find((b) => b.name === BUCH);
   if (buch) {
     for (const archivierte of [false, true]) {
-      const notizen = await api<NotizKurz[]>(
+      // Typen ausdruecklich: TypeScript 6 schliesst sie hier sonst im Kreis (kit 3, 0d4f5e9e).
+      const notizen: NotizKurz[] = await api<NotizKurz[]>(
         user,
         `/api/notizen?notizbuch_id=${buch.id}&limit=500&archivierte=${archivierte}`,
         fetch,
       );
-      const treffer = notizen.find((n) => n.herkunft === herkunft);
+      const treffer: NotizKurz | undefined = notizen.find((n: NotizKurz) => n.herkunft === herkunft);
       if (treffer) redirect(303, `/notiz/${treffer.id}`);
     }
   }

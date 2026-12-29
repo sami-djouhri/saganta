@@ -2,9 +2,9 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { Button, Icon } from '@saganta/ui';
-  import { ortHinweis } from '$lib/anzeige';
-  import type { Jahrestag, Kontakt } from '$lib/typen';
-  import { ZUSATZ_MAX } from '$lib/sicht/krypto';
+  import { ortHinweis } from '#lib/anzeige.ts';
+  import type { Jahrestag, Kontakt } from '#lib/typen.ts';
+  import { ZUSATZ_MAX } from '#lib/sicht/krypto.ts';
   import {
     ADRESS_ARTEN,
     BEZIEHUNGEN_VORSCHLAG,
@@ -14,7 +14,7 @@
     type Beziehung,
     type Eintrag,
     type Verweis,
-  } from '$lib/mehrfach';
+  } from '#lib/mehrfach.ts';
 
   interface Props {
     kontakt?: Kontakt | null;
@@ -134,7 +134,7 @@
     {#if adressen.length < 5}{@render dazu('Adresse', () => (adressen = [...adressen, { art: 'arbeit', wert: '' }]))}{/if}
     <span class="block text-xs text-muted">Die Wohnung (sonst die erste Adresse) steht auf der Karte.</span>
     {#if kontakt}
-      {@const ort = ortHinweis(kontakt)}
+      {const ort = $derived(ortHinweis(kontakt))}
       {#if ort}
         <span class="block text-xs text-muted">
           {ort.text}{#if ort.karte} · <a href={ort.karte} class="text-akzent underline">Karte öffnen</a>{/if}

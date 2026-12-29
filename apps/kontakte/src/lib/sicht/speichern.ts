@@ -1,6 +1,6 @@
-import { kontaktAus } from '$lib/formular';
-import { FELDER_STAND } from '$lib/mehrfach';
-import type { Kontakt, TerminVerweis } from '$lib/typen';
+import { kontaktAus } from '#lib/formular.ts';
+import { FELDER_STAND } from '#lib/mehrfach.ts';
+import type { Kontakt, TerminVerweis } from '#lib/typen.ts';
 import { klartextZumSpeichern, spiegelAus, type KontaktSicht } from './kontakt';
 import { kontaktVerschluesseln, ZUSATZ_MAX, type KontaktKlartext } from './krypto';
 import { tresor } from './tresor.svelte';

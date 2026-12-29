@@ -57,13 +57,14 @@ import sys
 from konto_soll import ruht
 
 # Alle Dienste mit einem Loeschplan (``app/konto.py``), in zwei Bauarten:
-# die sieben Saganta-Backends teilen die Mechanik ueber ``saganta_dienst``, die
+# die Saganta-Backends teilen die Mechanik ueber ``saganta_dienst``, die
 # fuenf nativen tragen sie als abgeglichene Kopie (``konto_mechanik.py``).
 # Gerufen wird beide Male gleich, deshalb steht hier eine Liste und nicht zwei.
 # Dass die Kopien nicht driften, prueft ``loeschwege-abgleichen.py``.
 MIT_LOESCHWEG = [
     ("saganta-notizen-api", "notizen"),
     ("saganta-tagebuch-api", "tagebuch"),
+    ("saganta-tresor-api", "tresor"),
     ("saganta-assets-api", "assets"),
     ("saganta-projectdeck-api", "projectdeck"),
     ("saganta-news-api", "news"),

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon } from '@saganta/ui';
-  import type { ReviewableActivity } from '$lib/kalender-bff';
-  import { activityIcon } from '$lib/cal';
+  import type { ReviewableActivity } from '#lib/kalender-bff.ts';
+  import { activityIcon } from '#lib/cal.ts';
 
   interface Props {
     activity: ReviewableActivity;

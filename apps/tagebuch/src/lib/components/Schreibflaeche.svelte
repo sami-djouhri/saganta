@@ -20,10 +20,10 @@
     eintragVerschluesseln,
     KryptoFehler,
     type Eintragsinhalt,
-  } from '$lib/krypto';
-  import { tresor } from '$lib/tresor.svelte';
-  import type { Tageskontext } from '$lib/kontext';
-  import { langformat } from '$lib/datum';
+  } from '#lib/krypto.ts';
+  import { tresor } from '#lib/tresor.svelte.ts';
+  import type { Tageskontext } from '#lib/kontext.ts';
+  import { langformat } from '#lib/datum.ts';
 
   interface Props {
     tag: string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ProjectGrid from '$lib/components/ProjectGrid.svelte';
+  import ProjectGrid from '#lib/components/ProjectGrid.svelte';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>

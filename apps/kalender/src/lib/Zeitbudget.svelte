@@ -13,7 +13,7 @@
     wunschSumme,
     type ZeitbudgetAenderung,
     type ZeitbudgetAntwort,
-  } from '$lib/zeitbudget';
+  } from '#lib/zeitbudget.ts';
 
   /**
    * Zeit verteilen: Regler fuer alle Gewohnheiten, wie in der App
@@ -212,8 +212,8 @@
     {#if daten.gewohnheiten.length}
       <ul class="space-y-3">
         {#each daten.gewohnheiten as z (z.habit_id)}
-          {@const wunsch = aenderung.wuensche[z.habit_id] ?? z.wunsch_minuten}
-          {@const laenge = aenderung.laengen[z.habit_id] ?? z.sitzung_eingestellt}
+          {const wunsch = $derived(aenderung.wuensche[z.habit_id] ?? z.wunsch_minuten)}
+          {const laenge = $derived(aenderung.laengen[z.habit_id] ?? z.sitzung_eingestellt)}
           <li class={karte}>
             <div class="flex items-center gap-2">
               <span class="h-3 w-3 shrink-0 rounded-full" style:background-color={z.farbe ?? 'currentColor'} aria-hidden="true"></span>

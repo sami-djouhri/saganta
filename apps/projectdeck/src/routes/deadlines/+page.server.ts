@@ -1,5 +1,5 @@
-import { api } from '$lib/projectdeck-api';
-import type { DeadlineRisk } from '$lib/types';
+import { api } from '#lib/projectdeck-api.ts';
+import type { DeadlineRisk } from '#lib/types.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {

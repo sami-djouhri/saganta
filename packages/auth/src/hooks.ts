@@ -1,4 +1,5 @@
-import type { Handle, RequestEvent } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import type { AuthConfig } from './config.js';
 import { buildAuthRequest, completeAuth, endSessionUrl, randomSessionId, refreshSession } from './oidc.js';

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { Icon, LeerZustand, hausfarbe, inhaltsfarbe } from '@saganta/ui';
-  import NetzKarte from '$lib/components/NetzKarte.svelte';
-  import { mitNotizbuechern, type NetzKanteMitBuch, type NetzKnotenMitBuch } from '$lib/netz-layout';
-  import { ersterTag, geister, suchTreffer, umgebung, type Faerbung } from '$lib/netz-sicht';
-  import { netzErgaenzen } from '$lib/sicht/anzeige';
-  import { bestand } from '$lib/sicht/bestand.svelte';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import NetzKarte from '#lib/components/NetzKarte.svelte';
+  import { mitNotizbuechern, type NetzKanteMitBuch, type NetzKnotenMitBuch } from '#lib/netz-layout.ts';
+  import { ersterTag, geister, suchTreffer, umgebung, type Faerbung } from '#lib/netz-sicht.ts';
+  import { netzErgaenzen } from '#lib/sicht/anzeige.ts';
+  import { bestand } from '#lib/sicht/bestand.svelte.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { PageData } from './$types';
 
   let { data: roh }: { data: PageData } = $props();
@@ -138,10 +138,10 @@
   }
 
   function archivUmschalten() {
-    const ziel = new URL($page.url);
+    const ziel = new URL(page.url.href);
     if (data.archivierte) ziel.searchParams.delete('archiv');
     else ziel.searchParams.set('archiv', '1');
-    goto(`${ziel.pathname}${ziel.search}`, { noScroll: true });
+    goto(`${ziel.pathname}${ziel.search}`, { reset: false });
   }
 
   const chip =

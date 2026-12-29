@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
-import type { PapierkorbEintrag } from '$lib/types';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
+import type { PapierkorbEintrag } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {

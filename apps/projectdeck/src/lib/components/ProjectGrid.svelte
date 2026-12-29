@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LeerZustand, inhaltsfarbe } from '@saganta/ui';
-  import type { Project } from '$lib/types';
-  import { PRIORITAET, PROJECT_STATUS, PROJECT_TYPES, fmtMinutes } from '$lib/meta';
+  import type { Project } from '#lib/types.ts';
+  import { PRIORITAET, PROJECT_STATUS, PROJECT_TYPES, fmtMinutes } from '#lib/meta.ts';
 
   interface Props {
     projects: Project[];

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { Icon, LeerZustand, appUrlById } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import AufgabeZeile from '$lib/components/AufgabeZeile.svelte';
-  import AufgabeDialog from '$lib/components/AufgabeDialog.svelte';
-  import type { Aufgabe } from '$lib/aufgaben-bff';
-  import { datumsEtikett } from '$lib/ordnen';
+  import { page } from '$app/state';
+  import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+  import AufgabeDialog from '#lib/components/AufgabeDialog.svelte';
+  import type { Aufgabe } from '#lib/aufgaben-bff.ts';
+  import { datumsEtikett } from '#lib/ordnen.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -12,7 +12,7 @@
   const heute = $derived(data.heute);
   const projekteNach = $derived(new Map(data.projekte.map((p) => [p.id, p])));
   const listenNach = $derived(new Map(data.listen.map((l) => [l.id, l])));
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
 
   /**
    * Erledigtes nach Abschlusstag, neueste zuerst.

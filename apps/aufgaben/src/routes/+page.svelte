@@ -1,15 +1,15 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { FehlerZustand, Icon, LeerZustand, appUrlById } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import AufgabeZeile from '$lib/components/AufgabeZeile.svelte';
-  import AufgabeDialog from '$lib/components/AufgabeDialog.svelte';
-  import Tagesplan from '$lib/components/Tagesplan.svelte';
-  import SchnellErfassen from '$lib/components/SchnellErfassen.svelte';
-  import type { Aufgabe, Planung } from '$lib/aufgaben-bff';
-  import { dauer, tagesGruppen, tagesLast } from '$lib/ordnen';
-  import { vorratOhneWartendes } from '$lib/warten';
-  import { heuteErledigt, heuteTeilen } from '$lib/ueberblick';
+  import { page } from '$app/state';
+  import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+  import AufgabeDialog from '#lib/components/AufgabeDialog.svelte';
+  import Tagesplan from '#lib/components/Tagesplan.svelte';
+  import SchnellErfassen from '#lib/components/SchnellErfassen.svelte';
+  import type { Aufgabe, Planung } from '#lib/aufgaben-bff.ts';
+  import { dauer, tagesGruppen, tagesLast } from '#lib/ordnen.ts';
+  import { vorratOhneWartendes } from '#lib/warten.ts';
+  import { heuteErledigt, heuteTeilen } from '#lib/ueberblick.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -48,8 +48,8 @@
     [...data.ziele].sort((a, b) => Number(a.status === 'achieved') - Number(b.status === 'achieved') || a.priority.localeCompare(b.priority))[0] ?? null,
   );
 
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
-  const kalenderBasis = $derived(appUrlById('calendar', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
+  const kalenderBasis = $derived(appUrlById('calendar', page.url.host));
 
   // Der Bearbeiten-Dialog. Bewusst ein lokaler Zustand und kein Routenwechsel:
   // eine Aufgabe zu oeffnen soll die Liste nicht verlassen.

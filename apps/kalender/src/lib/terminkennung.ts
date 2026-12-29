@@ -1,4 +1,4 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 
 export function einzelKennung<T extends KalenderEvent>(ev: T): T & { vorkommen_id?: string } {
   const id = String(ev.id ?? '');

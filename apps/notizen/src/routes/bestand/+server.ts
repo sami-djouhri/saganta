@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
-import type { NotizKurz } from '$lib/types';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
+import type { NotizKurz } from '#lib/types.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, fetch }) => {

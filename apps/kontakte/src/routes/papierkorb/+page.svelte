@@ -1,9 +1,9 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Button, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { anzeigeName, datumLang } from '$lib/anzeige';
-  import { ansicht } from '$lib/sicht/kontakt';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { anzeigeName, datumLang } from '#lib/anzeige.ts';
+  import { ansicht } from '#lib/sicht/kontakt.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();

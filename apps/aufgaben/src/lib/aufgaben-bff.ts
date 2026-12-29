@@ -12,7 +12,7 @@
  * Ausgelagert wurde also die **Oberflaeche**, nicht die Daten. Der Kalender
  * zeigt seither nur noch, was heute ansteht; alles Verwaltende liegt hier.
  */
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 
 /** Aufgabe (native Todo). Felder defensiv optional: nicht hier versioniert. */
@@ -194,7 +194,7 @@ export function bffToken(user: SagantaUser, secret: string): string {
 }
 
 export function backendSecret(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) {
     throw new Error(
       'SAGANTA_BACKEND_SECRET ist nicht gesetzt, das Backend-Token kann nicht signiert werden.',
@@ -229,6 +229,6 @@ export async function bffFetch<T>(
 
 /** Zugriffs-Kontext einer Action. `null`, solange kein Nutzer oder keine Adresse. */
 export function bffCtx(locals: App.Locals): { base: string; token: string } | null {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) return null;
-  return { base: env.KALENDER_BFF_BASE_URL, token: bffToken(locals.user, backendSecret()) };
+  if (!locals.user || !KALENDER_BFF_BASE_URL) return null;
+  return { base: KALENDER_BFF_BASE_URL, token: bffToken(locals.user, backendSecret()) };
 }

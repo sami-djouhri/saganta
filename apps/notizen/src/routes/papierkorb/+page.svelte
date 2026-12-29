@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { ActionData, PageData } from './$types';
   import { LeerZustand } from '@saganta/ui';
 
@@ -49,7 +49,7 @@
   {:else}
     <ul class="flex flex-col gap-2">
       {#each data.eintraege as e (e.id)}
-        {@const rest = restTage(e.geloescht_am)}
+        {const rest = $derived(restTage(e.geloescht_am))}
         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border p-3">
           <span class="font-medium">{titelVon(e)}</span>
           <span class="text-xs text-muted">

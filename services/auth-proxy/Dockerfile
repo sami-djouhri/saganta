@@ -28,6 +28,16 @@ RUN python -m compileall -q "$(python -c 'import sysconfig;print(sysconfig.get_p
 # Ausfuehrrecht nur bei Verzeichnissen.
 RUN chmod -R a+rX /app
 
+# Der Paketmanager samt eingebetteten Bibliotheken wird nur beim Bau gebraucht.
+RUN python -m pip check && python -m pip uninstall -y pip
 USER appuser
+RUN JWT_SECRET=build-test python - <<'PY'
+from fastapi.testclient import TestClient
+from app.main import app
+with TestClient(app) as client:
+    assert client.get("/health").status_code == 200
+    assert client.get("/kalender/test", headers={"Authorization": "Bearer invalid"}).status_code == 401
+    assert "http_requests_total" in client.get("/metrics").text
+PY
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

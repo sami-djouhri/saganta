@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { api } from '$lib/projectdeck-api';
-import type { Project } from '$lib/types';
+import { api } from '#lib/projectdeck-api.ts';
+import type { Project } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {

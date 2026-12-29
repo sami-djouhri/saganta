@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { zerlegen } from '$lib/hervorheben';
+  import { zerlegen } from '#lib/hervorheben.ts';
 
   let { text, begriffe }: { text: string; begriffe: string[] } = $props();
 

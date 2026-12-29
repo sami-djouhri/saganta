@@ -1,17 +1,17 @@
-import { env } from '$env/dynamic/private';
+import { NEWS_API_BASE_URL } from '$app/env/private';
 import { fail } from '@sveltejs/kit';
-import { backendSecret, newsApiFetch, newsApiToken } from '$lib/news-api';
+import { backendSecret, newsApiFetch, newsApiToken } from '#lib/news-api.ts';
 import {
   engineAbfrage,
   filterAus,
   type LeserArtikel,
   type LeserProfil,
   type LeserStory,
-} from '$lib/ansicht';
+} from '#lib/ansicht.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function engineUrl(): string {
-  return env.NEWS_API_BASE_URL ?? '';
+  return NEWS_API_BASE_URL ?? '';
 }
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {

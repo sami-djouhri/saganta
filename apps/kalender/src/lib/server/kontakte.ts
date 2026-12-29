@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
+import { KONTAKTE_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
-import type { KontaktVerweis, VerweiseNachRef } from '$lib/kontaktverweise';
+import type { KontaktVerweis, VerweiseNachRef } from '#lib/kontaktverweise.ts';
 
 function istVerweis(v: unknown): v is KontaktVerweis {
   const k = v as KontaktVerweis;
@@ -8,8 +8,8 @@ function istVerweis(v: unknown): v is KontaktVerweis {
 }
 
 export async function ladeKontaktVerweise(user: SagantaUser, fetcher: typeof fetch): Promise<VerweiseNachRef> {
-  const secret = env.SAGANTA_BACKEND_SECRET;
-  const basis = env.KONTAKTE_API_BASE_URL;
+  const secret = SAGANTA_BACKEND_SECRET;
+  const basis = KONTAKTE_API_BASE_URL;
   if (!secret || !basis) return {};
   const token = issueBackendToken({ user, secret, audience: 'kontakte-api', ttlSeconds: 60 });
   try {

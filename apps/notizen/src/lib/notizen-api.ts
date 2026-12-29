@@ -1,10 +1,10 @@
-import { env } from '$env/dynamic/private';
+import { NOTIZEN_API_BASE_URL, SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 
 export const NOTIZEN_API_AUDIENCE = 'notizen-api';
 
 export function backendSecret(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) {
     throw new Error(
       'SAGANTA_BACKEND_SECRET ist nicht gesetzt: Backend-Token kann nicht signiert werden.',
@@ -23,7 +23,7 @@ export function apiToken(user: SagantaUser): string {
 }
 
 export function apiBase(): string {
-  return (env.NOTIZEN_API_BASE_URL ?? 'http://saganta-notizen-api:8000').replace(/\/$/, '');
+  return (NOTIZEN_API_BASE_URL ?? 'http://saganta-notizen-api:8000').replace(/\/$/, '');
 }
 
 /**

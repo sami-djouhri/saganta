@@ -1,10 +1,10 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Button, Icon } from '@saganta/ui';
-  import ProjectGrid from '$lib/components/ProjectGrid.svelte';
-  import ProjektBaum from '$lib/components/ProjektBaum.svelte';
-  import { baum, eingerueckt } from '$lib/gliederung';
-  import { PRIORITAET, PROJECT_STATUS, PROJECT_TYPES, VISIBILITY } from '$lib/meta';
+  import ProjectGrid from '#lib/components/ProjectGrid.svelte';
+  import ProjektBaum from '#lib/components/ProjektBaum.svelte';
+  import { baum, eingerueckt } from '#lib/gliederung.ts';
+  import { PRIORITAET, PROJECT_STATUS, PROJECT_TYPES, VISIBILITY } from '#lib/meta.ts';
   import type { PageData, ActionData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -190,7 +190,7 @@
     {/each}
   </div>
   {#each ACHSEN as achse (achse.feld)}
-    {@const werte = zaehle(achse.feld)}
+    {const werte = $derived(zaehle(achse.feld))}
     {#if werte.length}
       <div class="flex flex-wrap items-center gap-2">
         <span class="w-14 shrink-0 text-xs uppercase tracking-wide text-muted">{achse.titel}</span>

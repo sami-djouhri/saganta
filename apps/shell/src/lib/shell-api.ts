@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { SAGANTA_BACKEND_SECRET } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 
 export interface ShellApiSettings {
@@ -33,7 +33,7 @@ export function shellApiToken(user: SagantaUser, secret: string): string {
 }
 
 export function backendSecret(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) throw new Error('SAGANTA_BACKEND_SECRET ist nicht gesetzt, Backend-Token kann nicht signiert werden.');
   return secret;
 }

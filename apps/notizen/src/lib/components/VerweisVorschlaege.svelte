@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { Icon } from '@saganta/ui';
-  import { cursorPunkt, offenerVerweis, verweisEinsetzen, type OffenerVerweis } from '$lib/verweis-eingabe';
-  import { verweisSchluessel } from '$lib/markdown';
-  import { bestand } from '$lib/sicht/bestand.svelte';
+  import { cursorPunkt, offenerVerweis, verweisEinsetzen, type OffenerVerweis } from '#lib/verweis-eingabe.ts';
+  import { verweisSchluessel } from '#lib/markdown.ts';
+  import { bestand } from '#lib/sicht/bestand.svelte.ts';
 
   interface Treffer {
     id: number;

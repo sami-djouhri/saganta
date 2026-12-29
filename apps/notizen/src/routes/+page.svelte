@@ -2,18 +2,18 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { Button, Icon, KATEGORIE_HEX, LeerZustand, eingerueckt, hausfarbe } from '@saganta/ui';
-  import Hervorhebung from '$lib/components/Hervorhebung.svelte';
-  import { VERBINDEN_HOECHSTENS } from '$lib/sammel';
-  import { HAT_BESCHRIFTUNG, HAT_FILTER, OHNE_BUCH, SORTIERUNGEN, umschalten as inListe } from '$lib/filter';
-  import { ZEILEN_JE_GRUPPE, alsDatum, gruppieren, standVon, type Gruppe } from '$lib/gruppen';
-  import { mitKlartext, passtZuTags, passtZurSuche } from '$lib/sicht/anzeige';
-  import { notizVerschluesseln } from '$lib/sicht/krypto';
-  import { tresor } from '$lib/sicht/tresor.svelte';
-  import type { Notizbuch } from '$lib/types';
-  import { zielAdresse } from '$lib/verknuepfungen';
-  import { zaehlerAusListe } from '$lib/zaehler';
+  import Hervorhebung from '#lib/components/Hervorhebung.svelte';
+  import { VERBINDEN_HOECHSTENS } from '#lib/sammel.ts';
+  import { HAT_BESCHRIFTUNG, HAT_FILTER, OHNE_BUCH, SORTIERUNGEN, umschalten as inListe } from '#lib/filter.ts';
+  import { ZEILEN_JE_GRUPPE, alsDatum, gruppieren, standVon, type Gruppe } from '#lib/gruppen.ts';
+  import { mitKlartext, passtZuTags, passtZurSuche } from '#lib/sicht/anzeige.ts';
+  import { notizVerschluesseln } from '#lib/sicht/krypto.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
+  import type { Notizbuch } from '#lib/types.ts';
+  import { zielAdresse } from '#lib/verknuepfungen.ts';
+  import { zaehlerAusListe } from '#lib/zaehler.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -82,10 +82,10 @@
   function suchen(wert: string) {
     clearTimeout(entprellung);
     entprellung = setTimeout(() => {
-      const ziel = new URL($page.url);
+      const ziel = new URL(page.url.href);
       if (wert.trim()) ziel.searchParams.set('q', wert.trim());
       else ziel.searchParams.delete('q');
-      goto(`${ziel.pathname}${ziel.search}`, { keepFocus: true, noScroll: true });
+      goto(`${ziel.pathname}${ziel.search}`, { reset: false });
     }, 250);
   }
 
@@ -94,16 +94,16 @@
     Boolean(data.notizbuch || data.gewaehlteTags.length || data.hat.length || data.sortierung || data.projekt || data.archivierte),
   );
   function ohneFilter(): string {
-    const ziel = new URL($page.url);
+    const ziel = new URL(page.url.href);
     for (const feld of ['buch', 'tag', 'hat', 'sort', 'projekt', 'nur', 'archiv', 'offen', 'heute']) ziel.searchParams.delete(feld);
     return `${ziel.pathname}${ziel.search}` || '/';
   }
   function sortieren(wert: string) {
-    goto(filterAdresse('sort', wert || null), { noScroll: true });
+    goto(filterAdresse('sort', wert || null), { reset: false });
   }
 
   function filterAdresse(feld: string, wert: string | null): string {
-    const ziel = new URL($page.url);
+    const ziel = new URL(page.url.href);
     if (wert === null) ziel.searchParams.delete(feld);
     else ziel.searchParams.set(feld, wert);
     return `${ziel.pathname}${ziel.search}` || '/';
@@ -112,11 +112,11 @@
   // Projektfilter: ein anderes Projekt setzt „nur dieses" zurueck, sonst
   // stuende der Schalter an einem Projekt, fuer das er nie gewaehlt wurde.
   function projektWaehlen(wert: string) {
-    const ziel = new URL($page.url);
+    const ziel = new URL(page.url.href);
     if (wert) ziel.searchParams.set('projekt', wert);
     else ziel.searchParams.delete('projekt');
     ziel.searchParams.delete('nur');
-    goto(`${ziel.pathname}${ziel.search}`, { noScroll: true });
+    goto(`${ziel.pathname}${ziel.search}`, { reset: false });
   }
 
   let gruppiert = $derived(!data.suche && !data.sortierung);
@@ -214,7 +214,7 @@
       <a href={filterAdresse('buch', null)} class="rounded-md bg-accent-500/15 px-2 py-0.5 font-mono text-xs text-akzent-stark" title="Filter entfernen">buch:{aktuellesBuch.name} ×</a>
       {#if aktuellesBuch.projekt}
         <!-- Notizbuch je Projekt (seit 29.11.): zurück zur Projektakte. -->
-        <a href={zielAdresse('projekt', aktuellesBuch.projekt, $page.url.host)} class="rounded-md border border-border px-2 py-0.5 text-xs text-muted hover:text-text">Projekt öffnen</a>
+        <a href={zielAdresse('projekt', aktuellesBuch.projekt, page.url.host)} class="rounded-md border border-border px-2 py-0.5 text-xs text-muted hover:text-text">Projekt öffnen</a>
       {/if}
     {:else if data.notizbuch === OHNE_BUCH}
       <a href={filterAdresse('buch', null)} class="rounded-md bg-accent-500/15 px-2 py-0.5 font-mono text-xs text-akzent-stark" title="Filter entfernen">ohne buch ×</a>
@@ -642,8 +642,8 @@
       {:else}
         <div class="flex flex-col gap-1">
           {#each gruppen as g (g.schluessel)}
-            {@const auf = istOffen(g)}
-            {@const zeilen = ganz[g.schluessel] ? g.notizen : g.notizen.slice(0, ZEILEN_JE_GRUPPE)}
+            {const auf = $derived(istOffen(g))}
+            {const zeilen = $derived(ganz[g.schluessel] ? g.notizen : g.notizen.slice(0, ZEILEN_JE_GRUPPE))}
             <button
               type="button"
               class="band mt-3 first:mt-0 {g.schluessel === 'angeheftet' ? 'leuchtend' : ''}"
@@ -655,7 +655,7 @@
             {#if auf}
               <ul class="flex flex-col">
                 {#each zeilen as notiz (notiz.id)}
-                  {@const stand = standVon(notiz)}
+                  {const stand = $derived(standVon(notiz))}
                   <li>
                     <a
                       href="/notiz/{notiz.id}"

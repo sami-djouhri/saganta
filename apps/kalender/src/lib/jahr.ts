@@ -1,5 +1,5 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
-import { dayKeyOf, dayTypeKeyOf, inclusiveEndKey, isHolidayEvent, monthGridDays, shiftDay } from '$lib/cal';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
+import { dayKeyOf, dayTypeKeyOf, inclusiveEndKey, isHolidayEvent, monthGridDays, shiftDay } from '#lib/cal.ts';
 
 export interface JahrTag {
   /** arbeit | schule | urlaub | krank, sonst null. */

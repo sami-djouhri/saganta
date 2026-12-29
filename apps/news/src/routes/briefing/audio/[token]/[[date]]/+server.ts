@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { NEWS_API_BASE_URL } from '$app/env/private';
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * Sprung die ganze Datei neu (oder scheiterte). `date` darf `latest` sein.
  */
 export const GET: RequestHandler = async ({ params, fetch, request }) => {
-  const base = env.NEWS_API_BASE_URL;
+  const base = NEWS_API_BASE_URL;
   if (!base) throw error(503, 'NEWS_API_BASE_URL nicht gesetzt');
   const datum = params.date ?? 'latest';
   const target =

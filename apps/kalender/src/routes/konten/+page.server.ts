@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { fail, redirect } from '@sveltejs/kit';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export interface Uebertrag {
@@ -58,8 +58,8 @@ const UHR = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 
 function ctx(locals: App.Locals): { base: string; token: string } | null {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) return null;
-  return { base: env.KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
+  if (!locals.user || !KALENDER_BFF_BASE_URL) return null;
+  return { base: KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
 }
 
 /** Die Meldung des nativen Dienstes statt der ganzen Fehlerkette (wie in `orte`). */

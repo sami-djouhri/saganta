@@ -1,5 +1,5 @@
-import { env } from '$env/dynamic/private';
-import { backendSecret, newsApiFetch, newsApiToken } from '$lib/news-api';
+import { NACHRICHTEN_API_BASE_URL, NEWS_API_BASE_URL } from '$app/env/private';
+import { backendSecret, newsApiFetch, newsApiToken } from '#lib/news-api.ts';
 
 type Aufrufer = <T>(pfad: string, init?: RequestInit) => Promise<T>;
 
@@ -15,11 +15,11 @@ function aufrufer(basis: string, user: App.Locals['user'], fetcher: typeof fetch
 
 /** Leseansicht des Kontos (`/api/leser/*` in saganta-news-api). */
 export function leserFuer(user: App.Locals['user'], fetcher: typeof fetch): Aufrufer | null {
-  return aufrufer(env.NEWS_API_BASE_URL ?? '', user, fetcher);
+  return aufrufer(NEWS_API_BASE_URL ?? '', user, fetcher);
 }
 
 /** Engine `nachrichten`: nur noch `/api/leser/ich` und die Quellen
  *  (`/api/leser/admin/feeds`). */
 export function engineFuer(user: App.Locals['user'], fetcher: typeof fetch): Aufrufer | null {
-  return aufrufer(env.NACHRICHTEN_API_BASE_URL ?? '', user, fetcher);
+  return aufrufer(NACHRICHTEN_API_BASE_URL ?? '', user, fetcher);
 }

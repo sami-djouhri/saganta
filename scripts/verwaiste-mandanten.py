@@ -61,6 +61,7 @@ DIENSTE = [
     # (Container, Glob-Muster fuer die SQLite-Datei)
     ("saganta-notizen-api", "/data/*.db /app/data/*.db"),
     ("saganta-tagebuch-api", "/data/*.db /app/data/*.db"),
+    ("saganta-tresor-api", "/data/*.db /app/data/*.db"),
     ("saganta-projectdeck-api", "/data/*.db /app/data/*.db"),
     ("saganta-news-api", "/data/*.db /app/data/*.db"),
     ("saganta-mail-api", "/data/*.db /app/data/*.db"),

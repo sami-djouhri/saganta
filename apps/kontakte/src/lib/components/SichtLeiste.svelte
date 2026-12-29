@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { Button, Icon } from '@saganta/ui';
-  import { SichtFehler } from '$lib/sicht/krypto';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { SichtFehler } from '#lib/sicht/krypto.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
 
   let { host }: { host: string } = $props();
 
@@ -19,7 +19,7 @@
     return () => tresor.beenden();
   });
 
-  let tagebuchAdresse = $derived(`https://tagebuch.${host.split('.').slice(-2).join('.')}`);
+  let notizenAdresse = $derived(`https://notizen.${host.split('.').slice(-2).join('.')}`);
 
   async function absenden(e: SubmitEvent) {
     e.preventDefault();
@@ -66,8 +66,8 @@
   </div>
 {:else if tresor.zustand === 'tagebuch-fehlt'}
   <p class="rounded-lg border border-border-stark bg-surface-2 px-4 py-3 text-sm">
-    Zum Verschlüsseln braucht es den Tresor im Tagebuch (eine Passphrase für Tagebuch, Notizen und Kontakte).
-    <a class="text-akzent underline" href={tagebuchAdresse}>Im Tagebuch einrichten</a>, dann hier entsperren.
+    Zum Verschlüsseln braucht es zuerst einen Tresor (eine Passphrase für Notizen und Kontakte).
+    <a class="text-akzent underline" href={notizenAdresse}>In Notizen anlegen</a>, dann hier entsperren.
   </p>
 {:else if tresor.zustand === 'nicht-erreichbar'}
   <p class="rounded-md border border-warnung/50 px-4 py-2 text-sm text-muted">
@@ -91,12 +91,12 @@
       </h2>
       {#if !tresor.eingerichtet}
         <p class="mt-2 text-sm text-muted">
-          Mit der Passphrase deines Tagebuchs. Danach sind alle Kontakte samt Papierkorb nur noch in deinen
+          Mit der Passphrase deines Tresors. Danach sind alle Kontakte samt Papierkorb nur noch in deinen
           Geräten lesbar. Der Kalender zeigt Geburtstage dann als „Geburtstag (privat)“, die Erinnerung mit
           Namen kommt aus der Kontakte-App. Zurück geht es nicht.
         </p>
       {:else}
-        <p class="mt-2 text-sm text-muted">Dieselbe Passphrase wie im Tagebuch. Sie verlässt diesen Browser nicht.</p>
+        <p class="mt-2 text-sm text-muted">Dieselbe Passphrase wie in Notizen. Sie verlässt diesen Browser nicht.</p>
       {/if}
       <label class="mt-4 block text-sm">
         <span class="text-muted">{notfall ? 'Notfallzettel (Wiederherstellungsschlüssel)' : 'Passphrase'}</span>

@@ -1,15 +1,15 @@
 <script lang="ts">
   import { Button, Icon, Spinner } from '@saganta/ui';
-  import AnhangBild from '$lib/components/AnhangBild.svelte';
-  import MarkdownAnsicht from '$lib/components/MarkdownAnsicht.svelte';
+  import AnhangBild from '#lib/components/AnhangBild.svelte';
+  import MarkdownAnsicht from '#lib/components/MarkdownAnsicht.svelte';
   import {
     entschluesseln,
     paketOeffnen,
     schluesselAusPasswort,
     schluesselImportieren,
     KDF_ITERATIONEN,
-  } from '$lib/krypto';
-  import type { OeffentlicherInhalt } from '$lib/types';
+  } from '#lib/krypto.ts';
+  import type { OeffentlicherInhalt } from '#lib/types.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -188,7 +188,7 @@
       </p>
     {/if}
   {:else if zustand.zustand !== 'aktiv'}
-    {@const meldung = ZUSTAND_MELDUNG[zustand.zustand]}
+    {const meldung = $derived(ZUSTAND_MELDUNG[zustand.zustand])}
     <div class="rounded-lg border border-border p-8 text-center">
       <p class="text-muted"><Icon name="eye-off" size={28} /></p>
       <h1 class="mt-3 font-display text-xl">{meldung?.titel ?? 'Nicht abrufbar'}</h1>

@@ -57,7 +57,9 @@ services:
       # Signierte APKs + Versions-Manifeste (befuellt von saganta-android/release.sh).
       - ../downloads:/app/downloads:ro
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei den anderen kit-3-Apps (0d4f5e9e), fuer die Anmelde-App strenger: /healthz antwortet,
+      # /login liefert die Seite (200), und /konto ohne Anmeldung leitet mit 303 und next= weiter.
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/login'),fetch('http://127.0.0.1:3000/konto',{redirect:'manual'})]).then(([h,l,r])=>process.exit(h.ok&&l.status===200&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -124,7 +126,10 @@ services:
       KONTAKTE_API_BASE_URL: http://saganta-kontakte-api:8000
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei den anderen Apps auf kit 3: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -171,7 +176,10 @@ services:
     volumes:
       - ./secrets/certs/saganta.crt:/certs/saganta.crt:ro
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post: /healthz antwortet, und `/` ohne Anmeldung leitet mit 303 zur
+      # Anmeldung (Location mit next=). Erst die zweite Probe belegt, dass
+      # @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -222,7 +230,10 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news und kontakte: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -244,7 +255,10 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news und kontakte: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -266,7 +280,10 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news und kontakte: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -290,7 +307,10 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news und kontakte: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -400,7 +420,10 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news, kontakte und tagebuch: /healthz antwortet, und `/` ohne
+      # Anmeldung leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite
+      # Probe belegt, dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -462,7 +485,10 @@ services:
       AUFGABEN_API_BASE_URL: http://saganta-aufgaben-api:8000
     networks: [eingang-net, kern-net, app-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei den anderen Apps auf kit 3: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e). Die Leseseite /n bleibt offen.
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -483,7 +509,9 @@ services:
       # Datenbank UND Anhaenge liegen hier. Der Ordner ist der einzige
       # beschreibbare Ort, der Container laeuft sonst read_only.
       - notizen-data:/data
-    networks: [kern-net, tagebuch-net]
+    environment:
+      TAGEBUCH_API_URL: ""
+    networks: [kern-net, tresor-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
       interval: 2m
@@ -509,7 +537,10 @@ services:
       AUFGABEN_API_BASE_URL: http://saganta-aufgaben-api:8000
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news, kontakte, tagebuch und projectdeck: /healthz antwortet, und
+      # `/` ohne Anmeldung leitet mit 303 zur Anmeldung (Location mit next=). Erst die
+      # zweite Probe belegt, dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -536,7 +567,10 @@ services:
       KALENDER_BFF_BASE_URL: http://saganta-kalender-bff:8000
     networks: [eingang-net, kern-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post und news: /healthz antwortet, und `/` ohne Anmeldung leitet mit
+      # 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt, dass
+      # @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -560,7 +594,33 @@ services:
       <<: *app-umgebung
     networks: [eingang-net, kern-net, app-net, tagebuch-net]
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      # Wie bei post, news und kontakte: /healthz antwortet, und `/` ohne Anmeldung
+      # leitet mit 303 zur Anmeldung (Location mit next=). Erst die zweite Probe belegt,
+      # dass @saganta/auth unter kit 3 umleitet (0d4f5e9e).
+      test: ["CMD-SHELL", "node -e \"Promise.all([fetch('http://127.0.0.1:3000/healthz'),fetch('http://127.0.0.1:3000/',{redirect:'manual'})]).then(([h,r])=>process.exit(h.ok&&r.status===303&&(r.headers.get('location')||'').includes('next=')?0:1)).catch(()=>process.exit(1))\""]
+      interval: 2m
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    <<: *hardening
+
+  tresor-api:
+    build:
+      context: ../services/tresor-api
+      additional_contexts:
+        geteilt: ../services/_geteilt
+    container_name: saganta-tresor-api
+    mem_limit: 128m
+    memswap_limit: 128m
+    env_file:
+      - path: ../services/tresor-api/.env
+        required: false
+    volumes:
+      - tresor-data:/data
+    networks: [tresor-net]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
       interval: 2m
       timeout: 5s
       retries: 3
@@ -626,7 +686,9 @@ services:
         required: false
     volumes:
       - kontakte-data:/data
-    networks: [kern-net, tagebuch-net]
+    environment:
+      TAGEBUCH_API_URL: ""
+    networks: [kern-net, tresor-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
       interval: 2m
@@ -692,6 +754,7 @@ volumes:
   projectdeck-data:
   notizen-data:
   tagebuch-data:
+  tresor-data:
   saganta-auth-db-data:
 
 networks:
@@ -713,6 +776,14 @@ networks:
     ipam:
       config:
         - subnet: 172.32.90.0/24
+  # Die Tresor-Wurzel (tresor-api) und ihre zwei Leser, `internal` wie
+  # tagebuch-net und aus demselben Grund nicht in der Homelab-Sicht.
+  tresor-net:
+    name: tresor-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.32.92.0/24
   saganta-tresor-net:
     name: saganta-tresor-net
     internal: true

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NAV } from '$lib/meta';
+  import { NAV } from '#lib/meta.ts';
 </script>
 
 <h1 class="font-display text-2xl">Einstellungen</h1>

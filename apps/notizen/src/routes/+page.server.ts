@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
 import {
   SAMMEL_AKTIONEN,
   SAMMEL_HOECHSTENS,
@@ -9,13 +9,13 @@ import {
   VERBINDEN_HOECHSTENS,
   verbindenMeldung,
   type SammelAktion,
-} from '$lib/sammel';
-import type { Notiz, NotizKurz, Notizbuch } from '$lib/types';
+} from '#lib/sammel.ts';
+import type { Notiz, NotizKurz, Notizbuch } from '#lib/types.ts';
 import { ausDeck, projektBaum, teilbaumSlugs, type BaumZeile } from '@saganta/ui';
-import { istSlug, notizenDesProjekts } from '$lib/projektfilter';
-import { HAT_FILTER, OHNE_BUCH, SORTIERUNGEN, type HatFilter } from '$lib/filter';
-import { ladeDeckProjekte } from '$lib/server/projekte';
-import { tagesbeginn, zaehlerFrage, type Zaehler } from '$lib/zaehler';
+import { istSlug, notizenDesProjekts } from '#lib/projektfilter.ts';
+import { HAT_FILTER, OHNE_BUCH, SORTIERUNGEN, type HatFilter } from '#lib/filter.ts';
+import { ladeDeckProjekte } from '#lib/server/projekte.ts';
+import { tagesbeginn, zaehlerFrage, type Zaehler } from '#lib/zaehler.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, fetch }) => {

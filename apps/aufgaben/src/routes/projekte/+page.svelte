@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Icon, LeerZustand, appUrlById, inhaltsfarbe, projektUrl } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import AufgabeZeile from '$lib/components/AufgabeZeile.svelte';
-  import AufgabeDialog from '$lib/components/AufgabeDialog.svelte';
-  import type { Aufgabe } from '$lib/aufgaben-bff';
-  import { istOffen, nachDringlichkeit } from '$lib/ordnen';
-  import { projektAbschnitte } from '$lib/projektfilter';
-  import { nachListe } from '$lib/zuordnung';
+  import { page } from '$app/state';
+  import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+  import AufgabeDialog from '#lib/components/AufgabeDialog.svelte';
+  import type { Aufgabe } from '#lib/aufgaben-bff.ts';
+  import { istOffen, nachDringlichkeit } from '#lib/ordnen.ts';
+  import { projektAbschnitte } from '#lib/projektfilter.ts';
+  import { nachListe } from '#lib/zuordnung.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -19,8 +19,8 @@
     data.aufgaben.filter((a) => istOffen(a) && !a.project_id && !a.liste_id).sort(nachDringlichkeit),
   );
   const projekteNach = $derived(new Map(data.projekte.map((p) => [p.id, p])));
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
-  const deckBasis = $derived(appUrlById('projectdeck', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
+  const deckBasis = $derived(appUrlById('projectdeck', page.url.host));
 
   let bearbeitet = $state<Aufgabe | null>(null);
   const notizenZu = $derived(bearbeitet ? (data.notizenNach[bearbeitet.id] ?? []) : []);
@@ -74,8 +74,8 @@
     <LeerZustand icon="folder" text="Keine offene Projektaufgabe." />
   {:else}
     {#each abschnitte as ab (ab.zeile.schluessel)}
-      {@const projekt = projekteNach.get(ab.zeile.slug)}
-      {@const tiefe = Math.min(ab.zeile.tiefe, 4)}
+      {const projekt = $derived(projekteNach.get(ab.zeile.slug))}
+      {const tiefe = $derived(Math.min(ab.zeile.tiefe, 4))}
       <section
         class="space-y-2 {tiefe > 0 ? 'border-l border-border pl-3 sm:pl-4' : ''}"
         style={tiefe > 0 ? `margin-left: ${(tiefe - 1) * 1 + 0.25}rem` : undefined}
@@ -93,7 +93,7 @@
             >
           {/if}
           <a
-            href={projektUrl(ab.zeile.slug, $page.url.host)}
+            href={projektUrl(ab.zeile.slug, page.url.host)}
             class="ml-auto inline-flex min-h-9 items-center gap-1 text-xs font-normal text-muted hover:text-akzent"
             >Projekt öffnen <Icon name="arrow-right" size={12} /></a
           >

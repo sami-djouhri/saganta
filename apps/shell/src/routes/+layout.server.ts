@@ -1,10 +1,10 @@
-import { env } from '$env/dynamic/private';
+import { SHELL_API_BASE_URL } from '$app/env/private';
 import {
   backendSecret,
   shellApiFetch,
   shellApiToken,
   type ShellApiSettings,
-} from '$lib/shell-api';
+} from '#lib/shell-api.ts';
 import type { LayoutServerLoad } from './$types';
 
 const DEFAULT_SETTINGS: ShellApiSettings = {
@@ -21,11 +21,11 @@ export const load: LayoutServerLoad = async ({ locals, fetch, depends }) => {
 
   let settings: ShellApiSettings = DEFAULT_SETTINGS;
 
-  if (locals.user && env.SHELL_API_BASE_URL) {
+  if (locals.user && SHELL_API_BASE_URL) {
     const token = shellApiToken(locals.user, backendSecret());
     try {
       settings = await shellApiFetch<ShellApiSettings>(
-        env.SHELL_API_BASE_URL,
+        SHELL_API_BASE_URL,
         '/api/settings',
         token,
         fetch,

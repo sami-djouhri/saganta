@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { error } from '@sveltejs/kit';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -9,9 +9,9 @@ import type { RequestHandler } from './$types';
  * `/api/account/export` fuer den angemeldeten Nutzer.
  */
 export const GET: RequestHandler = async ({ locals, fetch }) => {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) error(401, 'nicht angemeldet');
+  if (!locals.user || !KALENDER_BFF_BASE_URL) error(401, 'nicht angemeldet');
   const token = kalenderBffToken(locals.user, backendSecret());
-  const daten = await kalenderBffFetch<unknown>(env.KALENDER_BFF_BASE_URL, '/api/account/export', token, fetch);
+  const daten = await kalenderBffFetch<unknown>(KALENDER_BFF_BASE_URL, '/api/account/export', token, fetch);
   const tag = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(daten, null, 2), {
     headers: {

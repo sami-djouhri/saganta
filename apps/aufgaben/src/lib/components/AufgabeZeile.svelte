@@ -1,12 +1,12 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon } from '@saganta/ui';
-  import type { Aufgabe, Liste, Projekt } from '$lib/aufgaben-bff';
-  import type { NotizKurz } from '$lib/server/notizen';
-  import { woEtikett } from '$lib/wo';
-  import { PRIO_STIL, alterEtikett, datumsEtikett, dauer, istOffen, istUeberfaellig, turnusEtikett, unterFortschritt } from '$lib/ordnen';
-  import { fristEtikett, istHoch } from '$lib/ueberblick';
-  import { fokus } from '$lib/fokus-speicher.svelte';
+  import type { Aufgabe, Liste, Projekt } from '#lib/aufgaben-bff.ts';
+  import type { NotizKurz } from '#lib/server/notizen.ts';
+  import { woEtikett } from '#lib/wo.ts';
+  import { PRIO_STIL, alterEtikett, datumsEtikett, dauer, istOffen, istUeberfaellig, turnusEtikett, unterFortschritt } from '#lib/ordnen.ts';
+  import { fristEtikett, istHoch } from '#lib/ueberblick.ts';
+  import { fokus } from '#lib/fokus-speicher.svelte.ts';
 
   interface Props {
     aufgabe: Aufgabe;

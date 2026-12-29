@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { ActivityInsight } from '$lib/kalender-bff';
+  import type { ActivityInsight } from '#lib/kalender-bff.ts';
   import { Icon } from '@saganta/ui';
-  import { activityIcon } from '$lib/cal';
+  import { activityIcon } from '#lib/cal.ts';
 
   interface Props {
     insights?: ActivityInsight[];

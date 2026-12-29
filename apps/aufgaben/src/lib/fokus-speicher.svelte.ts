@@ -2,7 +2,7 @@
  * Der Fokus als geteilter Zustand fuer alle Seiten, gespiegelt in den
  * localStorage. Das Band im Layout zeigt ihn, der Dialog startet ihn.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { fokusAus, pausiert, weiter, type Fokus } from './fokus';
 
 const SCHLUESSEL = 'saganta-aufgaben-fokus';

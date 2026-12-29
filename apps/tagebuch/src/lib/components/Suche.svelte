@@ -12,10 +12,10 @@
    * Seite offen ist.
    */
   import { FehlerZustand } from '@saganta/ui';
-  import { eintragEntschluesseln } from '$lib/krypto';
-  import { tresor } from '$lib/tresor.svelte';
-  import { langformat } from '$lib/datum';
-  import type { EintragAus } from '$lib/tagebuch-api';
+  import { eintragEntschluesseln } from '#lib/krypto.ts';
+  import { tresor } from '#lib/tresor.svelte.ts';
+  import { langformat } from '#lib/datum.ts';
+  import type { EintragAus } from '#lib/tagebuch-api.ts';
 
   let { jahr }: { jahr: number } = $props();
 

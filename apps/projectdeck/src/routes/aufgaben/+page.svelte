@@ -1,14 +1,14 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { FehlerZustand, Icon, LeerZustand, appUrlById, aufgabeUrl } from '@saganta/ui';
-  import { PROJECT_STATUS, fmtMinutes } from '$lib/meta';
-  import type { AufgabeUebersicht } from '$lib/types';
+  import { PROJECT_STATUS, fmtMinutes } from '#lib/meta.ts';
+  import type { AufgabeUebersicht } from '#lib/types.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const host = $derived($page.url.host);
+  const host = $derived(page.url.host);
   let suche = $state('');
   // Datum als Etikett, verglichen auf Zeichenketten (wie in Saganta Aufgaben).
   const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -72,7 +72,7 @@
 {:else}
   <div class="mt-6 flex flex-col gap-6">
     {#each gruppen as [pid, g] (pid)}
-      {@const ueber = g.aufgaben.filter((x) => x.faellig && x.faellig < heute).length}
+      {const ueber = $derived(g.aufgaben.filter((x) => x.faellig && x.faellig < heute).length)}
       <section>
         <h2 class="flex items-baseline gap-2 text-sm font-semibold">
           <a href={`/projekte/${g.slug}`} class="text-text hover:underline">{g.name}</a>

@@ -1,20 +1,8 @@
-import type { Cookies, Handle } from '@sveltejs/kit';
+import type { Cookies } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import type { SagantaUser } from './types.js';
 import type { SagantaLocals } from './hooks.js';
-
-/**
- * `redirect` mit Freigabe fuer einen fremden Host. kit 3 lehnt eine Weiterleitung auf
- * einen anderen Ursprung ohne `{ external: true }` ab, und die Anmeldung liegt auf der
- * Shell, also auf einem anderen Host als die App. kit 2 kennt das dritte Argument nicht
- * und uebergeht es zur Laufzeit; nur seine Typen lassen es nicht zu, daher die Umdeutung.
- * Die Apps stellen einzeln auf kit 3 um (Aufgabe 0d4f5e9e), dieses Paket bedient beide.
- */
-const weiterleiten = redirect as (
-  status: 303,
-  location: string,
-  options?: { external: true },
-) => never;
 
 /**
  * Parent-Registrar-Domain für ein subdomain-übergreifendes Cookie:
@@ -43,7 +31,7 @@ export interface BetterAuthConfig {
    * `https://saganta.de/login`, und das dort gesetzte Cookie erreicht den
    * `.home`-Raum nie. Die Anmeldung liefe endlos im Kreis.
    */
-  loginUrls?: Record<string, string>;
+  loginUrls?: Record<string, string> | undefined;
   cookieName?: string;
 }
 
@@ -227,7 +215,9 @@ export function createBetterAuthHandle(opts: HandleOptions): Handle {
           ? url.pathname + url.search
           : `${url.protocol}//${url.host}${url.pathname}${url.search}`;
       const sep = anmeldeadresse.includes('?') ? '&' : '?';
-      weiterleiten(303, `${anmeldeadresse}${sep}next=${encodeURIComponent(next)}`, { external: true });
+      // kit 3 lehnt eine Weiterleitung auf einen anderen Ursprung ohne `external` ab,
+      // und die Anmeldung liegt auf der Shell, also auf einem anderen Host als die App.
+      redirect(303, `${anmeldeadresse}${sep}next=${encodeURIComponent(next)}`, { external: true });
     }
 
     // Origin-Check für unsafe-Methoden (zusätzlich zu SvelteKits CSRF-Schutz).
@@ -435,7 +425,10 @@ export function applySetCookies(
       const idx = seg.indexOf('=');
       const key = (idx < 0 ? seg : seg.slice(0, idx)).toLowerCase();
       const val = idx < 0 ? '' : seg.slice(idx + 1);
-      if (key === 'domain' && val) opts.domain = passendeCookieDomain(val, anfrageHost);
+      if (key === 'domain' && val) {
+        const domain = passendeCookieDomain(val, anfrageHost);
+        if (domain) opts.domain = domain;
+      }
       else if (key === 'path' && val) opts.path = val;
       else if (key === 'max-age' && val) opts.maxAge = Number(val);
       else if (key === 'expires' && val) opts.expires = new Date(val);

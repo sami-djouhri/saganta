@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { NEWS_API_BASE_URL } from '$app/env/private';
 import { fail, redirect } from '@sveltejs/kit';
 import {
   briefingFetch,
@@ -7,8 +7,8 @@ import {
   type BriefingToday,
   type DeliveryConfig,
   type InterestOption,
-} from '$lib/briefing-api';
-import { backendSecret, newsApiFetch, newsApiToken } from '$lib/news-api';
+} from '#lib/briefing-api.ts';
+import { backendSecret, newsApiFetch, newsApiToken } from '#lib/news-api.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Formularwert als Zahl, aber leer/ungültig => null (Feld unverändert lassen). */
@@ -21,7 +21,7 @@ function numOrNull(value: FormDataEntryValue | null): number | null {
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {
   if (!locals.user) redirect(303, '/login');
-  const base = env.NEWS_API_BASE_URL;
+  const base = NEWS_API_BASE_URL;
   if (!base) return { configured: false as const };
 
   const user = locals.user;
@@ -54,7 +54,7 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
 };
 
 function requireBase() {
-  const base = env.NEWS_API_BASE_URL;
+  const base = NEWS_API_BASE_URL;
   if (!base) throw new Error('NEWS_API_BASE_URL nicht gesetzt');
   return base;
 }

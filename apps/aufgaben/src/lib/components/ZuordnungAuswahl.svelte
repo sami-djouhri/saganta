@@ -7,7 +7,7 @@
    * Bereiche stehen zuerst: sie sind fuer das Eigene, Projekte haben ihre
    * eigene Flaeche im ProjectDeck.
    */
-  import type { Liste, Projekt } from '$lib/aufgaben-bff';
+  import type { Liste, Projekt } from '#lib/aufgaben-bff.ts';
   import ProjektOptionen from './ProjektOptionen.svelte';
 
   interface Props {

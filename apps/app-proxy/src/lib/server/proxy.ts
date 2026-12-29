@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { env } from '$env/dynamic/private';
-import { error, type Handle } from '@sveltejs/kit';
+import { ALLOWED_SUBS, BACKEND_URL, TENANT_SECRET } from '$app/env/private';
+import { error } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 
 // Transparenter Reverse-Proxy. Laeuft NACH createBetterAuthHandle (sequence),
 // d.h. locals.user ist gesetzt und unauthentifizierte Requests wurden schon
@@ -24,13 +25,13 @@ const HOP_BY_HOP = new Set([
 ]);
 
 function backendBaseUrl(): string {
-  const base = env.BACKEND_URL;
+  const base = BACKEND_URL;
   if (!base) throw error(500, 'BACKEND_URL not configured');
   return base.replace(/\/$/, '');
 }
 
 function allowedSubs(): string[] {
-  return (env.ALLOWED_SUBS ?? '')
+  return (ALLOWED_SUBS ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
@@ -57,7 +58,7 @@ export const proxyHandle: Handle = async ({ event, resolve }) => {
   const user = locals.user;
   headers.set('X-Saganta-Sub', user?.sub ?? '');
   headers.delete('X-Saganta-Sub-Sig');
-  const tenantSecret = env.TENANT_SECRET ?? '';
+  const tenantSecret = TENANT_SECRET ?? '';
   if (tenantSecret && user?.sub) {
     headers.set(
       'X-Saganta-Sub-Sig',

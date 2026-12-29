@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { KalenderEvent } from '$lib/kalender-bff';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
 import { jahrAus, jahrMonate, jahrTage, monatsGrenzen, monatsRaster } from './jahr';
 
 const ev = (e: Partial<KalenderEvent>): KalenderEvent => ({ id: 'x', title: 'Probe', ...e }) as KalenderEvent;

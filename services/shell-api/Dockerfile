@@ -29,6 +29,9 @@ RUN python -m compileall -q "$(python -c 'import sysconfig;print(sysconfig.get_p
 # Ausfuehrrecht nur bei Verzeichnissen.
 RUN chmod -R a+rX /app
 
+# Der Paketmanager samt eingebetteten Bibliotheken wird nur beim Bau gebraucht.
+RUN python -m pip check && python -m pip uninstall -y pip
 USER appuser
+RUN python - /api/me < /geteilt/bauprobe.py
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

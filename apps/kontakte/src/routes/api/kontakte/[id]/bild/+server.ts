@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { weiter } from '$lib/server/durchreichen';
+import { weiter } from '#lib/server/durchreichen.ts';
 import type { RequestHandler } from './$types';
 
 const pfad = (id: string) => `/api/kontakte/${encodeURIComponent(id)}/bild`;

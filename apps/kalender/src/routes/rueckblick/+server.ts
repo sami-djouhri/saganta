@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
-import { rueckblickMoeglich, rumpf, type Rueckblick } from '$lib/rueckblick';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
+import { rueckblickMoeglich, rumpf, type Rueckblick } from '#lib/rueckblick.ts';
 import type { RequestHandler } from './$types';
 
 function heute(): string {
@@ -10,9 +10,9 @@ function heute(): string {
 
 function ctx(locals: App.Locals, tag: string): { base: string; token: string } {
   if (!locals.user) error(401, 'nicht angemeldet');
-  if (!env.KALENDER_BFF_BASE_URL) error(503, 'Kalender nicht angebunden');
+  if (!KALENDER_BFF_BASE_URL) error(503, 'Kalender nicht angebunden');
   if (!rueckblickMoeglich(tag, heute())) error(400, 'Rückblick nur für heute und frühere Tage');
-  return { base: env.KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
+  return { base: KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
 }
 
 export const GET: RequestHandler = async ({ locals, fetch, url }) => {

@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
-import { ApiFehler, oeffentlich } from '$lib/notizen-api';
-import type { OeffentlicherInhalt } from '$lib/types';
+import { ApiFehler, oeffentlich } from '#lib/notizen-api.ts';
+import type { OeffentlicherInhalt } from '#lib/types.ts';
 import type { RequestHandler } from './$types';
 
 /**

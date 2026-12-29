@@ -1,9 +1,9 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon, LeerZustand, appUrlById, kalenderCaptureUrl } from '@saganta/ui';
-  import type { BriefingItem } from '$lib/briefing-api';
-  import { haKonfiguration } from '$lib/heimautomation';
-  import { markeBei, markenAus, zeit } from '$lib/sprungmarken';
+  import type { BriefingItem } from '#lib/briefing-api.ts';
+  import { haKonfiguration } from '#lib/heimautomation.ts';
+  import { markeBei, markenAus, zeit } from '#lib/sprungmarken.ts';
   import type { PageData, ActionData } from './$types';
 
   interface Props {
@@ -17,7 +17,7 @@
     new Map((data.configured ? (data.profile?.interests ?? []) : []).map((i) => [i.tag, i.weight])),
   );
 
-  // Sprungmarken im Ton, dieselbe Rechnung wie in der App ($lib/sprungmarken).
+  // Sprungmarken im Ton, dieselbe Rechnung wie in der App (#lib/sprungmarken.ts).
   // Nur fuer heute: der Spieler spielt immer `/briefing/audio/today`.
   let spieler = $state<HTMLAudioElement | null>(null);
   let position = $state(0);
@@ -317,7 +317,7 @@
           </button>
 
           {#if zeigeHa}
-            {@const yaml = haKonfiguration(data.delivery.json_url)}
+            {const yaml = $derived(haKonfiguration(data.delivery.json_url))}
             <div class="space-y-2">
               <div class="flex justify-end">
                 <button
@@ -385,7 +385,7 @@
 
       <div class="flex flex-wrap gap-2">
         {#each data.interests as opt (opt.tag)}
-          {@const active = currentInterests.has(opt.tag)}
+          {const active = $derived(currentInterests.has(opt.tag))}
           <label
             class="flex items-center gap-2 rounded-full border px-3 py-1 text-sm {active
               ? 'border-accent-500 text-akzent'
@@ -479,7 +479,7 @@
 
     <!-- ── Das heutige Briefing ──────────────────────────────────────── -->
     {#if data.today?.content}
-      {@const c = data.today.content}
+      {const c = $derived(data.today.content)}
       <div class="space-y-6">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
           <h2 class="font-display text-2xl">
@@ -488,7 +488,7 @@
           </h2>
           <!-- Archiv: die Briefings liegen ohnehin in der Aufbewahrung, hier ist der Weg dorthin. -->
           {#if data.history && data.history.length > 1}
-            {@const neuestes = data.history[0]?.date}
+            {const neuestes = $derived(data.history[0]?.date)}
             <nav class="flex flex-wrap items-center gap-1.5 text-xs">
               {#each data.history as h (h.date)}
                 <a
@@ -507,8 +507,8 @@
 
         <!-- ── Dein Tag (aus dem Saganta-Kalender) ────────────────────── -->
         {#if c.day}
-          {@const d = c.day}
-          {@const groups = sessionGroups(d.sessions)}
+          {const d = $derived(c.day)}
+          {const groups = $derived(sessionGroups(d.sessions))}
           <div class="rounded-lg border border-border bg-surface-2 p-4 space-y-3">
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-2">
@@ -566,8 +566,8 @@
             {/if}
 
             {#if d.tomorrow}
-              {@const t = d.tomorrow}
-              {@const ersterMorgen = t.events?.[0]}
+              {const t = $derived(d.tomorrow)}
+              {const ersterMorgen = $derived(t.events?.[0])}
               <div class="border-t border-border pt-3 text-sm">
                 <span class="font-mono text-xs uppercase tracking-wider text-muted">Morgen</span>
                 <span class="ml-2">
@@ -585,7 +585,7 @@
         {/if}
 
         {#if c.weather}
-          {@const w = c.weather}
+          {const w = $derived(c.weather)}
           <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm">
             <span class="font-mono text-xs uppercase tracking-wider text-muted">
               Wetter{w.place ? ` · ${w.place}` : ''}

@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
-import { ApiFehler, api } from '$lib/notizen-api';
-import type { GesamtNetz, Notizbuch } from '$lib/types';
+import { ApiFehler, api } from '#lib/notizen-api.ts';
+import type { GesamtNetz, Notizbuch } from '#lib/types.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, fetch }) => {

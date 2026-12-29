@@ -1,10 +1,10 @@
-import type { IstBlock } from '$lib/istspur';
-import type { Rueckfrage } from '$lib/rueckfragen';
-import { anwesenheitRumpf, type AnwesenheitsFrage } from '$lib/anwesenheit';
-import { einzelKennung } from '$lib/terminkennung';
-import { monthGridDays } from '$lib/cal';
-import { jahrAus, jahrMonate, monatsGrenzen } from '$lib/jahr';
-import { env } from '$env/dynamic/private';
+import type { IstBlock } from '#lib/istspur.ts';
+import type { Rueckfrage } from '#lib/rueckfragen.ts';
+import { anwesenheitRumpf, type AnwesenheitsFrage } from '#lib/anwesenheit.ts';
+import { einzelKennung } from '#lib/terminkennung.ts';
+import { monthGridDays } from '#lib/cal.ts';
+import { jahrAus, jahrMonate, monatsGrenzen } from '#lib/jahr.ts';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { fail } from '@sveltejs/kit';
 import {
   backendSecret,
@@ -26,9 +26,9 @@ import {
   type Konflikt,
   type KonfliktVorschlag,
   type KonfliktWeg,
-} from '$lib/kalender-bff';
+} from '#lib/kalender-bff.ts';
 import { notizDazuAusFormular, notizenZu, type NotizKurz } from '@saganta/notizen-anschluss';
-import { notizAnschluss, terminKennung } from '$lib/server/notizen';
+import { notizAnschluss, terminKennung } from '#lib/server/notizen.ts';
 import {
   AUFGABEN_FARBE,
   AUFGABEN_KALENDER,
@@ -36,15 +36,15 @@ import {
   startOf,
   weekGridDays,
   type GeplanteAufgabe,
-} from '$lib/cal';
-import type { Beleg, LaufenderTimer } from '$lib/handzeit';
+} from '#lib/cal.ts';
+import type { Beleg, LaufenderTimer } from '#lib/handzeit.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { ausDeck, projektBaum, type BaumZeile } from '@saganta/ui';
-import { deckRuf, ladeDeckProjekte } from '$lib/server/projekte';
-import { ladeKontaktVerweise } from '$lib/server/kontakte';
-import { kontakteAmTermin, type KontaktVerweis } from '$lib/kontaktverweise';
-import { alsWochenbudget } from '$lib/wochenbudget';
-import { projektFeld } from '$lib/projektfeld';
+import { deckRuf, ladeDeckProjekte } from '#lib/server/projekte.ts';
+import { ladeKontaktVerweise } from '#lib/server/kontakte.ts';
+import { kontakteAmTermin, type KontaktVerweis } from '#lib/kontaktverweise.ts';
+import { alsWochenbudget } from '#lib/wochenbudget.ts';
+import { projektFeld } from '#lib/projektfeld.ts';
 
 const ALLOWED_DAYS = [7, 14, 30] as const;
 
@@ -138,9 +138,9 @@ export const load: PageServerLoad = async ({ locals, fetch, url }) => {
       ? deckRuf(locals.user, fetch, 'GET', '/api/wochenbudget').then(alsWochenbudget, () => null)
       : Promise.resolve(null);
 
-  if (locals.user && env.KALENDER_BFF_BASE_URL) {
+  if (locals.user && KALENDER_BFF_BASE_URL) {
     const token = kalenderBffToken(locals.user, backendSecret());
-    const baseUrl = env.KALENDER_BFF_BASE_URL;
+    const baseUrl = KALENDER_BFF_BASE_URL;
 
     let eventsPath: string;
     let aufgabenVon: string;
@@ -431,8 +431,8 @@ async function jahrLaden(
 }
 
 function bffCtx(locals: App.Locals): { base: string; token: string } | null {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) return null;
-  return { base: env.KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
+  if (!locals.user || !KALENDER_BFF_BASE_URL) return null;
+  return { base: KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
 }
 
 // Naive Start/End aus dem Formular (datetime-local bzw. Datum bei ganztags).

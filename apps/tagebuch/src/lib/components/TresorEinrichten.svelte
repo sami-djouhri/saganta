@@ -8,8 +8,8 @@
    * später vergeblich benutzen.
    */
   import { Button, Icon } from '@saganta/ui';
-  import { KryptoFehler, tresorAnlegen, sichererKontext } from '$lib/krypto';
-  import { oeffnen } from '$lib/tresor.svelte';
+  import { KryptoFehler, tresorAnlegen, sichererKontext } from '#lib/krypto.ts';
+  import { oeffnen } from '#lib/tresor.svelte.ts';
 
   let { fertig }: { fertig: () => void } = $props();
 

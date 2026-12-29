@@ -21,10 +21,6 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    // Eine kit-Kopie fuer die ganze App. @saganta/auth bringt als Entwicklungs-
-    // abhaengigkeit kit 2 mit, solange nicht alle Apps auf kit 3 sind (0d4f5e9e).
-    // Ohne dedupe loeste sein `redirect` die kit-2-Klasse auf, kit 3 erkennt die
-    // Weiterleitung per instanceof nicht und antwortet mit 500.
     dedupe: ['@sveltejs/kit'],
   },
   server: {

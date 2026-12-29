@@ -1,8 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import { notizDazuAusFormular, notizenZuEinem, projektbuchVon } from '@saganta/notizen-anschluss';
-import { notizAnschluss } from '$lib/server/notizen';
-import { api } from '$lib/projectdeck-api';
-import { stundenLesen } from '$lib/verwaltung';
+import { notizAnschluss } from '#lib/server/notizen.ts';
+import { api } from '#lib/projectdeck-api.ts';
+import { stundenLesen } from '#lib/verwaltung.ts';
 import type {
   Akte,
   KontaktAuswahl,
@@ -11,7 +11,7 @@ import type {
   Aufgabe,
   Logbuch,
   ProjektZeit,
-} from '$lib/types';
+} from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 async function resolve(locals: App.Locals, fetch: typeof globalThis.fetch, slug: string) {

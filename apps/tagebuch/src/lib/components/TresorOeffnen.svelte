@@ -14,8 +14,8 @@
     tresorOeffnen,
     tresorOeffnenMitWiederherstellung,
     type TresorPakete,
-  } from '$lib/krypto';
-  import { oeffnen, tresor } from '$lib/tresor.svelte';
+  } from '#lib/krypto.ts';
+  import { oeffnen, tresor } from '#lib/tresor.svelte.ts';
 
   let { pakete }: { pakete: TresorPakete } = $props();
 

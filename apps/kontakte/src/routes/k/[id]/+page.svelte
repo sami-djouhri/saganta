@@ -1,15 +1,15 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { Button, FehlerZustand, Icon, LeerZustand, NotizenBlock, appUrlById, projektUrl } from '@saganta/ui';
-  import KontaktFormular from '$lib/components/KontaktFormular.svelte';
-  import Profilbild from '$lib/components/Profilbild.svelte';
-  import { anzeigeName, datumLang, gruppenStil, telAdresse } from '$lib/anzeige';
-  import { ADRESS_ARTEN, MAIL_ARTEN, TELEFON_ARTEN, gegenrichtung } from '$lib/mehrfach';
-  import { ansicht } from '$lib/sicht/kontakt';
-  import { verschluesseltSpeichern } from '$lib/sicht/speichern';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import KontaktFormular from '#lib/components/KontaktFormular.svelte';
+  import Profilbild from '#lib/components/Profilbild.svelte';
+  import { anzeigeName, datumLang, gruppenStil, telAdresse } from '#lib/anzeige.ts';
+  import { ADRESS_ARTEN, MAIL_ARTEN, TELEFON_ARTEN, gegenrichtung } from '#lib/mehrfach.ts';
+  import { ansicht } from '#lib/sicht/kontakt.ts';
+  import { verschluesseltSpeichern } from '#lib/sicht/speichern.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -45,8 +45,8 @@
       return e instanceof Error ? e.message : 'Speichern fehlgeschlagen.';
     }
   }
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
-  const kalenderBasis = $derived(appUrlById('calendar', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
+  const kalenderBasis = $derived(appUrlById('calendar', page.url.host));
 
   function wocheVon(start: string | null): string {
     return start && /^\d{4}-\d{2}-\d{2}/.test(start) ? start.slice(0, 10) : '';
@@ -227,7 +227,7 @@
         {#each data.projekte.liste as p (p.id)}
           <li>
             <a
-              href={projektUrl(p.slug, $page.url.host)}
+              href={projektUrl(p.slug, page.url.host)}
               class="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-surface-2"
             >
               <span class="min-w-0 flex-1">

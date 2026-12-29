@@ -1,15 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { freieSchilder, netzLayoutGetrennt, type Schild } from '$lib/netz-sicht';
+  import { freieSchilder, netzLayoutGetrennt, type Schild } from '#lib/netz-sicht.ts';
   import {
     nachbarn,
     rahmen,
     type NetzKanteMitBuch,
     type NetzKnotenMitBuch,
     type Punkt,
-  } from '$lib/netz-layout';
-  import { verweisSchluessel } from '$lib/markdown';
+  } from '#lib/netz-layout.ts';
+  import { verweisSchluessel } from '#lib/markdown.ts';
 
   // Notizbücher kommen als Knoten mit `buch` und negativer Kennung mit (mitNotizbuechern).
   // Fehlende Notizen (`geist`) kommen mit Kennungen unter GEIST_BASIS mit.
@@ -318,9 +318,9 @@
 
     <g>
       {#each kanten as kante (`${kante.a}-${kante.b}`)}
-        {@const s = strecke(kante)}
+        {const s = $derived(strecke(kante))}
         {#if s}
-          {@const hell = umfeld?.has(kante.a) && umfeld?.has(kante.b) && (kante.a === brennpunkt || kante.b === brennpunkt)}
+          {const hell = $derived(umfeld?.has(kante.a) && umfeld?.has(kante.b) && (kante.a === brennpunkt || kante.b === brennpunkt))}
           <line
             {...s}
             class="netz-kante {kante.art} {hell ? 'hell' : umfeld ? 'blass' : ''}"
@@ -331,15 +331,15 @@
       {/each}
 
       {#each knoten as n (n.id)}
-        {@const welt = lage.get(n.id)}
+        {const welt = $derived(lage.get(n.id))}
         {#if welt}
-          {@const p = bild(welt)}
-          {@const r = radius(n)}
-          {@const ton = farbe(n)}
-          {@const gewaehlt = auswahl === n.id}
+          {const p = $derived(bild(welt))}
+          {const r = $derived(radius(n))}
+          {const ton = $derived(farbe(n))}
+          {const gewaehlt = $derived(auswahl === n.id)}
           <!-- Die gewählte Notiz und ihre Nachbarn gewinnen gegen die Suche: sonst
                verblasste die eben angetippte Notiz, nur weil sie nicht passt. -->
-          {@const blass = umfeld ? !umfeld.has(n.id) : treffer ? !treffer.has(n.id) : false}
+          {const blass = $derived(umfeld ? !umfeld.has(n.id) : treffer ? !treffer.has(n.id) : false)}
           <g
             class="netz-knoten {blass ? 'blass' : ''}"
             transform="translate({p.x} {p.y})"

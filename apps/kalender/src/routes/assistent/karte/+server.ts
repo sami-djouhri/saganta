@@ -1,8 +1,8 @@
 import { error, json } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
-import { ctx, fehlerText } from '$lib/server/gewohnheiten';
-import { kalenderBffFetch, type KalenderCalendar } from '$lib/kalender-bff';
-import { kalenderVorgabe, kartenAufrufe } from '$lib/assistent';
+import { ctx, fehlerText } from '#lib/server/gewohnheiten.ts';
+import { kalenderBffFetch, type KalenderCalendar } from '#lib/kalender-bff.ts';
+import { kalenderVorgabe, kartenAufrufe } from '#lib/assistent.ts';
 import type { RequestHandler } from './$types';
 
 /**

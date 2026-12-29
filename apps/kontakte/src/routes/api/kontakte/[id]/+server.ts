@@ -1,5 +1,5 @@
 /** Einen verschluesselten Kontakt aendern: neues Chiffrat samt Spiegel. */
-import { nurVerschluesselt, weiter } from '$lib/server/durchreichen';
+import { nurVerschluesselt, weiter } from '#lib/server/durchreichen.ts';
 import type { RequestHandler } from './$types';
 
 export const PATCH: RequestHandler = async ({ locals, fetch, request, params }) =>

@@ -24,7 +24,7 @@ export default defineConfig({
       '@saganta/ui': fileURLToPath(new URL('./ui-schlank.ts', import.meta.url)),
       $lib: fileURLToPath(new URL('../src/lib', import.meta.url)),
       '$app/forms': fileURLToPath(new URL('./app-forms-attrappe.ts', import.meta.url)),
-      '$app/stores': fileURLToPath(new URL('./app-forms-attrappe.ts', import.meta.url)),
+      '$app/state': fileURLToPath(new URL('./app-forms-attrappe.ts', import.meta.url)),
       '$app/navigation': fileURLToPath(new URL('./app-forms-attrappe.ts', import.meta.url)),
     },
   },

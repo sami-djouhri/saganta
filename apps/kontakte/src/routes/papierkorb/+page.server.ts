@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
-import type { Kontakt } from '$lib/typen';
-import { dienst, dienstCtx, ursache } from '$lib/server/dienst';
+import type { Kontakt } from '#lib/typen.ts';
+import { dienst, dienstCtx, ursache } from '#lib/server/dienst.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {

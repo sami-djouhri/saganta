@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Kontakt } from '$lib/typen';
+import type { Kontakt } from '#lib/typen.ts';
 import { anstehendAus, ansicht, gruppenAus, klartextZumSpeichern, sortiert, spiegelAus } from './kontakt';
 import { klartextAus } from './krypto';
 

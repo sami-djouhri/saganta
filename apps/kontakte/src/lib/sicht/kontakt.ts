@@ -1,6 +1,6 @@
-import type { Anstehend, Kontakt } from '$lib/typen';
-import { listenVon } from '$lib/mehrfach';
-import { anzeigeName } from '$lib/anzeige';
+import type { Anstehend, Kontakt } from '#lib/typen.ts';
+import { listenVon } from '#lib/mehrfach.ts';
+import { anzeigeName } from '#lib/anzeige.ts';
 import type { KontaktKlartext } from './krypto';
 
 /** Ein Kontakt, wie die Seiten ihn zeigen: offen, entschlüsselt oder gesperrt. */

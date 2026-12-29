@@ -72,7 +72,7 @@
       <h2 class="font-mono text-xs uppercase tracking-wider text-muted">{g.titel}</h2>
       <ul class="divide-y divide-border rounded-xl border border-border bg-surface-2/60">
         {#each g.liste as t (t.kind + t.id)}
-          {@const link = ziel(t)}
+          {const link = $derived(ziel(t))}
           <li>
             {#if link}
               <a href={link} class="flex items-baseline justify-between gap-3 px-4 py-3 hover:bg-surface-2">

@@ -1,5 +1,5 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
-import { dayKeyOf, endMinuteOfDay, isMultiDay, minutesOfDay, startOf } from '$lib/cal';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
+import { dayKeyOf, endMinuteOfDay, isMultiDay, minutesOfDay, startOf } from '#lib/cal.ts';
 
 /** Wacher Tag wie in der App (Luecken.kt: 07:00 bis 21:00). */
 export const WACH_AB = 7 * 60;

@@ -1,13 +1,13 @@
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { error, json } from '@sveltejs/kit';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
-import { fehlerText } from '$lib/server/gewohnheiten';
-import { alsZeitbudget, pruefeAnfrage } from '$lib/zeitbudget';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
+import { fehlerText } from '#lib/server/gewohnheiten.ts';
+import { alsZeitbudget, pruefeAnfrage } from '#lib/zeitbudget.ts';
 import type { RequestHandler } from './$types';
 
 function ctx(locals: App.Locals) {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) error(401, 'nicht angemeldet');
-  return { base: env.KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
+  if (!locals.user || !KALENDER_BFF_BASE_URL) error(401, 'nicht angemeldet');
+  return { base: KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
 }
 
 export const GET: RequestHandler = async ({ locals, fetch }) => {

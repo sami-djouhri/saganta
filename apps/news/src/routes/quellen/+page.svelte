@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon } from '@saganta/ui';
-  import { STATUS_TEXT, kategorien } from '$lib/einstellungen';
+  import { STATUS_TEXT, kategorien } from '#lib/einstellungen.ts';
   import type { ActionData, PageData } from './$types';
 
   interface Props {

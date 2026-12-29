@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException
+from prometheus_client import Counter
 from pydantic import BaseModel, Field
 
 from . import aktionen, eingang, modell
@@ -136,6 +137,16 @@ class EingangIn(BaseModel):
 
 _FRAGE_TEXT = {"einkauf": "Auf die Einkaufsliste", "aufgabe": "Als Aufgabe", "notiz": "Als Notiz"}
 
+#: Wie gut trifft der Sprach-Eingang? Nur Ergebnis und Ziel, nie der Text.
+#: Entscheidet, ob sich Parakeet daheim lohnt (Aufgabe 2ad1593a): oft
+#: ``nachfrage`` oder ``nichts`` heisst, die Erkennung liefert schlechte Saetze.
+EINGANG = Counter("saganta_eingang_total", "Gesprochene Saetze am Sprach-Eingang",
+                  ["ergebnis", "ziel"])
+for _ergebnis, _ziele in (("geschrieben", _FRAGE_TEXT), ("fehler", _FRAGE_TEXT),
+                          ("nachfrage", ("-",)), ("nichts", ("-",))):
+    for _ziel in _ziele:
+        EINGANG.labels(_ergebnis, _ziel)  # ab Start mit 0 da, sonst fehlt die Reihe bis zum ersten Satz
+
 
 @router.post("/api/eingang")
 async def sprach_eingang(data: EingangIn, me: Me = AktuellerNutzer) -> dict:
@@ -148,6 +159,7 @@ async def sprach_eingang(data: EingangIn, me: Me = AktuellerNutzer) -> dict:
     e = eingang.einordnen(data.text, _date.today())
     if e.art is None:
         if not e.eintraege:
+            EINGANG.labels("nichts", "-").inc()
             return {"geschrieben": False, "satz": "Ich habe nichts verstanden.", "karten": []}
         text = e.eintraege[0]
         optionen = []
@@ -155,6 +167,7 @@ async def sprach_eingang(data: EingangIn, me: Me = AktuellerNutzer) -> dict:
             eintraege = eingang.einkauf_teilen(text) if art == "einkauf" else [text[:1].upper() + text[1:]]
             optionen.append({"text": _FRAGE_TEXT[art], "daten": {"aktion": {
                 "aktion": art, "eintraege": eintraege or [text], "schluessel": f"{data.schluessel}-{i}"}}})
+        EINGANG.labels("nachfrage", "-").inc()
         return {"geschrieben": False, "satz": "Wohin damit?",
                 "karten": [{"id": "k1", "art": "eingang", "text": text, "optionen": optionen, "hinweis": None}]}
     a = aktionen.Aktion(aktion=e.art, eintraege=e.eintraege, tag=e.tag, faellig=e.faellig,
@@ -162,7 +175,9 @@ async def sprach_eingang(data: EingangIn, me: Me = AktuellerNutzer) -> dict:
     try:
         ergebnis = await aktionen.ausfuehren(a, rufer(me))
     except aktionen.AbrufFehler as fehler:
+        EINGANG.labels("fehler", e.art).inc()
         raise HTTPException(502, str(fehler)[:300]) from fehler
+    EINGANG.labels("geschrieben", e.art).inc()
     return {"geschrieben": True, **ergebnis, "karten": []}
 
 

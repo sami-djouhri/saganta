@@ -4,14 +4,14 @@ import type { SagantaUser } from './types.js';
 interface JwtHeader {
   alg: 'HS256' | 'ES256';
   typ: 'JWT';
-  kid?: string;
+  kid?: string | undefined;
 }
 
 interface BackendClaims {
   iss: 'saganta';
   sub: string;
   email: string;
-  name?: string;
+  name?: string | undefined;
   groups: string[];
   aud: string;
   iat: number;
@@ -41,7 +41,7 @@ export interface IssueBackendTokenOptions {
   /** Lebensdauer in Sekunden. Default: 60s. */
   ttlSeconds?: number;
   /** Optional Key-ID für Rotation. */
-  kid?: string;
+  kid?: string | undefined;
 }
 
 /**

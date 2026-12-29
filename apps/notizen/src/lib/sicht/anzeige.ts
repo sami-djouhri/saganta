@@ -7,7 +7,7 @@
  * Dienst für private Notizen nicht mehr kann: Suche, Tag-Filter und die
  * `[[Titel]]`-Verweise. Rein und ohne Browser testbar (anzeige.test.ts).
  */
-import { TEXT_VERWEIS, verweisSchluessel } from '$lib/markdown';
+import { TEXT_VERWEIS, verweisSchluessel } from '#lib/markdown.ts';
 import type { NotizKlartext } from './krypto';
 
 export const GESPERRT_TITEL = 'Private Notiz (gesperrt)';

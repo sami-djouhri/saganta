@@ -1,9 +1,28 @@
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
+// SvelteKit 3 liest svelte.config.js nicht mehr; die Konfiguration steht im Plugin.
 export default defineConfig({
-  plugins: [tailwindcss(), sveltekit()],
+  plugins: [
+    tailwindcss(),
+    sveltekit({
+      preprocess: vitePreprocess(),
+      // In-App-Updater: Git-SHA als APP_VERSION (Build-Zeit!) -> _app/version.json,
+      // pollInterval -> `updated.current` aus $app/state -> <UpdateBanner> im Layout.
+      version: {
+        name: process.env.APP_VERSION ?? 'dev',
+        pollInterval: 60_000,
+      },
+      adapter: adapter({ out: 'build' }),
+      csrf: { trustedOrigins: [] },
+    }),
+  ],
+  resolve: {
+    dedupe: ['@sveltejs/kit'],
+  },
   server: {
     port: 8203,
     strictPort: true,

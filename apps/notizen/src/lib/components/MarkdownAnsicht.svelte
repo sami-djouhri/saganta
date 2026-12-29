@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { rendern, type VerweisAufloeser } from '$lib/markdown';
+  import { rendern, type VerweisAufloeser } from '#lib/markdown.ts';
 
   let {
     quelle = '',

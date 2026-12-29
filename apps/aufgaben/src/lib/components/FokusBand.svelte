@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { Icon } from '@saganta/ui';
-  import { RUECKFRAGE_AB_MS, gesamtMs, minutenFuerDauer, uhrText } from '$lib/fokus';
-  import { fokus } from '$lib/fokus-speicher.svelte';
+  import { RUECKFRAGE_AB_MS, gesamtMs, minutenFuerDauer, uhrText } from '#lib/fokus.ts';
+  import { fokus } from '#lib/fokus-speicher.svelte.ts';
 
   let jetzt = $state(Date.now());
   $effect(() => {
@@ -15,7 +15,7 @@
 </script>
 
 {#if fokus.aktiv}
-  {@const f = fokus.aktiv}
+  {const f = $derived(fokus.aktiv)}
   <div
     class="sticky top-0 z-40 flex items-center gap-3 border-b border-accent-500/40 bg-surface-2/95 px-4 py-2 backdrop-blur"
     role="status"

@@ -1,8 +1,8 @@
 <script lang="ts">
   import '../app.css';
   import { TopBar, UpdateBanner, CommandPalette, AppHinweis, buildAppCommands, AppRahmen } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import { NAV } from '$lib/meta';
+  import { page } from '$app/state';
+  import { NAV } from '#lib/meta.ts';
   import type { LayoutData } from './$types';
 
   interface Props {
@@ -19,7 +19,7 @@
     <TopBar app="Projekte" user={data.user} currentAppId="projectdeck" host={data.host} />
     <AppHinweis app="projectdeck" name="Projekte" />
     <CommandPalette commands={buildAppCommands('projectdeck', data.host)} />
-    <AppRahmen nav={NAV} pfad={$page.url.pathname} breite="breit">
+    <AppRahmen nav={NAV} pfad={page.url.pathname} breite="breit">
       {@render children()}
     </AppRahmen>
   {:else}

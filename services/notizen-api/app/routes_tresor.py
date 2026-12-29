@@ -1,7 +1,7 @@
 """Der Notiz-Tresor: verpackte Schluessel holen und einmal einrichten.
 
 Eine Passphrase fuer Tagebuch und Notizen (Entscheid 2026-11-22). Dafuer
-holt dieser Dienst die verpackten Pakete **lesend** beim tagebuch-api ab und
+holt dieser Dienst die verpackten Pakete **lesend** beim tresor-api ab und
 reicht sie durch; die Einträge des Tagebuchs fragt er nie an. Geoeffnet wird
 alles im Geraet: Passphrase → Tagebuch-Schluessel → Notiz-Schluessel.
 
@@ -12,15 +12,11 @@ Passphrase zu vermuten.
 
 from __future__ import annotations
 
-import json
-import time
-import urllib.error
-import urllib.request
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from jose import jwt
 from pydantic import BaseModel, Field
+from saganta_dienst import tresor_wurzel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,8 +31,8 @@ from .sicht import bestand_versiegeln
 log = structlog.get_logger()
 router = APIRouter()
 
+TRESOR_ZIELGRUPPE = "tresor-api"
 TAGEBUCH_ZIELGRUPPE = "tagebuch-api"
-FRIST_S = 4.0
 GEMEINSAMES_BUCH = "Homelab"
 
 
@@ -55,39 +51,49 @@ class TresorAus(BaseModel):
     notizen: NotizSchluessel | None = None
 
 
+class PassphraseAn(BaseModel):
+    """Nur der Passphrase-Zweig, Grenzen wie im tresor-api (schemas.PassphraseAn), das Paket enger: ein verpackter AES-Schluessel ist 64 Zeichen lang."""
+
+    kdf: str = Field(default="PBKDF2-SHA256", max_length=32)
+    kdf_iterationen: int = Field(ge=310_000, le=10_000_000)
+    salz_passphrase: str = Field(min_length=1, max_length=64)
+    wrap_passphrase: str = Field(min_length=1, max_length=400)
+    wrap_passphrase_iv: str = Field(min_length=1, max_length=32)
+
+
+class WurzelAn(PassphraseAn):
+    """Die ganze Wurzel eines neuen Kontos: Passphrase- und Notfallzettel-Zweig.
+
+    Grenzen wie im tresor-api (schemas.TresorAn), die Pakete so eng wie beim
+    Passphrase-Zweig.
+    """
+
+    salz_wiederherstellung: str = Field(min_length=1, max_length=64)
+    wrap_wiederherstellung: str = Field(min_length=1, max_length=400)
+    wrap_wiederherstellung_iv: str = Field(min_length=1, max_length=32)
+
+
 class EingerichtetAus(BaseModel):
     versiegelt: int
     gemeinsames_buch_id: int
 
 
-def _token(sub: str) -> str:
-    jetzt_s = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": sub, "aud": TAGEBUCH_ZIELGRUPPE, "iat": jetzt_s, "exp": jetzt_s + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
-
-
 def tagebuch_pakete(sub: str) -> tuple[str, dict | None]:
-    """Die verpackten Tagebuch-Schluessel; (status, pakete)."""
-    if not settings.tagebuch_api_url:
-        return "nicht_erreichbar", None
-    anfrage = urllib.request.Request(
-        settings.tagebuch_api_url.rstrip("/") + "/api/tresor",
-        headers={"Authorization": f"Bearer {_token(sub)}", "Accept": "application/json"},
+    """Die verpackten Wurzel-Schluessel; (status, pakete).
+
+    Erst der tresor-api, dahinter der tagebuch-api als Rueckweg, bis dessen
+    URL leer ist (saganta_dienst.tresor_wurzel). Der Name bleibt, weil das
+    Antwortfeld ``tagebuch`` heisst und die Oberflaeche daran haengt.
+    """
+    return tresor_wurzel.pakete_holen(
+        sub,
+        [
+            (settings.tresor_api_url, TRESOR_ZIELGRUPPE),
+            (settings.tagebuch_api_url, TAGEBUCH_ZIELGRUPPE),
+        ],
+        settings.jwt_secret,
+        settings.jwt_algorithm,
     )
-    try:
-        with urllib.request.urlopen(anfrage, timeout=FRIST_S) as antwort:
-            return "ok", json.loads(antwort.read())
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return "fehlt", None
-        log.warning("tagebuch_tresor.fehler", status=exc.code)
-        return "nicht_erreichbar", None
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        log.warning("tagebuch_tresor.nicht_erreichbar", fehler=repr(exc)[:200])
-        return "nicht_erreichbar", None
 
 
 def _schluessel_aus(t: NotizTresor) -> NotizSchluessel:
@@ -150,3 +156,68 @@ def einrichten(
     db_modul.klartext_reste_tilgen()
     log.info("notiz_tresor.eingerichtet", versiegelt=anzahl)
     return EingerichtetAus(versiegelt=anzahl, gemeinsames_buch_id=buch.id)
+
+
+@router.post("/passphrase")
+def passphrase_wechseln(daten: PassphraseAn, me: Me = Depends(verify_jwt)) -> dict:
+    """Den neu verpackten Passphrase-Zweig an die Wurzel durchreichen.
+
+    Seit das Tagebuch gestoppt ist, gibt es keine Oberflaeche mehr, die das
+    Passwort aendert; der tresor-api liegt allein im internen Netz und hat
+    keinen Browserweg. Verpackt wird im Geraet, hier laeuft nur das Paket
+    durch. Der Wiederherstellungs-Zweig bleibt unberuehrt.
+
+    Geschrieben wird nur dort, wo die Wurzel liegt (``passphrase_setzen``):
+    ist der tresor-api unerreichbar, scheitert der Wechsel mit 503, statt auf
+    den tagebuch-api durchzufallen.
+    """
+    zustand, pakete = tresor_wurzel.passphrase_setzen(
+        me.sub,
+        [
+            (settings.tresor_api_url, TRESOR_ZIELGRUPPE),
+            (settings.tagebuch_api_url, TAGEBUCH_ZIELGRUPPE),
+        ],
+        daten.model_dump(),
+        settings.jwt_secret,
+        settings.jwt_algorithm,
+    )
+    if zustand == tresor_wurzel.FEHLT:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Noch kein Tresor eingerichtet.")
+    if zustand != tresor_wurzel.OK:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Der Schluesseldienst antwortet nicht. Die Passphrase ist unveraendert.",
+        )
+    log.info("notiz_tresor.passphrase_gewechselt")
+    return {"tagebuch_status": zustand, "tagebuch": pakete}
+
+
+@router.put("/wurzel", status_code=status.HTTP_201_CREATED)
+def wurzel_anlegen(daten: WurzelAn, me: Me = Depends(verify_jwt)) -> dict:
+    """Die Tresor-Wurzel eines neuen Kontos anlegen, durchgereicht (seit 2026-12-28).
+
+    Bis zum Stilllegen des Tagebuchs ging das nur in dessen Oberflaeche. Der
+    Datenschluessel entsteht im Geraet und kommt hier nur verpackt durch.
+
+    Geschrieben wird allein an den tresor-api, nie an den tagebuch-api. Ein
+    zweites Anlegen lehnt der tresor-api ab (409), und das reicht dieser
+    Dienst unveraendert weiter: eine neue Wurzel neben der alten machte
+    Notizen und Kontakte unlesbar. Unerreichbar endet mit 503.
+    """
+    zustand, pakete = tresor_wurzel.wurzel_anlegen(
+        me.sub,
+        settings.tresor_api_url,
+        TRESOR_ZIELGRUPPE,
+        daten.model_dump(),
+        settings.jwt_secret,
+        settings.jwt_algorithm,
+    )
+    if zustand == tresor_wurzel.SCHON_DA:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Es gibt bereits einen Tresor.")
+    if zustand != tresor_wurzel.OK:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Der Schluesseldienst antwortet nicht. Es wurde nichts angelegt.",
+        )
+    log.info("notiz_tresor.wurzel_angelegt")
+    return {"tagebuch_status": zustand, "tagebuch": pakete}

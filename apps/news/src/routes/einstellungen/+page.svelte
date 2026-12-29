@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { TAGESTYPEN, gewichteListe } from '$lib/einstellungen';
+  import { TAGESTYPEN, gewichteListe } from '#lib/einstellungen.ts';
   import type { ActionData, PageData } from './$types';
 
   interface Props {
@@ -39,7 +39,7 @@
   {#if data.fehler}
     <FehlerZustand ursache="Der Nachrichtendienst ist gerade nicht erreichbar." />
   {:else if data.profil}
-    {@const p = data.profil}
+    {const p = $derived(data.profil)}
     <form method="POST" action="?/speichern" use:enhance={() => async ({ update }) => update({ reset: false })} class="space-y-6">
       <div class="rounded-lg border border-border bg-surface-2 p-5">
         <h2 class="font-display text-xl">Themen</h2>

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { LeerZustand } from '@saganta/ui';
-  import type { Gewohnheit } from '$lib/gewohnheit';
-  import { freieQuellen, minutenText, quelleText, quellenFuer, wahlWert, type GeseheneQuelle } from '$lib/quellen';
+  import type { Gewohnheit } from '#lib/gewohnheit.ts';
+  import { freieQuellen, minutenText, quelleText, quellenFuer, wahlWert, type GeseheneQuelle } from '#lib/quellen.ts';
 
   interface Props {
     gewohnheiten: Gewohnheit[];
@@ -163,7 +163,7 @@
 
 <!-- Woher gemessene Zeit aufs Wochenziel zaehlt. Vorher ging das ausser fuers Telefon nur per SQL. -->
 {#snippet messquellen(id: string, alle: GeseheneQuelle[])}
-  {@const eigene = quellenFuer(alle, id)}
+  {const eigene = $derived(quellenFuer(alle, id))}
   <div class="space-y-2 border-t border-border pt-3 text-sm">
     <p class="text-muted">Messquellen <span class="text-xs">(zählen aufs Wochenziel, letzte 60 Tage)</span></p>
     {#each eigene as q (q.dienst + '/' + q.kennung)}

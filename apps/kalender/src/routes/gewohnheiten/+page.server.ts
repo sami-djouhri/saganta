@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { ctx, gewohnheitAktionen, gewohnheitenLaden } from '$lib/server/gewohnheiten';
+import { ctx, gewohnheitAktionen, gewohnheitenLaden } from '#lib/server/gewohnheiten.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {

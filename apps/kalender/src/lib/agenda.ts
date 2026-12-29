@@ -1,5 +1,5 @@
-import type { KalenderEvent } from '$lib/kalender-bff';
-import { byStart, dayKeyOf, endOf, fmtTime, inclusiveEndKey, isMultiDay, shiftDay, startOf } from '$lib/cal';
+import type { KalenderEvent } from '#lib/kalender-bff.ts';
+import { byStart, dayKeyOf, endOf, fmtTime, inclusiveEndKey, isMultiDay, shiftDay, startOf } from '#lib/cal.ts';
 
 export interface AgendaEintrag {
   ev: KalenderEvent;

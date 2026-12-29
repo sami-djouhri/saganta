@@ -1,15 +1,15 @@
 <script lang="ts">
   import { FehlerZustand, Icon, LeerZustand, appUrlById, inhaltsfarbe } from '@saganta/ui';
-  import { page } from '$app/stores';
-  import AufgabeZeile from '$lib/components/AufgabeZeile.svelte';
-  import AufgabeDialog from '$lib/components/AufgabeDialog.svelte';
-  import type { Aufgabe } from '$lib/aufgaben-bff';
-  import { browser } from '$app/environment';
-  import { PRIORITAETEN, PRIO_STIL, istOffen } from '$lib/ordnen';
-  import { BEREICH_PROJEKTE, SORTIERUNG_KOPF, SORTIERUNG_NAME, bereichsLeiste, imBereich, sortiert, sortierungAus, type Sortierung } from '$lib/ueberblick';
-  import { filterSlugs, passtZuProjekten } from '$lib/projektfilter';
-  import ProjektOptionen from '$lib/components/ProjektOptionen.svelte';
-  import { nachWiedervorlage, warteEtikett, wartend } from '$lib/warten';
+  import { page } from '$app/state';
+  import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+  import AufgabeDialog from '#lib/components/AufgabeDialog.svelte';
+  import type { Aufgabe } from '#lib/aufgaben-bff.ts';
+  import { browser } from '$app/env';
+  import { PRIORITAETEN, PRIO_STIL, istOffen } from '#lib/ordnen.ts';
+  import { BEREICH_PROJEKTE, SORTIERUNG_KOPF, SORTIERUNG_NAME, bereichsLeiste, imBereich, sortiert, sortierungAus, type Sortierung } from '#lib/ueberblick.ts';
+  import { filterSlugs, passtZuProjekten } from '#lib/projektfilter.ts';
+  import ProjektOptionen from '#lib/components/ProjektOptionen.svelte';
+  import { nachWiedervorlage, warteEtikett, wartend } from '#lib/warten.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -17,7 +17,7 @@
   const heute = $derived(data.heute);
   const projekteNach = $derived(new Map(data.projekte.map((p) => [p.id, p])));
   const listenNach = $derived(new Map(data.listen.map((l) => [l.id, l])));
-  const notizenBasis = $derived(appUrlById('notizen', $page.url.host));
+  const notizenBasis = $derived(appUrlById('notizen', page.url.host));
 
   // Die Filter leben im Browser, nicht in der Adresse: sie sind eine Sicht auf
   // dieselbe Liste, kein eigener Ort. Ein Neuladen setzt sie bewusst zurueck.

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, LeerZustand } from '@saganta/ui';
   import ProjektMarke from './ProjektMarke.svelte';
-  import type { KalenderEvent } from '$lib/kalender-bff';
+  import type { KalenderEvent } from '#lib/kalender-bff.ts';
   import {
     type CalMeta,
     dayKeyOf,
@@ -12,8 +12,8 @@
     isPast,
     istAufgabe,
     localYmd,
-  } from '$lib/cal';
-  import { agendaTage, agendaZeit, jetztIndex } from '$lib/agenda';
+  } from '#lib/cal.ts';
+  import { agendaTage, agendaZeit, jetztIndex } from '#lib/agenda.ts';
 
   interface Props {
     items: KalenderEvent[];
@@ -85,7 +85,7 @@
 {:else}
   <ol class="space-y-5">
     {#each grouped as [day, eintraege] (day)}
-      {@const linie = day === heute && nowMs !== null ? jetztIndex(eintraege, nowMs) : null}
+      {const linie = $derived(day === heute && nowMs !== null ? jetztIndex(eintraege, nowMs) : null)}
       <li class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <h3 class="flex items-start gap-2 pt-1 font-mono text-sm uppercase tracking-wider text-muted sm:flex-col sm:gap-1">
           <span class="text-text">{dayLabel(day, nowMs)}</span>
@@ -97,9 +97,9 @@
         </h3>
         <ul class="space-y-1.5">
           {#each eintraege as eintrag, i (eintrag.ev.id)}
-            {@const ev = eintrag.ev}
-            {@const color = eventColor(ev, calMeta)}
-            {@const [zeitOben, zeitUnten] = agendaZeit(eintrag)}
+            {const ev = $derived(eintrag.ev)}
+            {const color = $derived(eventColor(ev, calMeta))}
+            {const [zeitOben, zeitUnten] = $derived(agendaZeit(eintrag))}
             {#if linie === i}
               <li class="flex items-center gap-2 px-1 text-xs text-fehler" aria-label="Jetzt">
                 <span class="h-2 w-2 rounded-full bg-fehler"></span><span class="h-px flex-1 bg-fehler/70"></span>jetzt

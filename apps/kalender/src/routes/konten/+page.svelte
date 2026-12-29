@@ -3,8 +3,8 @@
   import { FehlerZustand, ursacheVon } from '@saganta/ui';
   import type { ActionData, PageData } from './$types';
   import type { Eintrag } from './+page.server';
-  import { DAYTYPE_TINT, monthLabel } from '$lib/cal';
-  import { jahrMonate, monatsRaster } from '$lib/jahr';
+  import { DAYTYPE_TINT, monthLabel } from '#lib/cal.ts';
+  import { jahrMonate, monatsRaster } from '#lib/jahr.ts';
 
   interface Props {
     data: PageData;
@@ -249,7 +249,7 @@
       {#if spStunden.length}
         <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {#each spStunden as s (s.von)}
-            {@const aus = spAusfall.has(s.von)}
+            {const aus = $derived(spAusfall.has(s.von))}
             <li class="flex items-center gap-3 px-3 py-2">
               <span class="min-w-0 flex-1 {aus ? 'text-muted line-through' : ''}">{s.von}–{s.bis} {s.fach}</span>
               <form method="POST" action="?/ausfall" use:enhance>

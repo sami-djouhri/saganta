@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon } from '@saganta/ui';
-  import type { KalenderEvent } from '$lib/kalender-bff';
+  import type { KalenderEvent } from '#lib/kalender-bff.ts';
   import {
     type CalMeta,
     DAYTYPE_DOT,
@@ -17,9 +17,9 @@
     isMultiDay,
     localYmd,
     minutesOfDay,
-  } from '$lib/cal';
-  import { dauerText } from '$lib/terminzeit';
-  import { dauerKurz, handyJeTag, istFarbe, istFenster, istJeTag, istSicht, spurAnzahl, spurLage, type IstBlock } from '$lib/istspur';
+  } from '#lib/cal.ts';
+  import { dauerText } from '#lib/terminzeit.ts';
+  import { dauerKurz, handyJeTag, istFarbe, istFenster, istJeTag, istSicht, spurAnzahl, spurLage, type IstBlock } from '#lib/istspur.ts';
 
   interface Props {
     days: string[]; // 7 Keys Mo–So
@@ -366,8 +366,8 @@
   <div class="grid border-b border-border" style="grid-template-columns: 3rem repeat(7, 1fr)">
     <div class="sticky left-0 z-20 border-r border-border bg-surface"></div>
     {#each days as d (d)}
-      {@const h = dayHead(d)}
-      {@const handy = handyTage.get(d) ?? 0}
+      {const h = $derived(dayHead(d))}
+      {const handy = $derived(handyTage.get(d) ?? 0)}
       <div
         class="flex flex-wrap items-center justify-center gap-x-1.5 border-r border-border/70 py-2 text-center last:border-r-0 {d === today
           ? 'bg-accent-500/[0.07]'
@@ -402,10 +402,10 @@
       <span class="sr-only">Ganztägig</span>
     </div>
     {#each days as d (d)}
-      {@const cell = layout.byDay.get(d)}
+      {const cell = $derived(layout.byDay.get(d))}
       <div class="min-h-[1.75rem] space-y-0.5 border-r border-border/70 p-1 last:border-r-0">
         {#each cell?.allDay ?? [] as ev (ev.id + d)}
-          {@const dtype = dayTypeKeyOf(ev)}
+          {const dtype = $derived(dayTypeKeyOf(ev))}
           <button
             type="button"
             onclick={() => onSelectEvent(ev)}
@@ -443,9 +443,9 @@
     </div>
 
     {#each days as d, col (d)}
-      {@const cell = layout.byDay.get(d)}
-      {@const istHier = istTage.get(d) ?? []}
-      {@const rand = IST_PX * spurAnzahl(istHier)}
+      {const cell = $derived(layout.byDay.get(d))}
+      {const istHier = $derived(istTage.get(d) ?? [])}
+      {const rand = $derived(IST_PX * spurAnzahl(istHier))}
       <div
         class="relative border-r border-border/70 last:border-r-0 {d === today ? 'bg-accent-500/[0.05]' : isWeekendCol(d) ? 'bg-black/[0.07]' : ''}"
         style="height:{layout.height}px"
@@ -480,7 +480,7 @@
 
         <!-- Arbeit/Schule-Bänder (Hintergrund) -->
         {#each cell?.bands ?? [] as b (b.ev.id + d)}
-          {@const dtype = dayTypeKeyOf(b.ev)}
+          {const dtype = $derived(dayTypeKeyOf(b.ev))}
           <div
             class="pointer-events-none absolute inset-x-0.5 rounded-sm border-l-2"
             style="top:{b.top}px; height:{b.height}px; background-color:{dtype
@@ -493,8 +493,8 @@
 
         <!-- Getimte Termine -->
         {#each cell?.timed ?? [] as b (b.ev.id + d)}
-          {@const c = eventColor(b.ev, calMeta)}
-          {@const extra = dehnung?.id === b.ev.id ? (auf15(dehnung.dy) / 60) * HOUR_H : 0}
+          {const c = $derived(eventColor(b.ev, calMeta))}
+          {const extra = $derived(dehnung?.id === b.ev.id ? (auf15(dehnung.dy) / 60) * HOUR_H : 0)}
           <button
             type="button"
             onclick={(e) => {
@@ -546,7 +546,7 @@
 
         <!-- Ist-Spur: was gemessen wurde, rechts neben dem Geplanten. -->
         {#each istHier as st, i (i)}
-          {@const sicht = istSicht(st, layout.startHour * 60)}
+          {const sicht = $derived(istSicht(st, layout.startHour * 60))}
           <div
             class="absolute rounded-sm opacity-80"
             style="right:{spurLage(st, istHier).index * IST_PX}px; top:{((sicht.von - layout.startHour * 60) / 60) * HOUR_H}px; height:{Math.max(

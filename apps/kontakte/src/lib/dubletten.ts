@@ -1,5 +1,5 @@
-import type { Jahrestag, TerminVerweis } from '$lib/typen';
-import { einzelfelder, listenVon, type Beziehung, type Eintrag, type Verweis } from '$lib/mehrfach';
+import type { Jahrestag, TerminVerweis } from '#lib/typen.ts';
+import { einzelfelder, listenVon, type Beziehung, type Eintrag, type Verweis } from '#lib/mehrfach.ts';
 
 /** Was beide Regeln von einem Kontakt brauchen; passt auf `KontaktSicht`. */
 export interface DublettenKontakt {

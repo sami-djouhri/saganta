@@ -10,7 +10,7 @@ import {
   type MailArt,
   type TelefonArt,
   type Verweis,
-} from '$lib/mehrfach';
+} from '#lib/mehrfach.ts';
 
 const KDF_NAME = 'PBKDF2-SHA256';
 const EINWURF_INFO = new TextEncoder().encode('saganta-kontakte-einwurf-v1');

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Icon } from '@saganta/ui';
-  import { gruppenStil, kuerzel } from '$lib/anzeige';
-  import { bildEntfernen, bildHolen, bildSetzen, verkleinern } from '$lib/bild';
-  import { tresor } from '$lib/sicht/tresor.svelte';
+  import { gruppenStil, kuerzel } from '#lib/anzeige.ts';
+  import { bildEntfernen, bildHolen, bildSetzen, verkleinern } from '#lib/bild.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
 
   interface Props {
     id: string;

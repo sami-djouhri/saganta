@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Knoten } from '$lib/gliederung';
+  import type { Knoten } from '#lib/gliederung.ts';
   import ProjektBaumZeile from './ProjektBaumZeile.svelte';
 
   let { knoten, tiefe }: { knoten: Knoten; tiefe: number } = $props();

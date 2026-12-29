@@ -1,8 +1,8 @@
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import { fail, type RequestEvent } from '@sveltejs/kit';
-import { backendSecret, kalenderBffFetch, kalenderBffToken } from '$lib/kalender-bff';
-import type { Gewohnheit } from '$lib/gewohnheit';
-import { wahlLesen, type GeseheneQuelle } from '$lib/quellen';
+import { backendSecret, kalenderBffFetch, kalenderBffToken } from '#lib/kalender-bff.ts';
+import type { Gewohnheit } from '#lib/gewohnheit.ts';
+import { wahlLesen, type GeseheneQuelle } from '#lib/quellen.ts';
 
 const KATEGORIEN = ['lernen', 'lesen', 'sport', 'hobby', 'sonstige'] as const;
 /** Leer = egal; gleiches Muster wie Dienst und kalender-bff. */
@@ -13,8 +13,8 @@ const UHR = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FARBE = /^#[0-9a-fA-F]{6}$/;
 
 export function ctx(locals: App.Locals): { base: string; token: string } | null {
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) return null;
-  return { base: env.KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
+  if (!locals.user || !KALENDER_BFF_BASE_URL) return null;
+  return { base: KALENDER_BFF_BASE_URL, token: kalenderBffToken(locals.user, backendSecret()) };
 }
 
 /** Die Meldung des nativen Dienstes statt der ganzen Fehlerkette (wie in `konten`). */

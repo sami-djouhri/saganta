@@ -1,14 +1,14 @@
 export interface SagantaUser {
   sub: string;
   email: string;
-  name?: string;
+  name?: string | undefined;
   groups: string[];
 }
 
 export interface SessionRecord {
   user: SagantaUser;
   accessToken: string;
-  refreshToken?: string;
+  refreshToken?: string | undefined;
   idToken: string;
   expiresAt: number; // unix seconds
   createdAt: number;

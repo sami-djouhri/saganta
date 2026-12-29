@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
-import { aufgabenAktionen } from '$lib/server/aktionen';
-import { ladeBestand } from '$lib/server/laden';
-import { alsAufgabe, dienstCtx, dienstFetch, type DienstAufgabe } from '$lib/server/aufgaben-dienst';
-import type { Aufgabe } from '$lib/aufgaben-bff';
+import { aufgabenAktionen } from '#lib/server/aktionen.ts';
+import { ladeBestand } from '#lib/server/laden.ts';
+import { alsAufgabe, dienstCtx, dienstFetch, type DienstAufgabe } from '#lib/server/aufgaben-dienst.ts';
+import type { Aufgabe } from '#lib/aufgaben-bff.ts';
 
 const UUID = /^[0-9a-f-]{8,36}$/i;
 

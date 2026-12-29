@@ -13,10 +13,10 @@
  */
 import { json } from '@sveltejs/kit';
 import { anmeldeadresseFuer } from '@saganta/auth';
-import { getAuthConfig } from '$lib/server/auth';
-import { dienst, dienstCtx } from '$lib/server/dienst';
-import { kartenKoepfe } from '$lib/karten';
-import type { Orte } from '$lib/typen';
+import { getAuthConfig } from '#lib/server/auth.ts';
+import { dienst, dienstCtx } from '#lib/server/dienst.ts';
+import { kartenKoepfe } from '#lib/karten.ts';
+import type { Orte } from '#lib/typen.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, fetch, request, url }) => {

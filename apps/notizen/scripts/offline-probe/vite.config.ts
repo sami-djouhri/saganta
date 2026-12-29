@@ -19,7 +19,7 @@ export default defineConfig({
       '$app/state': hier('./attrappe-state.ts'),
       '$app/environment': hier('./attrappe-app.ts'),
       '$app/forms': hier('./attrappe-app.ts'),
-      '$env/dynamic/public': hier('./attrappe-env.ts'),
+      '$app/env/public': hier('./attrappe-env.ts'),
     },
   },
 });

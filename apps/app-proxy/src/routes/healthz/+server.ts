@@ -1,4 +1,4 @@
 import { json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { APP_NAME } from '$app/env/private';
 
-export const GET = () => json({ ok: true, app: env.APP_NAME ?? 'saganta-app-proxy' });
+export const GET = () => json({ ok: true, app: APP_NAME ?? 'saganta-app-proxy' });

@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { DOWNLOADS_DIR as DOWNLOADS_DIR_ENV } from '$app/env/private';
 import { error } from '@sveltejs/kit';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { join, basename } from 'node:path';
 import type { RequestHandler } from './$types';
 
-const DOWNLOADS_DIR = env.DOWNLOADS_DIR || '/app/downloads';
+const DOWNLOADS_DIR = DOWNLOADS_DIR_ENV || '/app/downloads';
 
 // ⚠️ Die Endung wird als ganzes Suffix geprüft, nicht über das letzte `.`.
 const CONTENT_TYPES: Record<string, string> = {

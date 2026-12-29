@@ -1,5 +1,5 @@
 /** Formularfelder zu dem Rumpf, den `kontakte-api` erwartet. */
-import type { Jahrestag } from '$lib/typen';
+import type { Jahrestag } from '#lib/typen.ts';
 import {
   adressenAus,
   beziehungenAus,
@@ -9,7 +9,7 @@ import {
   telefoneAus,
   type Beziehung,
   type Verweis,
-} from '$lib/mehrfach';
+} from '#lib/mehrfach.ts';
 
 function feld(fd: FormData, name: string): string | null {
   const wert = String(fd.get(name) ?? '').trim();

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { page } from '$app/stores';
-  import AuthShell from '$lib/AuthShell.svelte';
+  import { page } from '$app/state';
+  import AuthShell from '#lib/AuthShell.svelte';
 
-  const status = $derived($page.status);
-  const message = $derived($page.error?.message ?? 'Etwas ist schiefgelaufen.');
+  const status = $derived(page.status);
+  const message = $derived(page.error?.message ?? 'Etwas ist schiefgelaufen.');
   const title = $derived(
     status === 404 ? 'Seite nicht gefunden' : status === 403 ? 'Kein Zugriff' : 'Ein Fehler ist aufgetreten',
   );

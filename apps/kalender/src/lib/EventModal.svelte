@@ -2,12 +2,12 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { Icon, LeerZustand, NotizenBlock, eingerueckt, projektUrl, type BaumZeile } from '@saganta/ui';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import type { NotizKurz } from '@saganta/notizen-anschluss';
-  import { notizKennung } from '$lib/terminkennung';
-  import type { KalenderEvent, Konflikt, KonfliktVorschlag, KonfliktWeg } from '$lib/kalender-bff';
-  import { startOf, endOf, fmtTime } from '$lib/cal';
-  import { DAUER_KNOEPFE, ERINNERUNGEN, dauerMinuten, dauerText, endeNachDauer, endeWandertMit } from '$lib/terminzeit';
+  import { notizKennung } from '#lib/terminkennung.ts';
+  import type { KalenderEvent, Konflikt, KonfliktVorschlag, KonfliktWeg } from '#lib/kalender-bff.ts';
+  import { startOf, endOf, fmtTime } from '#lib/cal.ts';
+  import { DAUER_KNOEPFE, ERINNERUNGEN, dauerMinuten, dauerText, endeNachDauer, endeWandertMit } from '#lib/terminzeit.ts';
 
   interface Props {
     open: boolean;
@@ -232,7 +232,7 @@
   /** Nach einem Löschen: Dialog zu, dann die Rückgängig-Leiste mit dem Papierkorb-Eintrag. */
   function nachLoeschen(modus: 'serie' | 'vorkommen' | 'ab_hier') {
     const geloescht = editing;
-    return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: () => Promise<void> }) => {
+    return async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
       await update();
       if (result.type === 'success') {
         onClose();
@@ -445,7 +445,7 @@
           <label for="termin-projekt" class="text-xs uppercase tracking-wider text-muted">Projekt</label>
           {#if projektJetzt}
             <a
-              href={projektUrl(projektJetzt, $page.url.host)}
+              href={projektUrl(projektJetzt, page.url.host)}
               class="inline-flex items-center gap-1 text-xs text-muted hover:text-akzent"
               >Projekt öffnen <Icon name="arrow-right" size={12} /></a
             >
@@ -507,8 +507,8 @@
             {konflikte.length === 1 ? 'Überschneidung' : `${konflikte.length} Überschneidungen`}
           </h4>
           {#each konflikte as k, i (k.a.id + k.b.id)}
-            {@const p = partner(k)}
-            {@const v = wegeNach[i]}
+            {const p = $derived(partner(k))}
+            {const v = $derived(wegeNach[i])}
             <div class="space-y-2">
               <p class="text-sm text-text">
                 Mit <span class="font-medium">„{p.titel}“</span>

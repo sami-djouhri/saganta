@@ -3,7 +3,7 @@
  * Adresssuche im Haus und speichert nichts; der Punkt kommt ins Chiffrat.
  */
 import { error } from '@sveltejs/kit';
-import { weiter } from '$lib/server/durchreichen';
+import { weiter } from '#lib/server/durchreichen.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ locals, fetch, request }) => {

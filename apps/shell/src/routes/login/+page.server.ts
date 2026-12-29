@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { AUTH_ALLOW_SIGNUP } from '$app/env/private';
 import {
   applySetCookies,
   resendVerificationEmail,
@@ -7,9 +7,9 @@ import {
   signInEmail,
   signUpEmail,
 } from '@saganta/auth';
-import { getAuthConfig } from '$lib/server/auth';
-import { captchaOk, captchaEnabled } from '$lib/server/captcha';
-import { erfolg, fehlversuch, noetigeStufe } from '$lib/server/login-fehlversuche';
+import { getAuthConfig } from '#lib/server/auth.ts';
+import { captchaOk, captchaEnabled } from '#lib/server/captcha.ts';
+import { erfolg, fehlversuch, noetigeStufe } from '#lib/server/login-fehlversuche.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // App-interne Pfade und absolute Ziele im eigenen Domain-Raum zulassen
@@ -31,7 +31,7 @@ function verifyCallback(origin: string): string {
 // anzubieten, das der Dienst dann verwirft. Wieder aufmachen: AUTH_ALLOW_SIGNUP=true
 // an saganta-auth UND saganta-shell.
 function signupOffen(): boolean {
-  return env.AUTH_ALLOW_SIGNUP === 'true';
+  return AUTH_ALLOW_SIGNUP === 'true';
 }
 
 // better-auth antwortet englisch; die Seite spricht deutsch. Unbekanntes geht

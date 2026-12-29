@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
-import { kalenderBffFetch } from '$lib/kalender-bff';
-import { ctx, fehlerText } from '$lib/server/gewohnheiten';
-import { wocheAusAdresse, type Statistik } from '$lib/zeitstatistik';
+import { kalenderBffFetch } from '#lib/kalender-bff.ts';
+import { ctx, fehlerText } from '#lib/server/gewohnheiten.ts';
+import { wocheAusAdresse, type Statistik } from '#lib/zeitstatistik.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {

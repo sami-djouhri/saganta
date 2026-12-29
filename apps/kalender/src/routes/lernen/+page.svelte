@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { FehlerZustand, LeerZustand, ursacheVon } from '@saganta/ui';
-  import GewohnheitenListe from '$lib/GewohnheitenListe.svelte';
-  import { anteil, ERINNERUNGEN, lernstandText, terminText, type Lernziel } from '$lib/lernziel';
+  import GewohnheitenListe from '#lib/GewohnheitenListe.svelte';
+  import { anteil, ERINNERUNGEN, lernstandText, terminText, type Lernziel } from '#lib/lernziel.ts';
   import type { ActionData, PageData } from './$types';
 
   interface Props {

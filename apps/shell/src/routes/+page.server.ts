@@ -1,15 +1,15 @@
-import { env } from '$env/dynamic/private';
+import { BRIEFKASTEN_BASE_URL, BRIEFKASTEN_INTERNAL_TOKEN, KALENDER_BFF_BASE_URL, LIFEOPS_BASE_URL, NOTIZEN_API_BASE_URL, OWNER_SUB, SHELL_API_BASE_URL } from '$app/env/private';
 import { fail, redirect } from '@sveltejs/kit';
 import { issueBackendToken } from '@saganta/auth';
 import { LifeOpsClient, type TodayBriefing } from '@saganta/sdk-lifeops';
-import { appsFallback, type SagantaApp } from '$lib/apps';
+import { appsFallback, type SagantaApp } from '#lib/apps.ts';
 import {
   backendSecret,
   shellApiFetch,
   shellApiToken,
   type ShellApiApp,
   type ShellApiSettings,
-} from '$lib/shell-api';
+} from '#lib/shell-api.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 interface AppTile extends SagantaApp {
@@ -40,7 +40,7 @@ async function ladeAufgaben(
   user: Parameters<typeof issueBackendToken>[0]['user'],
   secret: string,
 ): Promise<AufgabenStand | null> {
-  const base = env.KALENDER_BFF_BASE_URL;
+  const base = KALENDER_BFF_BASE_URL;
   if (!base) return null;
   const token = issueBackendToken({ user, secret, audience: 'kalender-bff', ttlSeconds: 60 });
   const res = await fetcher(`${base.replace(/\/$/, '')}/api/aufgaben/faellig`, {
@@ -63,7 +63,7 @@ async function ladeNotizen(
   user: Parameters<typeof issueBackendToken>[0]['user'],
   secret: string,
 ): Promise<NotizenStand | null> {
-  const base = env.NOTIZEN_API_BASE_URL;
+  const base = NOTIZEN_API_BASE_URL;
   if (!base) return null;
   const token = issueBackendToken({ user, secret, audience: 'notizen-api', ttlSeconds: 60 });
   // Der Zaehler zaehlt ueber den ganzen Bestand; die Liste mit `limit=100`
@@ -78,8 +78,8 @@ async function ladeNotizen(
 }
 
 async function loadBriefkastenStats(fetcher: typeof fetch): Promise<BriefkastenStats | null> {
-  const base = env.BRIEFKASTEN_BASE_URL;
-  const token = env.BRIEFKASTEN_INTERNAL_TOKEN;
+  const base = BRIEFKASTEN_BASE_URL;
+  const token = BRIEFKASTEN_INTERNAL_TOKEN;
   // briefkasten interne API akzeptiert NUR den statischen KG_INTERNAL_TOKEN
   // (String-Vergleich in routes_internal._check_token), KEIN better-auth-JWT.
   // Frueher wurde hier faelschlich issueBackendToken(audience:'briefkasten')
@@ -106,7 +106,7 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
     redirect(303, url.searchParams.get('verified') === '1' ? '/login?verified=1' : '/login');
   }
 
-  const ownerSub = env.OWNER_SUB ?? '';
+  const ownerSub = OWNER_SUB ?? '';
   const isOwner = ownerSub !== '' && locals.user.sub === ownerSub;
 
   let registry: SagantaApp[] = appsFallback(url.host);
@@ -125,7 +125,7 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
   if (locals.user) {
     const secret = backendSecret();
 
-    if (env.SHELL_API_BASE_URL) {
+    if (SHELL_API_BASE_URL) {
       const token = shellApiToken(locals.user, secret);
       // Apps und Settings ENTKOPPELT laden: eine Settings-Störung darf die
       // App-Liste nicht leeren (und umgekehrt). Apps fallen sonst auf den
@@ -135,7 +135,7 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
         // darin, damit ein Klick nicht aus dem Raum herausfuehrt, in dem der
         // Nutzer gerade angemeldet ist (`services/shell-api/app/registry.py`).
         const apps = await shellApiFetch<ShellApiApp[]>(
-          env.SHELL_API_BASE_URL,
+          SHELL_API_BASE_URL,
           `/api/apps?raum=${encodeURIComponent(url.host)}`,
           token,
           fetch,
@@ -155,7 +155,7 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
       }
       try {
         const settings = await shellApiFetch<ShellApiSettings>(
-          env.SHELL_API_BASE_URL,
+          SHELL_API_BASE_URL,
           '/api/settings',
           token,
           fetch,
@@ -166,9 +166,9 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
       }
     }
 
-    if (isOwner && env.LIFEOPS_BASE_URL) {
+    if (isOwner && LIFEOPS_BASE_URL) {
       const client = new LifeOpsClient({
-        baseUrl: env.LIFEOPS_BASE_URL,
+        baseUrl: LIFEOPS_BASE_URL,
         token: issueBackendToken({
           user: locals.user,
           secret,
@@ -228,7 +228,7 @@ export const load: PageServerLoad = async ({ locals, fetch, setHeaders, url }) =
 export const actions: Actions = {
   togglePin: async ({ request, locals, fetch }) => {
     if (!locals.user) return fail(401, { error: 'no session' });
-    if (!env.SHELL_API_BASE_URL) return fail(503, { error: 'shell-api not configured' });
+    if (!SHELL_API_BASE_URL) return fail(503, { error: 'shell-api not configured' });
 
     const data = await request.formData();
     const id = (data.get('id') as string | null)?.trim() ?? '';
@@ -240,7 +240,7 @@ export const actions: Actions = {
 
     try {
       const current = await shellApiFetch<ShellApiSettings>(
-        env.SHELL_API_BASE_URL,
+        SHELL_API_BASE_URL,
         '/api/settings',
         token,
         fetch,
@@ -249,7 +249,7 @@ export const actions: Actions = {
       if (shouldPin) pinned.add(id);
       else pinned.delete(id);
 
-      await shellApiFetch<ShellApiSettings>(env.SHELL_API_BASE_URL, '/api/settings', token, fetch, {
+      await shellApiFetch<ShellApiSettings>(SHELL_API_BASE_URL, '/api/settings', token, fetch, {
         method: 'PATCH',
         body: JSON.stringify({ pinned_apps: Array.from(pinned) }),
         headers: { 'Content-Type': 'application/json' },

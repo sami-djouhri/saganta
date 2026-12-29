@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { AppTile, FehlerZustand, Icon, LeerZustand } from '@saganta/ui';
-  import { inview } from '$lib/inview';
+  import { inview } from '#lib/inview.ts';
   import type { PageData } from './$types';
 
   interface Props {

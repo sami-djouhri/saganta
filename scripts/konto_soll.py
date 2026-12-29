@@ -18,8 +18,11 @@ import subprocess
 
 SERVICES_YAML = pathlib.Path.home() / "control-map" / "services.yaml"
 
-# Zustaende, in denen "laeuft nicht" der gewollte Fall ist.
-RUHEND = {"stopped", "manual", "migrated", "planned", "exited"}
+# Zustaende, in denen "laeuft nicht" der gewollte Fall ist. Muss jeden Wert aus
+# NON_RUNNING_STATES in control-map/scripts/cross_check.py enthalten (Test
+# test_konto_soll.py prueft das); fehlte "retired", meldete die Wache jeden
+# stillgelegten Dienst als ausgefallen.
+RUHEND = {"stopped", "manual", "migrated", "retired", "planned", "exited"}
 
 _cache: dict[str, str] | None = None
 

@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { notizDazuAusFormular, notizenZuEinem } from '@saganta/notizen-anschluss';
-import type { Fundtermin, Kontakt, TerminVerweis } from '$lib/typen';
-import { DienstFehler, dienst, dienstCtx, projekteDesKontakts, termineSuchen, ursache } from '$lib/server/dienst';
-import { kontaktAus } from '$lib/formular';
-import { FELDER_STAND } from '$lib/mehrfach';
-import { notizAnschluss } from '$lib/server/notizen';
+import type { Fundtermin, Kontakt, TerminVerweis } from '#lib/typen.ts';
+import { DienstFehler, dienst, dienstCtx, projekteDesKontakts, termineSuchen, ursache } from '#lib/server/dienst.ts';
+import { kontaktAus } from '#lib/formular.ts';
+import { FELDER_STAND } from '#lib/mehrfach.ts';
+import { notizAnschluss } from '#lib/server/notizen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch, params, url }) => {

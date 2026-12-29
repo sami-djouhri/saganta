@@ -6,13 +6,13 @@ export interface AuthConfig {
   /** Vollständige Redirect-URI für diese App, z. B. https://shell.home.arpa/auth/callback */
   redirectUri: string;
   /** Wohin nach Logout. Default: post-logout an Shell-URL. */
-  postLogoutRedirectUri?: string;
+  postLogoutRedirectUri?: string | undefined;
   /** Scopes. Default: openid profile email groups */
   scopes?: string[];
   /** Cookie-Name. Default: __Host-saganta_session */
   cookieName?: string;
   /** Cookie-Domain für Cross-App-SSO. Default: undefined (Host-only). */
-  cookieDomain?: string;
+  cookieDomain?: string | undefined;
   sessionTtl?: number;
   /** Pending-State-TTL in Sekunden. Default: 10min */
   pendingTtl?: number;

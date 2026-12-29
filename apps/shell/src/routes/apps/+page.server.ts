@@ -1,10 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { env } from '$env/dynamic/private';
-import { artefaktPlattformen, downloadsFuer, type Platform } from '$lib/catalog';
+import { DOWNLOADS_DIR as DOWNLOADS_DIR_ENV } from '$app/env/private';
+import { artefaktPlattformen, downloadsFuer, type Platform } from '#lib/catalog.ts';
 import type { PageServerLoad } from './$types';
 
-const DOWNLOADS_DIR = env.DOWNLOADS_DIR || '/app/downloads';
+const DOWNLOADS_DIR = DOWNLOADS_DIR_ENV || '/app/downloads';
 
 /** Was ein Release-Skript je App und Plattform als `<name>.json` ablegt. */
 export interface ReleaseManifest {

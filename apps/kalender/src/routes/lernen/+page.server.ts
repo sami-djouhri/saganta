@@ -1,7 +1,7 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { kalenderBffFetch } from '$lib/kalender-bff';
-import { neuesZiel, terminZuruecknehmen, zielAendern, type Lernziel } from '$lib/lernziel';
-import { ctx, fehlerText, gewohnheitAktionen, gewohnheitenLaden } from '$lib/server/gewohnheiten';
+import { kalenderBffFetch } from '#lib/kalender-bff.ts';
+import { neuesZiel, terminZuruecknehmen, zielAendern, type Lernziel } from '#lib/lernziel.ts';
+import { ctx, fehlerText, gewohnheitAktionen, gewohnheitenLaden } from '#lib/server/gewohnheiten.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 interface Liste {

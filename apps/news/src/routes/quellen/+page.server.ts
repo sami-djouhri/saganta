@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { engineFuer } from '$lib/server/engine';
-import { neueQuelleAus, quelleAenderungAus, quellenOrdnen, type Quelle } from '$lib/einstellungen';
+import { engineFuer } from '#lib/server/engine.ts';
+import { neueQuelleAus, quelleAenderungAus, quellenOrdnen, type Quelle } from '#lib/einstellungen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Quellen der Engine, nur für Konten in LESER_ADMIN_SUBS (die Engine prüft

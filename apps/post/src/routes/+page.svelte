@@ -558,7 +558,7 @@
     </h2>
     <ul class="grid gap-2 sm:grid-cols-2">
       {#each contracts as c (c.id)}
-        {@const urgent = c.days_until_notice != null && c.days_until_notice <= 30}
+        {const urgent = $derived(c.days_until_notice != null && c.days_until_notice <= 30)}
         <li class="rounded-xl border {urgent ? 'border-warm-500/50 bg-warm-500/10' : 'border-border bg-surface-2/20'} px-4 py-3">
           <div class="flex items-baseline justify-between gap-2">
             <span class="truncate font-medium text-text">{c.name}</span>
@@ -774,7 +774,7 @@
 {:else}
   <ul class="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-2/20">
     {#each feed.items as item (item.id)}
-      {@const istOffen = page.url.searchParams.get('offen') === item.id}
+      {const istOffen = $derived(page.url.searchParams.get('offen') === item.id)}
       <li
         class="flex items-start gap-4 px-5 py-4 transition-colors {istOffen
           ? 'bg-accent-500/[0.07]'

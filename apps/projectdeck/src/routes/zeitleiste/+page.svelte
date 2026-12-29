@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { FehlerZustand, LeerZustand } from '@saganta/ui';
-  import ZeitleisteListe from '$lib/components/ZeitleisteListe.svelte';
+  import ZeitleisteListe from '#lib/components/ZeitleisteListe.svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
-  const host = $derived($page.url.host);
+  const host = $derived(page.url.host);
   const lage = $derived(data.lage);
   const projektName = (slug: string) => lage?.projekte[slug]?.name ?? slug;
 </script>

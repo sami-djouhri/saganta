@@ -6,7 +6,7 @@
  * sonst driftet die Fehlerbehandlung zwischen den Seiten auseinander, und die
  * Nebensache reisst irgendwo doch die Hauptsache mit.
  */
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL } from '$app/env/private';
 import {
   backendSecret,
   bffFetch,
@@ -16,14 +16,14 @@ import {
   type Projekt,
   type Tagesbild,
   type Ziel,
-} from '$lib/aufgaben-bff';
+} from '#lib/aufgaben-bff.ts';
 import { notizenZu } from '@saganta/notizen-anschluss';
-import { wartend } from '$lib/warten';
+import { wartend } from '#lib/warten.ts';
 import { ausDeck, teilbaeume } from '@saganta/ui';
-import { alsAufgabe, dienstCtx, dienstFetch, ladeDeckProjekte, type DienstAufgabe } from '$lib/server/aufgaben-dienst';
-import { projekteAus } from '$lib/ordnen';
-import { listenAus } from '$lib/zuordnung';
-import { notizAnschluss } from '$lib/server/notizen';
+import { alsAufgabe, dienstCtx, dienstFetch, ladeDeckProjekte, type DienstAufgabe } from '#lib/server/aufgaben-dienst.ts';
+import { projekteAus } from '#lib/ordnen.ts';
+import { listenAus } from '#lib/zuordnung.ts';
+import { notizAnschluss } from '#lib/server/notizen.ts';
 
 /** Heute in Berliner Wanduhrzeit, nicht in UTC.
  *
@@ -70,10 +70,10 @@ export async function ladeBestand(
     notizenNach: {},
     fehler: {},
   };
-  if (!locals.user || !env.KALENDER_BFF_BASE_URL) return leer;
+  if (!locals.user || !KALENDER_BFF_BASE_URL) return leer;
 
   const token = bffToken(locals.user, backendSecret());
-  const basis = env.KALENDER_BFF_BASE_URL;
+  const basis = KALENDER_BFF_BASE_URL;
   const dienst = dienstCtx(locals);
 
   const ladeAufgaben = async (): Promise<Aufgabe[]> => {

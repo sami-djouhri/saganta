@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # Die verpackten Schluessel des Tagebuchs (eine Passphrase fuer beides,
     # routes_tresor.py). Nur GET /api/tresor, nie Eintraege. Leer schaltet ab.
     tagebuch_api_url: str = "http://saganta-tagebuch-api:8000"
+    # Seit dem Stilllegen des Tagebuchs liegen die Pakete im tresor-api
+    # (internes Netz tresor-net). Er wird zuerst gefragt; tagebuch_api_url ist
+    # nur noch der Rueckweg bis zur belegten Abschrift und wird danach leer.
+    tresor_api_url: str = "http://saganta-tresor-api:8000"
 
     @field_validator("cors_origins", "allowed_subs", mode="before")
     @classmethod

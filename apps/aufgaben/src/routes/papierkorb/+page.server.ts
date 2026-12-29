@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { aufgabenAktionen, type PapierkorbEintrag } from '$lib/server/aktionen';
-import { dienstCtx, dienstFetch } from '$lib/server/aufgaben-dienst';
+import { aufgabenAktionen, type PapierkorbEintrag } from '#lib/server/aktionen.ts';
+import { dienstCtx, dienstFetch } from '#lib/server/aufgaben-dienst.ts';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {
   const ctx = dienstCtx(locals);

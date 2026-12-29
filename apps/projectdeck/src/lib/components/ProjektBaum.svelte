@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Knoten } from '$lib/gliederung';
-  import { PROJECT_STATUS } from '$lib/meta';
+  import type { Knoten } from '#lib/gliederung.ts';
+  import { PROJECT_STATUS } from '#lib/meta.ts';
   import ProjektBaumZeile from './ProjektBaumZeile.svelte';
 
   let { knoten }: { knoten: Knoten[] } = $props();
@@ -8,7 +8,7 @@
 
 <div class="grid gap-3 lg:grid-cols-2">
   {#each knoten as k (k.projekt.id)}
-    {@const p = k.projekt}
+    {const p = $derived(k.projekt)}
     <section class="flex flex-col rounded-lg border border-border bg-surface-2/40">
       <a
         href={`/projekte/${p.slug}`}

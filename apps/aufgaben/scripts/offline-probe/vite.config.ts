@@ -15,6 +15,7 @@ export default defineConfig({
       '$app/stores': hier('./attrappe-app.ts'),
       '$app/state': hier('./attrappe-state.ts'),
       '$app/environment': hier('./attrappe-app.ts'),
+      '$app/env': hier('./attrappe-app.ts'),
       '$app/forms': hier('./attrappe-app.ts'),
       '$env/dynamic/public': hier('./attrappe-env.ts'),
     },

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { ApiFehler, oeffentlich } from '$lib/notizen-api';
-import type { OeffentlicherZustand } from '$lib/types';
+import { ApiFehler, oeffentlich } from '#lib/notizen-api.ts';
+import type { OeffentlicherZustand } from '#lib/types.ts';
 import type { PageServerLoad } from './$types';
 
 /**

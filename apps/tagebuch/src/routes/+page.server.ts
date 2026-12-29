@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
-import { ApiFehler, api, kalender, type EintragAus, type TagAus, type TresorPaketeAus } from '$lib/tagebuch-api';
-import { kontextAusEreignissen, type Tageskontext } from '$lib/kontext';
+import { ApiFehler, api, kalender, type EintragAus, type TagAus, type TresorPaketeAus } from '#lib/tagebuch-api.ts';
+import { kontextAusEreignissen, type Tageskontext } from '#lib/kontext.ts';
 import type { PageServerLoad } from './$types';
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;

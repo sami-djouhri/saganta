@@ -5,7 +5,7 @@
  * nicht lesen.
  */
 import { error, json } from '@sveltejs/kit';
-import { ApiFehler, api, type EintragAus } from '$lib/tagebuch-api';
+import { ApiFehler, api, type EintragAus } from '#lib/tagebuch-api.ts';
 import type { RequestHandler } from './$types';
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,9 +1,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { AUFGABEN_API_BASE_URL } from '$app/env/private';
 import { issueBackendToken } from '@saganta/auth';
-import { freigabeBasis } from '$lib/meta';
-import { ApiFehler, api, backendSecret } from '$lib/notizen-api';
-import type { Netz, Notiz, Notizbuch, Stand, StandKurz } from '$lib/types';
+import { freigabeBasis } from '#lib/meta.ts';
+import { ApiFehler, api, backendSecret } from '#lib/notizen-api.ts';
+import type { Netz, Notiz, Notizbuch, Stand, StandKurz } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, url, fetch }) => {
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, params, url, fetch }) => {
       netz,
       freigabeBasis: freigabeBasis(url.origin),
       // Ohne Adresse des Aufgaben-Dienstes kein Knopf, statt eines Knopfes, der scheitert.
-      kannAufgabe: Boolean(env.AUFGABEN_API_BASE_URL),
+      kannAufgabe: Boolean(AUFGABEN_API_BASE_URL),
     };
   } catch (e) {
     if (e instanceof ApiFehler) error(e.status === 404 ? 404 : 502, e.detail);
@@ -162,7 +162,7 @@ export const actions: Actions = {
   aufgabeLoeschen: async ({ locals, params, request, fetch }) => {
     const user = locals.user;
     if (!user) return fail(401, { fehler: 'Nicht angemeldet' });
-    const basis = (env.AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
+    const basis = (AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
     if (!basis) return fail(503, { fehler: 'Aufgaben-Dienst nicht eingerichtet' });
     const felder = await request.formData();
     const id = Number(felder.get('id'));
@@ -266,7 +266,7 @@ export const actions: Actions = {
   aufgabeDazu: async ({ locals, params, request, fetch }) => {
     const user = locals.user;
     if (!user) return fail(401, { fehler: 'Nicht angemeldet' });
-    const basis = (env.AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
+    const basis = (AUFGABEN_API_BASE_URL ?? '').replace(/\/$/, '');
     if (!basis) return fail(503, { fehler: 'Aufgaben-Dienst nicht eingerichtet' });
     try {
       const notiz = await api<Notiz>(user, `/api/notizen/${params.id}`, fetch);

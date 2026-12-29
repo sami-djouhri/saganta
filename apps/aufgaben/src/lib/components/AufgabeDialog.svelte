@@ -9,14 +9,14 @@
   import { enhance } from '$app/forms';
   import { Button, Icon, NotizenBlock, Spinner } from '@saganta/ui';
   import type { NotizKurz } from '@saganta/notizen-anschluss';
-  import type { Aufgabe, Liste, Projekt } from '$lib/aufgaben-bff';
-  import { ENERGIEN, ENERGIE_STIL, PRIORITAETEN, PRIO_STIL, tagePlus } from '$lib/ordnen';
-  import { zuordnungVon } from '$lib/zuordnung';
-  import { WO_STIL, WO_WERTE } from '$lib/wo';
-  import { fristVorschlaege } from '$lib/ueberblick';
-  import { fokus } from '$lib/fokus-speicher.svelte';
+  import type { Aufgabe, Liste, Projekt } from '#lib/aufgaben-bff.ts';
+  import { ENERGIEN, ENERGIE_STIL, PRIORITAETEN, PRIO_STIL, tagePlus } from '#lib/ordnen.ts';
+  import { zuordnungVon } from '#lib/zuordnung.ts';
+  import { WO_STIL, WO_WERTE } from '#lib/wo.ts';
+  import { fristVorschlaege } from '#lib/ueberblick.ts';
+  import { fokus } from '#lib/fokus-speicher.svelte.ts';
   import ZuordnungAuswahl from './ZuordnungAuswahl.svelte';
-  import { warteEtikett, wiedervorlagen } from '$lib/warten';
+  import { warteEtikett, wiedervorlagen } from '#lib/warten.ts';
   import ProjektOptionen from './ProjektOptionen.svelte';
 
   interface Props {
@@ -160,7 +160,7 @@
             <p class="mb-1 text-xs text-muted">Priorität</p>
             <div class="flex flex-wrap gap-1.5">
               {#each PRIORITAETEN as p (p)}
-                {@const an = (aufgabe.priority === 'dringend' ? 'hoch' : aufgabe.priority) === p}
+                {const an = $derived((aufgabe.priority === 'dringend' ? 'hoch' : aufgabe.priority) === p)}
                 <form method="POST" action="?/setzen" use:enhance>
                   <input type="hidden" name="id" value={aufgabe.id} />
                   <input type="hidden" name="prioritaet" value={p} />
@@ -181,7 +181,7 @@
             <p class="mb-1 text-xs text-muted">Spätestens bis</p>
             <div class="flex flex-wrap gap-1.5">
               {#each fristVorschlaege(heute) as v (v.name)}
-                {@const an = (aufgabe.due_date ?? null) === v.datum}
+                {const an = $derived((aufgabe.due_date ?? null) === v.datum)}
                 <form method="POST" action="?/setzen" use:enhance>
                   <input type="hidden" name="id" value={aufgabe.id} />
                   <input type="hidden" name="faellig" value={v.datum ?? ''} />

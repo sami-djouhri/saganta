@@ -69,6 +69,7 @@ MIT_KOPIE = [
 MIT_PAKET = [
     ("notizen-api", "saganta-notizen-api"),
     ("tagebuch-api", "saganta-tagebuch-api"),
+    ("tresor-api", "saganta-tresor-api"),
     ("projectdeck-api", "saganta-projectdeck-api"),
     ("news-api", "saganta-news-api"),
     ("shell-api", "saganta-shell-api"),

@@ -3,22 +3,22 @@
   import { deserialize, enhance } from '$app/forms';
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { Button, Icon, LeerZustand, FehlerZustand } from '@saganta/ui';
-  import AnhangBild from '$lib/components/AnhangBild.svelte';
-  import MarkdownAnsicht from '$lib/components/MarkdownAnsicht.svelte';
-  import NotizWahl from '$lib/components/NotizWahl.svelte';
-  import TeilenDialog from '$lib/components/TeilenDialog.svelte';
-  import VerknuepfenDialog from '$lib/components/VerknuepfenDialog.svelte';
-  import VerweisVorschlaege from '$lib/components/VerweisVorschlaege.svelte';
-  import { page } from '$app/stores';
-  import { verweisSchluessel } from '$lib/markdown';
-  import { TYP_BESCHRIFTUNG, TYP_SYMBOL, zielAdresse } from '$lib/verknuepfungen';
-  import { standVon } from '$lib/gruppen';
-  import { anhangLoeschenFrage, groesseText as groesse } from '$lib/anhang';
-  import type { Anhang, Fundstueck, Verknuepfung } from '$lib/types';
-  import { tagsNormalisieren, textVerweise } from '$lib/sicht/anzeige';
-  import { chiffreSchreiben, dateiVerschluesseln, notizVerschluesseln } from '$lib/sicht/krypto';
-  import { tresor } from '$lib/sicht/tresor.svelte';
-  import { bestand } from '$lib/sicht/bestand.svelte';
+  import AnhangBild from '#lib/components/AnhangBild.svelte';
+  import MarkdownAnsicht from '#lib/components/MarkdownAnsicht.svelte';
+  import NotizWahl from '#lib/components/NotizWahl.svelte';
+  import TeilenDialog from '#lib/components/TeilenDialog.svelte';
+  import VerknuepfenDialog from '#lib/components/VerknuepfenDialog.svelte';
+  import VerweisVorschlaege from '#lib/components/VerweisVorschlaege.svelte';
+  import { page } from '$app/state';
+  import { verweisSchluessel } from '#lib/markdown.ts';
+  import { TYP_BESCHRIFTUNG, TYP_SYMBOL, zielAdresse } from '#lib/verknuepfungen.ts';
+  import { standVon } from '#lib/gruppen.ts';
+  import { anhangLoeschenFrage, groesseText as groesse } from '#lib/anhang.ts';
+  import type { Anhang, Fundstueck, Verknuepfung } from '#lib/types.ts';
+  import { tagsNormalisieren, textVerweise } from '#lib/sicht/anzeige.ts';
+  import { chiffreSchreiben, dateiVerschluesseln, notizVerschluesseln } from '#lib/sicht/krypto.ts';
+  import { tresor } from '#lib/sicht/tresor.svelte.ts';
+  import { bestand } from '#lib/sicht/bestand.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -587,7 +587,7 @@
     {#if !data.netz}
       <FehlerZustand ursache="Die Verweise ließen sich gerade nicht laden." kompakt class="mt-3" />
     {:else}
-      {@const netz = data.netz}
+      {const netz = $derived(data.netz)}
       {#if netz.verbunden.length === 0 && erwaehntIn.length === 0 && verweistAuf.length === 0}
         <LeerZustand text="Noch keine Verweise: verbinde diese Notiz mit einer anderen oder schreib [[ in den Text." icon="link" kompakt class="mt-3" />
       {/if}
@@ -728,7 +728,7 @@
       {:else}
         <ul class="mt-3 flex flex-col gap-1">
           {#each data.notiz.verknuepfungen as v (v.id)}
-            {@const ziel = zielAdresse(v.typ, v.ref, $page.url.host)}
+            {const ziel = $derived(zielAdresse(v.typ, v.ref, page.url.host))}
             <li class="group flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2">
               {#if v.typ === 'aufgabe' && v.stand}
                 <!-- Kreis wie in der Liste: Amber offen, Gruen erledigt, gestrichelt fehlt. -->
@@ -999,7 +999,7 @@
 />
 
 {#if loesenFrage}
-  {@const frage = loesenFrage}
+  {const frage = $derived(loesenFrage)}
   <div
     class="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-24"
     role="presentation"

@@ -354,8 +354,8 @@
       onpointercancel={loslassen}
     >
       {#each ordnung as block, index (block.id ?? `${block.start}-${block.art}`)}
-        {@const gezogen = ziehtIndex === index}
-        {@const verworfen = block.status === 'verworfen'}
+        {const gezogen = $derived(ziehtIndex === index)}
+        {const verworfen = $derived(block.status === 'verworfen')}
         <li
           bind:this={elemente[index]}
           class="flex items-stretch gap-2 rounded-lg border bg-surface/60 transition-shadow

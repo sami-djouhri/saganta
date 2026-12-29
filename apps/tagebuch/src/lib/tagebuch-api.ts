@@ -16,14 +16,14 @@
  *   Weg nie.
  */
 
-import { env } from '$env/dynamic/private';
+import { KALENDER_BFF_BASE_URL, SAGANTA_BACKEND_SECRET, TAGEBUCH_API_BASE_URL } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
 
 export const TAGEBUCH_API_AUDIENCE = 'tagebuch-api';
 export const KALENDER_BFF_AUDIENCE = 'kalender-bff';
 
 export function backendSecret(): string {
-  const secret = env.SAGANTA_BACKEND_SECRET;
+  const secret = SAGANTA_BACKEND_SECRET;
   if (!secret) {
     throw new Error(
       'SAGANTA_BACKEND_SECRET ist nicht gesetzt, Backend-Token kann nicht signiert werden.',
@@ -37,11 +37,11 @@ function token(user: SagantaUser, audience: string): string {
 }
 
 export function apiBase(): string {
-  return (env.TAGEBUCH_API_BASE_URL ?? 'http://saganta-tagebuch-api:8000').replace(/\/$/, '');
+  return (TAGEBUCH_API_BASE_URL ?? 'http://saganta-tagebuch-api:8000').replace(/\/$/, '');
 }
 
 export function kalenderBase(): string {
-  return (env.KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000').replace(/\/$/, '');
+  return (KALENDER_BFF_BASE_URL ?? 'http://saganta-kalender-bff:8000').replace(/\/$/, '');
 }
 
 /**

@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
+import { AUFGABEN_API_BASE_URL, PROJECTDECK_API_BASE_URL } from '$app/env/private';
 import { issueBackendToken, type SagantaUser } from '@saganta/auth';
-import { backendSecret, type Aufgabe, type Planung, type Unteraufgabe, type Zeitfenster } from '$lib/aufgaben-bff';
+import { backendSecret, type Aufgabe, type Planung, type Unteraufgabe, type Zeitfenster } from '#lib/aufgaben-bff.ts';
 
 export const AUFGABEN_API_AUDIENCE = 'aufgaben-api';
 
@@ -142,7 +142,7 @@ export interface DeckProjekt {
  * tragen den Slug selbst, die Seite zeigt dann einen Namen aus dem Slug.
  */
 export async function ladeDeckProjekte(user: SagantaUser | null | undefined, fetcher: typeof fetch): Promise<DeckProjekt[]> {
-  const basis = env.PROJECTDECK_API_BASE_URL;
+  const basis = PROJECTDECK_API_BASE_URL;
   if (!user || !basis) return [];
   const token = issueBackendToken({ user, secret: backendSecret(), audience: PROJECTDECK_API_AUDIENCE, ttlSeconds: 60 });
   try {
@@ -167,7 +167,7 @@ export async function naechsterSchrittSetzen(
   slug: string,
   schritt: string,
 ): Promise<string> {
-  const basis = env.PROJECTDECK_API_BASE_URL;
+  const basis = PROJECTDECK_API_BASE_URL;
   if (!basis) throw new Error('ProjectDeck nicht eingerichtet');
   const kopf = () => ({
     Authorization: `Bearer ${issueBackendToken({ user, secret: backendSecret(), audience: PROJECTDECK_API_AUDIENCE, ttlSeconds: 60 })}`,
@@ -188,8 +188,8 @@ export async function naechsterSchrittSetzen(
 
 /** Zugriffs-Kontext. `null`, solange kein Nutzer oder keine Adresse. */
 export function dienstCtx(locals: App.Locals): { base: string; token: string } | null {
-  if (!locals.user || !env.AUFGABEN_API_BASE_URL) return null;
-  return { base: env.AUFGABEN_API_BASE_URL, token: aufgabenToken(locals.user) };
+  if (!locals.user || !AUFGABEN_API_BASE_URL) return null;
+  return { base: AUFGABEN_API_BASE_URL, token: aufgabenToken(locals.user) };
 }
 
 export async function dienstFetch<T>(

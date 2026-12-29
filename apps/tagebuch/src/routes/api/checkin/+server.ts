@@ -5,8 +5,8 @@
  * `$lib/checkin`. Diese Datei ist nur der Weg dorthin.
  */
 import { error, json } from '@sveltejs/kit';
-import { ApiFehler, kalender } from '$lib/tagebuch-api';
-import { checkinNutzlast } from '$lib/checkin';
+import { ApiFehler, kalender } from '#lib/tagebuch-api.ts';
+import { checkinNutzlast } from '#lib/checkin.ts';
 import type { RequestHandler } from './$types';
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;

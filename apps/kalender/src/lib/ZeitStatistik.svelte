@@ -5,7 +5,7 @@
    * damit die Ansichtsprobe sie mit erfundenen Daten rendern kann.
    */
   import { FehlerZustand, ursacheVon } from '@saganta/ui';
-  import { breite, dauer, isoWoche, unterschied, wocheVersetzt, type Statistik } from '$lib/zeitstatistik';
+  import { breite, dauer, isoWoche, unterschied, wocheVersetzt, type Statistik } from '#lib/zeitstatistik.ts';
 
   interface Props {
     woche: string;
@@ -96,7 +96,7 @@
           wurde (Messung und Haken zusammen, Überschneidung einmal).
         </p>
         {#each s.ziele as z (z.habit_id)}
-          {@const max = Math.max(1, z.ziel_minuten, z.geplant_minuten, z.getan_minuten)}
+          {const max = $derived(Math.max(1, z.ziel_minuten, z.geplant_minuten, z.getan_minuten))}
           <div class="space-y-2 rounded-xl border border-border bg-surface-2/40 p-4">
             <div class="flex items-baseline justify-between gap-3">
               <span class="flex min-w-0 items-center gap-2">
