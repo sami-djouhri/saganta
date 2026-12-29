@@ -1,0 +1,159 @@
+{
+  "_hinweis": "Kanten erzeugt von scripts/aufrufgraph.py --schreiben, geprueft in der CI (services/_geteilt/tests/test_aufrufgraph.py). Nur oeffentliche Schluessel; ein leeres 'oeffentlich' heisst: dieser Aussteller stempelt noch HS256, ein ES256-Token von ihm gilt nirgends (fail closed).",
+  "aussteller": {
+    "assistent-api": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "einkaufsliste-api",
+        "mealprep-api",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "aufgaben": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "kalender-bff",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "aufgaben-api": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "auth-service": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "assistent-api",
+        "aufgaben-api",
+        "einkaufsliste-api",
+        "fitness-api",
+        "kalender-bff",
+        "kontakte-api",
+        "lager-api",
+        "mealprep-api",
+        "news-api",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "kalender": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "kontakte-api",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "kalender-bff": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "kontakte-api"
+      ],
+      "gesperrt": false
+    },
+    "kontakte": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "kontakte-api",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "kontakte-api": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "tagebuch-api",
+        "tresor-api"
+      ],
+      "gesperrt": false
+    },
+    "news": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "news-api"
+      ],
+      "gesperrt": false
+    },
+    "notizen": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "kalender-bff",
+        "kontakte-api",
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "notizen-api": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "tagebuch-api",
+        "tresor-api"
+      ],
+      "gesperrt": false
+    },
+    "post": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "mail-api"
+      ],
+      "gesperrt": false
+    },
+    "projectdeck": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "notizen-api",
+        "projectdeck-api"
+      ],
+      "gesperrt": false
+    },
+    "projectdeck-api": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "aufgaben-api",
+        "kalender-bff",
+        "kontakte-api",
+        "notizen-api"
+      ],
+      "gesperrt": false
+    },
+    "shell": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "lifeops",
+        "notizen-api",
+        "shell-api"
+      ],
+      "gesperrt": false
+    },
+    "tagebuch": {
+      "oeffentlich": "",
+      "zielgruppen": [
+        "kalender-bff",
+        "tagebuch-api"
+      ],
+      "gesperrt": false
+    }
+  }
+}

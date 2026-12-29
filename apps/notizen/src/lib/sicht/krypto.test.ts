@@ -82,7 +82,10 @@ describe('Rundlauf', () => {
   });
 });
 
-describe('Passphrase wechseln', () => {
+// PBKDF mit >= 310 000 Runden braucht auf dem Pi-Runner mehr als die 5 s von vitest.
+const LANGSAM = { timeout: 30_000 };
+
+describe('Passphrase wechseln', LANGSAM, () => {
   const neu = 'eine ganz neue Passphrase';
 
   it('das neue Paket öffnet dieselbe Kette, die alte Passphrase nicht mehr', async () => {
@@ -106,7 +109,7 @@ describe('Passphrase wechseln', () => {
   });
 });
 
-describe('Wurzel anlegen', () => {
+describe('Wurzel anlegen', LANGSAM, () => {
   it('beide Zweige öffnen denselben Schlüssel, und darunter entsteht ein Notiz-Tresor', async () => {
     const { pakete, notfallzettel } = await wurzelErzeugen('eine lange Probe-Passphrase');
     expect(pakete.kdf_iterationen).toBeGreaterThanOrEqual(310_000);

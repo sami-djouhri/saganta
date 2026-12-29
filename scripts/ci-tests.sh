@@ -69,7 +69,9 @@ for dienst in "${ZIELE[@]}"; do
   arbeit="$venv/quelle"
   mkdir -p "$arbeit"
   ( cd "$pfad" && tar --exclude='./.env' --exclude='./.env.*' -cf - . ) | tar -xf - -C "$arbeit"
-  ausgabe="$(cd "$arbeit" && ALLOW_INSECURE_SECRETS=1 \
+  # SAGANTA_WURZEL: Tests, die Repo-weit pruefen (_geteilt/tests/test_aufrufgraph.py),
+  # finden den Baum sonst nicht, denn gelaufen wird in der Kopie.
+  ausgabe="$(cd "$arbeit" && ALLOW_INSECURE_SECRETS=1 SAGANTA_WURZEL="$WURZEL" \
     JWT_SECRET=test-geheimnis-nur-fuer-den-testlauf "${lauf[@]}" 2>&1)"
   rc=$?
   gelaufen="$(printf '%s\n' "$ausgabe" | "$PY" -c '
