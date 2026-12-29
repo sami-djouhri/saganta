@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:////data/aufgaben.db"
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # ES256 je Aussteller (732cecc5, saganta_dienst.aussteller). Beide leer = HS256.
+    # Gesetzt nur ueber /etc/saganta-aussteller/env/aufgaben-api.env (root-eigen),
+    # die das Freigabe-Skript saganta-aussteller-pilot mit dem Schluessel anlegt.
+    aussteller_kid: str = ""
+    aussteller_schluessel_datei: str = ""
+    # Ausstellerdatei fuer eingehende ES256-Token (Kante kalender-bff). Leer = nur HS256.
+    aussteller_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
     cors_origins: Annotated[list[str], NoDecode] = ["https://aufgaben.home.arpa"]

@@ -403,3 +403,45 @@ def test_gescheiterter_neuer_stand_laesst_den_aelteren_trotzdem_weg(kal):
     antworten.pop(("PUT", "/api/planung/belegungen/aufgaben"))
     belegung._senden(me, [{"id": "alt"}], alt)
     assert _belegungen(gesehen) == [[{"id": "neu"}]]
+
+
+def test_stempel_ohne_aussteller_bleibt_hs256(monkeypatch):
+    monkeypatch.setattr(settings, "aussteller_kid", "")
+    monkeypatch.setattr(settings, "aussteller_schluessel_datei", "")
+    for ziel in ("kalender-bff", "projectdeck-api"):
+        token = kalender.stempel(kalender.Me(sub="u1", email="u1@example.invalid"), ziel)
+        assert jwt.get_unverified_header(token)["alg"] == "HS256"
+        nutzlast = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], audience=ziel)
+        assert nutzlast["sub"] == "u1" and nutzlast["exp"] - nutzlast["iat"] == 60
+
+
+def test_stempel_mit_aussteller_ist_es256_fuer_beide_kanten(monkeypatch, tmp_path):
+    # Welle 2 (732cecc5): dieselbe Umgebung wie die Pilotkante zu notizen-api
+    # gilt auch fuer kalender-bff und projectdeck-api; die Kanten stehen in der
+    # Ausstellerdatei, eine fremde Zielgruppe bleibt abgewiesen.
+    import json
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from saganta_dienst import aussteller
+
+    privat = ec.generate_private_key(ec.SECP256R1())
+    datei = tmp_path / "schluessel.pem"
+    datei.write_bytes(privat.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    oeffentlich = privat.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    bund_datei = tmp_path / "aussteller.json"
+    bund_datei.write_text(json.dumps({"aussteller": {"aufgaben-api": {
+        "oeffentlich": oeffentlich, "zielgruppen": ["kalender-bff", "projectdeck-api"]}}}))
+    bund = aussteller.Ausstellerbund(str(bund_datei))
+    monkeypatch.setattr(settings, "aussteller_kid", "aufgaben-api", raising=False)
+    monkeypatch.setattr(settings, "aussteller_schluessel_datei", str(datei), raising=False)
+
+    me = kalender.Me(sub="u1", email="u1@example.invalid")
+    for ziel in ("kalender-bff", "projectdeck-api"):
+        token = kalender.stempel(me, ziel)
+        assert jwt.get_unverified_header(token) == {"alg": "ES256", "kid": "aufgaben-api", "typ": "JWT"}
+        assert aussteller.pruefe(token, bund, ziel)["sub"] == "u1"
+    with pytest.raises(aussteller.Unbekannt):
+        aussteller.pruefe(kalender.stempel(me, "notizen-api"), bund, "notizen-api")

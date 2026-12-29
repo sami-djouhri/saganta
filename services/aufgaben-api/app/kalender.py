@@ -14,11 +14,10 @@ bereits geprueften Token der Anfrage, nie aus einem Parameter.
 """
 from __future__ import annotations
 
-import time
 from typing import Any
 
 import httpx
-from jose import jwt
+from saganta_dienst import aussteller
 
 from .auth import Me
 from .config import settings
@@ -32,20 +31,14 @@ class KalenderNichtErreichbar(Exception):
 
 
 def stempel(me: Me, zielgruppe: str) -> str:
-    """60-s-Token im Namen des Aufrufers fuer einen anderen Saganta-Dienst."""
-    jetzt = int(time.time())
-    return jwt.encode(
-        {
-            "iss": "saganta",
-            "sub": me.sub,
-            "email": me.email,
-            "aud": zielgruppe,
-            "iat": jetzt,
-            "exp": jetzt + 60,
-        },
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    """60-s-Token im Namen des Aufrufers fuer einen anderen Saganta-Dienst.
+
+    ES256 mit eigenem Schluessel, sobald die Aussteller-Umgebung da ist
+    (732cecc5, wie beim notizen-api), sonst HS256. Gilt fuer kalender-bff und
+    projectdeck-api (app/projekte.py); beide lesen seit derselben Welle die
+    Ausstellerdatei.
+    """
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=zielgruppe)
 
 
 def _token(me: Me) -> str:

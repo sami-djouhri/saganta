@@ -14,13 +14,12 @@ from __future__ import annotations
 
 import re
 import threading
-import time
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import httpx
-from jose import jwt
+from saganta_dienst import aussteller
 
 from .auth import Me
 from .config import settings
@@ -33,13 +32,9 @@ class AufgabenNichtErreichbar(Exception):
 
 
 def _token(me: Me) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": me.sub, "email": me.email, "aud": ZIELGRUPPE,
-         "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256 (732cecc5).
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=ZIELGRUPPE)
 
 
 _klient: httpx.Client | None = None

@@ -14,11 +14,10 @@ Das Token stempelt der BFF selbst, mit `aud=kontakte-api` und dem `sub`
 des schon geprueften Aufrufers, 60 Sekunden gueltig. Der `sub` kommt nie aus
 einem Parameter.
 """
-import time
 
 import httpx
 from fastapi import APIRouter, HTTPException, status
-from jose import jwt
+from saganta_dienst import aussteller
 
 from .auth import CurrentUser, Me
 from .config import settings
@@ -29,13 +28,9 @@ ZIELGRUPPE = "kontakte-api"
 
 
 def _token(me: Me) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": me.sub, "email": me.email, "aud": ZIELGRUPPE,
-         "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256 (732cecc5).
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=ZIELGRUPPE)
 
 
 def _gut(eintrag: object) -> bool:

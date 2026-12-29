@@ -29,7 +29,7 @@ from fastapi import Header, HTTPException, status
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 
-from . import aussteller, dienstschluessel
+from . import aussteller, dienstschluessel, tokenzaehler
 
 AUSSTELLER = "saganta"
 
@@ -94,6 +94,7 @@ def pruefe_bearer(
         nutzlast = _pruefe_dienstschluessel(token, schluesselbund, zielgruppe)
         if erlaubte_subs and nutzlast["sub"] not in erlaubte_subs:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Not authorized")
+        tokenzaehler.zaehle(zielgruppe, "Dienstschluessel")
         return nutzlast
     try:
         verfahren = jwt.get_unverified_header(token).get("alg")
@@ -134,6 +135,11 @@ def pruefe_bearer(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token without sub")
     if erlaubte_subs and sub not in erlaubte_subs:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not authorized")
+    # Erst hier zaehlen: nur was alle Pruefungen bestanden hat, zeigt, welches
+    # Verfahren ein Aufrufer wirklich benutzt (Grundlage fuers HS256-Abschalten).
+    tokenzaehler.zaehle(
+        zielgruppe, tokenzaehler.name_fuer(verfahren, nutzlast.get("_aussteller"))
+    )
     return nutzlast
 
 

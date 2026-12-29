@@ -17,11 +17,10 @@ benutzt, damit ein zweites Saganta-Konto nicht das Buch des Owners liest.
 from __future__ import annotations
 
 import logging
-import time
 from typing import Any
 
 import httpx
-from jose import jwt
+from saganta_dienst import aussteller
 
 from .auth import Me
 from .config import settings
@@ -30,13 +29,9 @@ logger = logging.getLogger("projectdeck.nachbarn")
 
 
 def _token(me: Me, zielgruppe: str) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": me.sub, "email": me.email, "aud": zielgruppe,
-         "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256 (732cecc5).
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=zielgruppe)
 
 
 def _hole(basis: str, pfad: str, kopf: dict[str, str], params: dict | None = None) -> Any | None:

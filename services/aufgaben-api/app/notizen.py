@@ -16,12 +16,10 @@ am X der Verknuepfung das Entfernen weiter an.
 """
 from __future__ import annotations
 
-import time
-
 import httpx
 import structlog
 from fastapi import BackgroundTasks
-from jose import jwt
+from saganta_dienst import aussteller
 
 from .auth import Me
 from .config import settings
@@ -31,12 +29,10 @@ ZIELGRUPPE = "notizen-api"
 
 
 def _token(me: Me) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": me.sub, "email": me.email, "aud": ZIELGRUPPE, "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # Pilotkante fuer ES256 je Aussteller (732cecc5): mit aussteller_kid und
+    # aussteller_schluessel_datei stempelt der Dienst mit eigenem Schluessel,
+    # sonst wie bisher HS256 mit jwt_secret. Nutzlast in beiden Faellen gleich.
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=ZIELGRUPPE)
 
 
 def _abraeumen(me: Me, aufgabe_id: str) -> None:

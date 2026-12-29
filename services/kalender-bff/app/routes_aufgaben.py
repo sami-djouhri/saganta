@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, status
-from jose import jwt
+from saganta_dienst import aussteller
 from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, Me
@@ -35,13 +35,9 @@ _DATE = r"^\d{4}-\d{2}-\d{2}$"
 
 
 def _token(me: Me) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": me.sub, "email": me.email, "aud": ZIELGRUPPE,
-         "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256 (732cecc5).
+    return aussteller.dienst_token(settings, sub=me.sub, email=me.email, zielgruppe=ZIELGRUPPE)
 
 
 @router.get("/api/aufgaben/zeitraum")

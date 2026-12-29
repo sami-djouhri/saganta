@@ -23,7 +23,7 @@
       "gesperrt": false
     },
     "aufgaben-api": {
-      "oeffentlich": "",
+      "oeffentlich": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDuCSToECeG0/u53sUzf/Nh6AjBex\nWcvng1avFk5xfPZshiFBmTmh4kh7QmTSQdD+CK0ugFM5F9VZeWlquIftcA==\n-----END PUBLIC KEY-----\n",
       "zielgruppen": [
         "kalender-bff",
         "notizen-api",
@@ -59,7 +59,7 @@
       "gesperrt": false
     },
     "kalender-bff": {
-      "oeffentlich": "",
+      "oeffentlich": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEj/6+fZbmhbviAqDzbaVWN4rE771V\nlBA4ElzNF/84a12vyyGXXaCCpSqsZPqtWA2wbh0JfpUNyn44XIlmmpkMNw==\n-----END PUBLIC KEY-----\n",
       "zielgruppen": [
         "aufgaben-api",
         "kontakte-api"

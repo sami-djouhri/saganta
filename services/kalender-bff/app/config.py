@@ -33,6 +33,14 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # Ausstellerdatei fuer ES256-Token (732cecc5), infra/aussteller/aussteller.json.
+    # Leer = nur HS256.
+    aussteller_datei: str = ""
+    # Eigener Schluessel als Aussteller (732cecc5, saganta_dienst.aussteller).
+    # Beide leer = HS256. Gesetzt nur ueber /etc/saganta-aussteller/env/kalender-bff.env,
+    # die die Freigabe saganta-aussteller-kalender-bff mit dem Schluessel anlegt.
+    aussteller_kid: str = ""
+    aussteller_schluessel_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
 

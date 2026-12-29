@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # Ausstellerdatei fuer ES256-Token (732cecc5): oeffentliche Schluessel und
+    # Kanten je Aussteller, infra/aussteller/aussteller.json. Leer = nur HS256.
+    aussteller_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
 

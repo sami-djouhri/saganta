@@ -12,6 +12,14 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # Ausstellerdatei fuer ES256-Token (732cecc5), infra/aussteller/aussteller.json.
+    # Leer = nur HS256.
+    aussteller_datei: str = ""
+    # Eigener Schluessel als Aussteller (732cecc5, saganta_dienst.aussteller).
+    # Beide leer = HS256. Gesetzt nur ueber /etc/saganta-aussteller/env/projectdeck-api.env,
+    # die die Freigabe saganta-aussteller-projectdeck-api mit dem Schluessel anlegt.
+    aussteller_kid: str = ""
+    aussteller_schluessel_datei: str = ""
 
     # Dauerhafte, sperrbare Dienstschluessel neben dem JWT (Automatik-Konto, ZIELBILD
     # 113 B1; saganta_dienst/dienstschluessel.py). Die Datei traegt nur Hashes und

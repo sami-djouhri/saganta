@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:////data/kontakte.db"
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # Ausstellerdatei fuer ES256-Token (732cecc5, Kante kalender-bff),
+    # infra/aussteller/aussteller.json. Leer = nur HS256.
+    aussteller_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
     cors_origins: Annotated[list[str], NoDecode] = ["https://kontakte.home.arpa"]

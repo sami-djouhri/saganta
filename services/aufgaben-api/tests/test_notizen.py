@@ -4,6 +4,8 @@ Seit dem Papierkorb (2026-11-21) erst beim endgueltigen Loeschen: vorher
 abgeraeumt kaemen die Verknuepfungen mit der Aufgabe nicht zurueck.
 """
 
+import json
+
 import httpx
 from jose import jwt
 
@@ -106,3 +108,40 @@ def test_notizen_aus_bricht_abhaken_nicht(client, kopf, monkeypatch):
     )
     a = _neu(client, kopf)
     assert client.post(f"/api/aufgaben/{a['id']}/erledigt", headers=kopf).json()["erledigt"] is True
+
+
+def test_token_an_notizen_ohne_aussteller_bleibt_hs256(monkeypatch):
+    monkeypatch.setattr(settings, "aussteller_kid", "")
+    monkeypatch.setattr(settings, "aussteller_schluessel_datei", "")
+    token = notizen._token(notizen.Me(sub="u1", email="u1@example.invalid"))
+    assert jwt.get_unverified_header(token)["alg"] == "HS256"
+    nutzlast = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], audience="notizen-api")
+    assert nutzlast["sub"] == "u1" and nutzlast["exp"] - nutzlast["iat"] == 60
+
+
+def test_token_an_notizen_mit_aussteller_ist_es256_mit_kid(monkeypatch, tmp_path):
+    # Pilotkante 732cecc5: mit Schluessel stempelt der Dienst ES256, und die
+    # Gegenseite prueft mit dem oeffentlichen Schluessel aus der Ausstellerdatei.
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from saganta_dienst import aussteller
+
+    privat = ec.generate_private_key(ec.SECP256R1())
+    datei = tmp_path / "schluessel.pem"
+    datei.write_bytes(privat.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    oeffentlich = privat.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    bund_datei = tmp_path / "aussteller.json"
+    bund_datei.write_text(json.dumps({"aussteller": {"aufgaben-api": {
+        "oeffentlich": oeffentlich, "zielgruppen": ["notizen-api"], "gesperrt": False}}}))
+    monkeypatch.setattr(settings, "aussteller_kid", "aufgaben-api", raising=False)
+    monkeypatch.setattr(settings, "aussteller_schluessel_datei", str(datei), raising=False)
+
+    token = notizen._token(notizen.Me(sub="u1", email="u1@example.invalid"))
+    kopf = jwt.get_unverified_header(token)
+    assert kopf["alg"] == "ES256" and kopf["kid"] == "aufgaben-api"
+    nutzlast = aussteller.pruefe(token, aussteller.Ausstellerbund(str(bund_datei)), "notizen-api")
+    assert nutzlast["sub"] == "u1" and nutzlast["_aussteller"] == "aufgaben-api"
+    with __import__("pytest").raises(aussteller.Unbekannt):
+        aussteller.pruefe(token, aussteller.Ausstellerbund(str(bund_datei)), "tresor-api")

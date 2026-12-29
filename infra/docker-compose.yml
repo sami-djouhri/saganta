@@ -145,9 +145,22 @@ services:
     container_name: saganta-kalender-bff
     mem_limit: 256m
     memswap_limit: 256m
-    env_file: ../services/kalender-bff/.env
+    env_file:
+      - ../services/kalender-bff/.env
+      # ES256 je Aussteller (732cecc5): AUSSTELLER_KID und AUSSTELLER_SCHLUESSEL_DATEI,
+      # angelegt allein von der Freigabe saganta-aussteller-kalender-bff; fehlt sie,
+      # stempelt der Dienst wie bisher HS256. Begruendung beim aufgaben-api.
+      - path: /etc/saganta-aussteller/env/kalender-bff.env
+        required: false
     environment:
       LLM_GATEWAY_URL: https://192.0.2.10:8448
+      # ES256 je Aussteller (732cecc5): root-eigene Wirk-Kopie der Ausstellerdatei,
+      # Begruendung beim notizen-api. Leer oder fehlend = nur HS256.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
+    volumes:
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
+      # Nur der eigene private Ordner (uid 10001, 0400), nie ganz privat/.
+      - /etc/saganta-aussteller/privat/kalender-bff:/aussteller-privat:ro
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()\" || exit 1"]
@@ -439,7 +452,13 @@ services:
     container_name: saganta-projectdeck-api
     mem_limit: 256m
     memswap_limit: 256m
-    env_file: ../services/projectdeck-api/.env
+    env_file:
+      - ../services/projectdeck-api/.env
+      # ES256 je Aussteller (732cecc5): AUSSTELLER_KID und AUSSTELLER_SCHLUESSEL_DATEI,
+      # angelegt allein von der Freigabe saganta-aussteller-projectdeck-api; fehlt sie,
+      # stempelt der Dienst wie bisher HS256. Begruendung beim aufgaben-api.
+      - path: /etc/saganta-aussteller/env/projectdeck-api.env
+        required: false
     environment:
       SAGANTA_FREMDFELDER: ablehnen
       LLM_BASE_URL: https://192.0.2.10:8448/v1
@@ -447,9 +466,14 @@ services:
       # Dienstschluessel (nur Hashes). Verzeichnis statt Einzeldatei: ein
       # os.replace auf dem Wirt erreicht eine eingehaengte Einzeldatei nicht.
       DIENSTSCHLUESSEL_DATEI: /dienstschluessel/schluessel.json
+      # ES256 je Aussteller (732cecc5), Begruendung beim notizen-api.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     volumes:
       - projectdeck-data:/data
       - ./dienstschluessel/projectdeck-api:/dienstschluessel:ro
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
+      # Nur der eigene private Ordner (uid 10001, 0400), nie ganz privat/.
+      - /etc/saganta-aussteller/privat/projectdeck-api:/aussteller-privat:ro
     networks: [kern-net, app-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
@@ -509,8 +533,15 @@ services:
       # Datenbank UND Anhaenge liegen hier. Der Ordner ist der einzige
       # beschreibbare Ort, der Container laeuft sonst read_only.
       - notizen-data:/data
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
     environment:
       TAGEBUCH_API_URL: ""
+      # ES256 je Aussteller (732cecc5): oeffentliche Schluessel und Kanten.
+      # Gelesen wird die root-eigene Wirk-Kopie, nicht infra/aussteller/ im Repo
+      # (das Soll, geprueft in der CI): ein git pull legte die Datei mit 660 neu
+      # an, und uid 10001 verloere ES256 still. Schreiben darf dort nur eine
+      # Freigabe. Verzeichnis statt Einzeldatei, damit os.replace ankommt.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     networks: [kern-net, tresor-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
@@ -660,8 +691,21 @@ services:
     env_file:
       - path: ../services/aufgaben-api/.env
         required: false
+      # Pilotkante ES256 (732cecc5): AUSSTELLER_KID und AUSSTELLER_SCHLUESSEL_DATEI.
+      # Legt allein die Freigabe saganta-aussteller-pilot an (root-eigen, ausserhalb
+      # des Repos), zusammen mit dem Schluessel; fehlt sie, stempelt der Dienst wie
+      # bisher HS256. Rueckweg: Datei loeschen, Dienst neu erstellen.
+      - path: /etc/saganta-aussteller/env/aufgaben-api.env
+        required: false
+    environment:
+      # Empfaenger ES256 (732cecc5, Kante kalender-bff), Begruendung beim notizen-api.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     volumes:
       - aufgaben-data:/data
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
+      # Privater Schluessel, Eigentuemer uid 10001, Modus 0400. Nie das ganze
+      # privat/ einhaengen: alle Dienste laufen als 10001 und laesen fremde Schluessel.
+      - /etc/saganta-aussteller/privat/aufgaben-api:/aussteller-privat:ro
     networks: [kern-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
@@ -686,8 +730,11 @@ services:
         required: false
     volumes:
       - kontakte-data:/data
+      # Empfaenger ES256 (732cecc5, Kante kalender-bff), Begruendung beim notizen-api.
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
     environment:
       TAGEBUCH_API_URL: ""
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     networks: [kern-net, tresor-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
