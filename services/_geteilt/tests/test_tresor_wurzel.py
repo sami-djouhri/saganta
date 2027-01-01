@@ -200,3 +200,59 @@ def test_lesen_wertet_409_nicht_als_schon_da(dienst):
     """SCHON_DA gibt es nur beim Anlegen; beim Lesen bleibt ein 409 unerreichbar."""
     url, _ = dienst({"tresor-api": 409})
     assert tresor_wurzel.pakete_holen("x", [(url, "tresor-api")], GEHEIM)[0] == "nicht_erreichbar"
+
+
+def test_einstellungen_stempeln_es256_mit_eigenem_schluessel(tmp_path):
+    """Mit ``einstellungen`` (kid + Schluesseldatei) geht ES256 an den tresor-api (732cecc5)."""
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    privat = ec.generate_private_key(ec.SECP256R1())
+    datei = tmp_path / "schluessel.pem"
+    datei.write_text(privat.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption()).decode())
+    oeffentlich = privat.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    gesehen = []
+
+    class Griff(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            token = self.headers["Authorization"].removeprefix("Bearer ")
+            kopf = jwt.get_unverified_header(token)
+            nutzlast = jwt.decode(token, oeffentlich, algorithms=["ES256"], audience="tresor-api")
+            gesehen.append((kopf["kid"], nutzlast["sub"]))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"quelle": "tresor-api"}')
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Griff)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        einst = SimpleNamespace(jwt_secret=GEHEIM, jwt_algorithm="HS256",
+                                aussteller_kid="notizen-api",
+                                aussteller_schluessel_datei=str(datei))
+        zustand, pakete = tresor_wurzel.pakete_holen(
+            "nutzer-1", [(f"http://127.0.0.1:{srv.server_port}", "tresor-api")], GEHEIM,
+            einstellungen=einst)
+    finally:
+        srv.shutdown()
+    assert (zustand, pakete) == ("ok", {"quelle": "tresor-api"})
+    assert gesehen == [("notizen-api", "nutzer-1")]
+
+
+def test_einstellungen_ohne_schluessel_bleiben_hs256(dienst):
+    """Ohne kid stempelt der Weg ueber ``einstellungen`` wie bisher HS256."""
+    from types import SimpleNamespace
+
+    url, gesehen = dienst({"tresor-api": 200})
+    einst = SimpleNamespace(jwt_secret=GEHEIM, jwt_algorithm="HS256",
+                            aussteller_kid="", aussteller_schluessel_datei="")
+    assert tresor_wurzel.pakete_holen("x", [(url, "tresor-api")], GEHEIM,
+                                      einstellungen=einst)[0] == "ok"
+    assert gesehen == [("/api/tresor", "tresor-api")]

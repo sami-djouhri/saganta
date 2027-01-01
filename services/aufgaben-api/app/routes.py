@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -1112,10 +1112,17 @@ def _ziel(z: dict | None) -> Ziel:
 
 
 @router.post("/ziele", response_model=Ziel, status_code=status.HTTP_201_CREATED)
-def ziel_anlegen(daten: ZielNeu, me: Me = Depends(verify_jwt)) -> Ziel:
-    return _ziel(_kalender_schreiben(me, "POST", "/api/goals", json={
+def ziel_anlegen(
+    daten: ZielNeu,
+    me: Me = Depends(verify_jwt),
+    kennung: str | None = Header(None, alias="Idempotency-Key", min_length=8, max_length=64),
+) -> Ziel:
+    felder = {
         "title": daten.titel, "date": daten.datum.isoformat(), "priority": daten.prioritaet,
-    }))
+    }
+    if kennung is not None:
+        felder["anlege_schluessel"] = kennung
+    return _ziel(_kalender_schreiben(me, "POST", "/api/goals", json=felder))
 
 
 @router.put("/ziele/{ziel_id}", response_model=Ziel)

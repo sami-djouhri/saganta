@@ -14,8 +14,11 @@
 <UpdateBanner />
 <div class="min-h-dvh bg-surface text-text">
   {#if data.user}
-    <TopBar app={APP_NAME} user={data.user} currentAppId={APP_ID} host={data.host} />
-    <CommandPalette commands={buildAppCommands(APP_ID, data.host)} />
+    <TopBar app={APP_NAME} user={data.user} currentAppId={APP_ID} host={data.host}>
+      {#snippet actions()}
+        <CommandPalette commands={buildAppCommands(APP_ID, data.host)} />
+      {/snippet}
+    </TopBar>
     <!-- Keine Seitenleiste: es gibt eine Seite. Die Navigation ist die Zeit,
          und die liegt als Datumsleiste bei dem Text, zu dem sie gehört. -->
     <div class="mx-auto max-w-3xl px-4 py-6 md:px-6">

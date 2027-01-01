@@ -117,6 +117,24 @@ def test_ziel_abhaken_geht_als_status_an_den_kalender(kal, client, kopf):
     assert gesehen[-1][2]["json"] == {"status": "achieved"}
 
 
+def test_ziel_uebergibt_kennung_nur_wenn_vorhanden(kal, client, kopf):
+    gesehen, antworten = kal
+    antworten[("POST", "/api/goals")] = {"id": "g1", "title": "Laufen"}
+    daten = {"titel": "Laufen", "datum": "2026-12-29"}
+    kennung = "lokal-001/auftrag-002"
+    for header in ({}, {"Idempotency-Key": kennung}):
+        antwort = client.post("/api/ziele", json=daten, headers={**kopf, **header})
+        assert antwort.status_code == 201
+        assert antwort.json()["id"] == "g1"
+        felder = gesehen[-1][2]["json"]
+        if header:
+            assert felder["anlege_schluessel"] == kennung
+        else:
+            assert "anlege_schluessel" not in felder
+    assert client.post("/api/ziele", json=daten, headers={**kopf, "Idempotency-Key": "x"}).status_code == 422
+    assert len(gesehen) == 2
+
+
 def test_geloeschtes_ziel_bleibt_404(kal, client, kopf):
     _, antworten = kal
     antworten[("DELETE", "/api/goals/g9")] = httpx.HTTPStatusError(

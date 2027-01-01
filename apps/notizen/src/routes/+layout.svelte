@@ -27,8 +27,11 @@
   <UpdateBanner />
   <div class="min-h-dvh bg-surface text-text">
     {#if data.user}
-      <TopBar app={APP_NAME} user={data.user} currentAppId="notizen" host={data.host} />
-      <CommandPalette commands={buildAppCommands('notizen', data.host)} />
+      <TopBar app={APP_NAME} user={data.user} currentAppId="notizen" host={data.host}>
+        {#snippet actions()}
+          <CommandPalette commands={buildAppCommands('notizen', data.host)} />
+        {/snippet}
+      </TopBar>
       <AppRahmen nav={NAV} pfad={page.url.pathname} breite="breit">
         <div class="mb-4 flex flex-col gap-2"><SichtLeiste host={data.host} /></div>
         {@render children()}

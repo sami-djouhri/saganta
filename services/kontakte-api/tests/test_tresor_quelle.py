@@ -6,8 +6,9 @@ from app.config import settings
 def test_tresor_api_zuerst_dann_tagebuch(monkeypatch):
     gefragt = {}
 
-    def fake(sub, quellen, geheimnis, algorithmus):
+    def fake(sub, quellen, geheimnis, algorithmus, *, einstellungen=None):
         gefragt["quellen"] = list(quellen)
+        gefragt["einstellungen"] = einstellungen
         return "ok", {}
 
     monkeypatch.setattr(routes_tresor.tresor_wurzel, "pakete_holen", fake)
@@ -17,3 +18,5 @@ def test_tresor_api_zuerst_dann_tagebuch(monkeypatch):
         (settings.tagebuch_api_url, "tagebuch-api"),
     ]
     assert settings.tresor_api_url == "http://saganta-tresor-api:8000"
+    # Gestempelt wird ueber aussteller.dienst_token (ES256 nach der Freigabe, 732cecc5).
+    assert gefragt["einstellungen"] is settings

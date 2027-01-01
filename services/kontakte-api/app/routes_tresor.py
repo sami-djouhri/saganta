@@ -68,6 +68,7 @@ def tagebuch_pakete(sub: str) -> tuple[str, dict | None]:
         ],
         settings.jwt_secret,
         settings.jwt_algorithm,
+        einstellungen=settings,
     )
 
 

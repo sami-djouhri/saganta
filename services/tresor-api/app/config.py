@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:////data/tresor.db"
     jwt_secret: str = "change-me-shared-with-auth-proxy"
     jwt_algorithm: str = "HS256"
+    # Ausstellerdatei fuer ES256-Token (732cecc5, Kante notizen-api), Wirk-Kopie
+    # unter /aussteller. Leer = nur HS256.
+    aussteller_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
 

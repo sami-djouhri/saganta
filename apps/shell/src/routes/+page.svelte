@@ -301,7 +301,7 @@
       </span>
       <span class="hidden text-border sm:inline">·</span>
       <span class="inline-flex items-center gap-1.5">
-        <kbd class="rounded border border-border px-1.5 py-0.5 font-mono text-xs">⌘K</kbd> öffnet die Befehlspalette.
+        <kbd class="rounded border border-border px-1.5 py-0.5 font-mono text-xs">Strg K</kbd> oder ⌘ K öffnet die Aktionssuche.
       </span>
     </p>
   {/if}

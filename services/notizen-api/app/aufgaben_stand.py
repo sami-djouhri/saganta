@@ -16,12 +16,11 @@ antwortet nur mit dessen eigenen Aufgaben.
 from __future__ import annotations
 
 import json
-import time
 import urllib.error
 import urllib.request
 
 import structlog
-from jose import jwt
+from saganta_dienst import aussteller
 from saganta_dienst.auth import aktueller_sub
 
 from .config import settings
@@ -33,12 +32,9 @@ MAX_IDS = 500
 
 
 def _token(sub: str) -> str:
-    jetzt = int(time.time())
-    return jwt.encode(
-        {"iss": "saganta", "sub": sub, "aud": ZIELGRUPPE, "iat": jetzt, "exp": jetzt + 60},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    # ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256 (732cecc5).
+    return aussteller.dienst_token(settings, sub=sub, email="", zielgruppe=ZIELGRUPPE)
 
 
 def _abrufen(sub: str, ids: list[str]) -> dict[str, bool] | None:

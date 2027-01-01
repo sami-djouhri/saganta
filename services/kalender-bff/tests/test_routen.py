@@ -928,6 +928,13 @@ class BffRoutenTest(unittest.TestCase):
         rumpf = [d for m, p, d in GESEHEN if m == "POST" and p == "/api/events"][0]
         self.assertEqual(rumpf["recurrence_rule"], "FREQ=WEEKLY")
 
+    def test_tagesziel_behaelt_die_kennung_der_aufgaben_app(self):
+        daten = {"title": "Laufen", "date": "2026-12-29", "anlege_schluessel": "lokal-001/auftrag-002"}
+        antwort = self.klient.post("/api/goals", json=daten, headers=self.kopf)
+        self.assertEqual(antwort.status_code, 201, antwort.text)
+        rumpf = [d for m, p, d in GESEHEN if m == "POST" and p == "/api/goals"][0]
+        self.assertEqual(rumpf["anlege_schluessel"], daten["anlege_schluessel"])
+
     def test_anlege_schluessel_kommt_beim_anlegen_an(self):
         """Die Warteschlange der App schickt ihn mit; fiele er hier weg, legte ein
         wiederholter Auftrag nach abgerissener Antwort den Termin doppelt an."""

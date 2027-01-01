@@ -59,17 +59,7 @@
   {#if data.user}
     <TopBar app="Übersicht" user={data.user} currentAppId="shell" showSwitcher={false}>
       {#snippet actions()}
-        <button
-          type="button"
-          onclick={() =>
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
-          class="hidden min-h-11 items-center gap-1.5 rounded-md border border-border-stark px-2 text-xs text-muted transition-colors duration-fast ease-saganta hover:text-text sm:inline-flex"
-          aria-label="Befehlspalette öffnen"
-          title="Befehlspalette (⌘K)"
-        >
-          <Icon name="search" size={14} />
-          <kbd class="font-mono">⌘K</kbd>
-        </button>
+        <CommandPalette {commands} />
       {/snippet}
       {#snippet menu()}
         <a
@@ -104,7 +94,6 @@
         </form>
       {/snippet}
     </TopBar>
-    <CommandPalette {commands} />
     <PageContainer breite="breit">
       {@render children()}
     </PageContainer>

@@ -28,6 +28,8 @@ from collections.abc import Sequence
 
 from jose import jwt
 
+from . import aussteller
+
 log = logging.getLogger("saganta_dienst.tresor_wurzel")
 
 FRIST_S = 4.0
@@ -38,7 +40,12 @@ NICHT_ERREICHBAR = "nicht_erreichbar"
 SCHON_DA = "schon_da"
 
 
-def _token(sub: str, zielgruppe: str, geheimnis: str, algorithmus: str) -> str:
+def _token(sub: str, zielgruppe: str, geheimnis: str, algorithmus: str, einstellungen=None) -> str:
+    # Mit ``einstellungen`` stempelt der Abnehmer ueber aussteller.dienst_token
+    # (ES256 mit eigenem Schluessel, sobald aussteller_kid und
+    # aussteller_schluessel_datei gesetzt sind, sonst HS256; 732cecc5).
+    if einstellungen is not None:
+        return aussteller.dienst_token(einstellungen, sub=sub, email="", zielgruppe=zielgruppe)
     jetzt_s = int(time.time())
     return jwt.encode(
         {"iss": "saganta", "sub": sub, "aud": zielgruppe, "iat": jetzt_s, "exp": jetzt_s + 60},
@@ -55,9 +62,10 @@ def _eine_quelle(
     algorithmus: str,
     schreiben: dict | None = None,
     anlegen: bool = False,
+    einstellungen=None,
 ):
     kopf = {
-        "Authorization": f"Bearer {_token(sub, zielgruppe, geheimnis, algorithmus)}",
+        "Authorization": f"Bearer {_token(sub, zielgruppe, geheimnis, algorithmus, einstellungen)}",
         "Accept": "application/json",
     }
     if schreiben is None:
@@ -90,6 +98,8 @@ def pakete_holen(
     quellen: Sequence[tuple[str, str]],
     geheimnis: str,
     algorithmus: str = "HS256",
+    *,
+    einstellungen=None,
 ) -> tuple[str, dict | None]:
     """(status, pakete) aus der ersten Quelle, die ``ok`` sagt.
 
@@ -100,7 +110,7 @@ def pakete_holen(
     for url, zielgruppe in quellen:
         if not url:
             continue
-        zustand, pakete = _eine_quelle(sub, url, zielgruppe, geheimnis, algorithmus)
+        zustand, pakete = _eine_quelle(sub, url, zielgruppe, geheimnis, algorithmus, einstellungen=einstellungen)
         if zustand == OK:
             return OK, pakete
         gesehen.append(zustand)
@@ -115,6 +125,8 @@ def passphrase_setzen(
     paket: dict,
     geheimnis: str,
     algorithmus: str = "HS256",
+    *,
+    einstellungen=None,
 ) -> tuple[str, dict | None]:
     """Den neu verpackten Passphrase-Zweig dort ablegen, wo die Wurzel liegt.
 
@@ -132,7 +144,9 @@ def passphrase_setzen(
         if not url:
             continue
         gefragt = True
-        zustand, pakete = _eine_quelle(sub, url, zielgruppe, geheimnis, algorithmus, schreiben=paket)
+        zustand, pakete = _eine_quelle(
+            sub, url, zielgruppe, geheimnis, algorithmus, schreiben=paket, einstellungen=einstellungen
+        )
         if zustand == FEHLT:
             continue
         return zustand, pakete
@@ -146,6 +160,8 @@ def wurzel_anlegen(
     pakete: dict,
     geheimnis: str,
     algorithmus: str = "HS256",
+    *,
+    einstellungen=None,
 ) -> tuple[str, dict | None]:
     """Die Wurzel eines neuen Kontos anlegen, genau einmal (seit 2026-12-28).
 
@@ -159,4 +175,6 @@ def wurzel_anlegen(
     """
     if not url:
         return NICHT_ERREICHBAR, None
-    return _eine_quelle(sub, url, zielgruppe, geheimnis, algorithmus, schreiben=pakete, anlegen=True)
+    return _eine_quelle(
+        sub, url, zielgruppe, geheimnis, algorithmus, schreiben=pakete, anlegen=True, einstellungen=einstellungen
+    )

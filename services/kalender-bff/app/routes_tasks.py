@@ -234,6 +234,7 @@ async def delete_todo(todo_id: str, me: Me = CurrentUser) -> None:
 
 # ── Tagesziele (DailyGoal, A/B/C) ────────────────────────────────────────
 class GoalIn(BaseModel):
+    anlege_schluessel: str | None = Field(default=None, min_length=8, max_length=64)
     title: str = Field(..., min_length=1, max_length=300)
     description: str | None = Field(default=None, max_length=2000)
     date: str = Field(..., pattern=_DATE)

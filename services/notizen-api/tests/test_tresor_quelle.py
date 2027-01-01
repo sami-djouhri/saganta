@@ -6,8 +6,9 @@ from app.config import settings
 def test_tresor_api_zuerst_dann_tagebuch(monkeypatch):
     gefragt = {}
 
-    def fake(sub, quellen, geheimnis, algorithmus):
+    def fake(sub, quellen, geheimnis, algorithmus, *, einstellungen=None):
         gefragt["quellen"] = list(quellen)
+        gefragt["einstellungen"] = einstellungen
         return "ok", {}
 
     monkeypatch.setattr(routes_tresor.tresor_wurzel, "pakete_holen", fake)
@@ -17,6 +18,8 @@ def test_tresor_api_zuerst_dann_tagebuch(monkeypatch):
         (settings.tagebuch_api_url, "tagebuch-api"),
     ]
     assert settings.tresor_api_url == "http://saganta-tresor-api:8000"
+    # Gestempelt wird ueber aussteller.dienst_token (ES256 nach der Freigabe, 732cecc5).
+    assert gefragt["einstellungen"] is settings
 
 
 PAKET = {"kdf": "PBKDF2-SHA256", "kdf_iterationen": 310000, "salz_passphrase": "c2Fsei1zYWx6LXNhbHotMTY=",
@@ -26,8 +29,8 @@ PAKET = {"kdf": "PBKDF2-SHA256", "kdf_iterationen": 310000, "salz_passphrase": "
 def test_passphrase_geht_an_die_wurzel(monkeypatch, client, kopf):
     gefragt = {}
 
-    def fake(sub, quellen, paket, geheimnis, algorithmus):
-        gefragt.update(sub=sub, quellen=list(quellen), paket=paket)
+    def fake(sub, quellen, paket, geheimnis, algorithmus, *, einstellungen=None):
+        gefragt.update(sub=sub, quellen=list(quellen), paket=paket, einstellungen=einstellungen)
         return "ok", {"wrap_passphrase": paket["wrap_passphrase"]}
 
     monkeypatch.setattr(routes_tresor.tresor_wurzel, "passphrase_setzen", fake)
@@ -36,15 +39,16 @@ def test_passphrase_geht_an_die_wurzel(monkeypatch, client, kopf):
     assert r.json() == {"tagebuch_status": "ok", "tagebuch": {"wrap_passphrase": "w" * 64}}
     assert gefragt["paket"] == PAKET
     assert gefragt["quellen"][0] == (settings.tresor_api_url, "tresor-api")
+    assert gefragt["einstellungen"] is settings
 
 
 def test_passphrase_unerreichbar_ist_503(monkeypatch, client, kopf):
-    monkeypatch.setattr(routes_tresor.tresor_wurzel, "passphrase_setzen", lambda *a: ("nicht_erreichbar", None))
+    monkeypatch.setattr(routes_tresor.tresor_wurzel, "passphrase_setzen", lambda *a, **k: ("nicht_erreichbar", None))
     assert client.post("/api/tresor/passphrase", json=PAKET, headers=kopf).status_code == 503
 
 
 def test_passphrase_ohne_tresor_ist_404(monkeypatch, client, kopf):
-    monkeypatch.setattr(routes_tresor.tresor_wurzel, "passphrase_setzen", lambda *a: ("fehlt", None))
+    monkeypatch.setattr(routes_tresor.tresor_wurzel, "passphrase_setzen", lambda *a, **k: ("fehlt", None))
     assert client.post("/api/tresor/passphrase", json=PAKET, headers=kopf).status_code == 404
 
 
@@ -68,8 +72,8 @@ WURZEL = {**PAKET, "salz_wiederherstellung": "c2Fsei1zYWx6LXNhbHotMTc=", "wrap_w
 def test_wurzel_geht_nur_an_den_tresor_api(monkeypatch, client, kopf):
     gefragt = {}
 
-    def fake(sub, url, zielgruppe, pakete, geheimnis, algorithmus):
-        gefragt.update(url=url, zielgruppe=zielgruppe, pakete=pakete)
+    def fake(sub, url, zielgruppe, pakete, geheimnis, algorithmus, *, einstellungen=None):
+        gefragt.update(url=url, zielgruppe=zielgruppe, pakete=pakete, einstellungen=einstellungen)
         return "ok", {"wrap_passphrase": pakete["wrap_passphrase"]}
 
     monkeypatch.setattr(routes_tresor.tresor_wurzel, "wurzel_anlegen", fake)
@@ -78,15 +82,16 @@ def test_wurzel_geht_nur_an_den_tresor_api(monkeypatch, client, kopf):
     assert r.json() == {"tagebuch_status": "ok", "tagebuch": {"wrap_passphrase": "w" * 64}}
     assert (gefragt["url"], gefragt["zielgruppe"]) == (settings.tresor_api_url, "tresor-api")
     assert gefragt["pakete"] == WURZEL
+    assert gefragt["einstellungen"] is settings
 
 
 def test_wurzel_zweites_anlegen_ist_409(monkeypatch, client, kopf):
-    monkeypatch.setattr(routes_tresor.tresor_wurzel, "wurzel_anlegen", lambda *a: ("schon_da", None))
+    monkeypatch.setattr(routes_tresor.tresor_wurzel, "wurzel_anlegen", lambda *a, **k: ("schon_da", None))
     assert client.put("/api/tresor/wurzel", json=WURZEL, headers=kopf).status_code == 409
 
 
 def test_wurzel_unerreichbar_ist_503(monkeypatch, client, kopf):
-    monkeypatch.setattr(routes_tresor.tresor_wurzel, "wurzel_anlegen", lambda *a: ("nicht_erreichbar", None))
+    monkeypatch.setattr(routes_tresor.tresor_wurzel, "wurzel_anlegen", lambda *a, **k: ("nicht_erreichbar", None))
     assert client.put("/api/tresor/wurzel", json=WURZEL, headers=kopf).status_code == 503
 
 

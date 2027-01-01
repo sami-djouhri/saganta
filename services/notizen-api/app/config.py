@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     # Ausstellerdatei fuer ES256-Token (732cecc5): oeffentliche Schluessel und
     # Kanten je Aussteller, infra/aussteller/aussteller.json. Leer = nur HS256.
     aussteller_datei: str = ""
+    # Eigener Schluessel als Aussteller (732cecc5, saganta_dienst.aussteller).
+    # Beide leer = HS256. Gesetzt nur ueber /etc/saganta-aussteller/env/notizen-api.env,
+    # die die Freigabe saganta-aussteller-notizen-api mit dem Schluessel anlegt.
+    aussteller_kid: str = ""
+    aussteller_schluessel_datei: str = ""
 
     allowed_subs: Annotated[list[str], NoDecode] = []
 

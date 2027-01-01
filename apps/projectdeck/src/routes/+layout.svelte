@@ -16,9 +16,12 @@
 
 <div class="min-h-dvh bg-surface text-text">
   {#if data.user}
-    <TopBar app="Projekte" user={data.user} currentAppId="projectdeck" host={data.host} />
+    <TopBar app="Projekte" user={data.user} currentAppId="projectdeck" host={data.host}>
+      {#snippet actions()}
+        <CommandPalette commands={buildAppCommands('projectdeck', data.host)} />
+      {/snippet}
+    </TopBar>
     <AppHinweis app="projectdeck" name="Projekte" />
-    <CommandPalette commands={buildAppCommands('projectdeck', data.host)} />
     <AppRahmen nav={NAV} pfad={page.url.pathname} breite="breit">
       {@render children()}
     </AppRahmen>

@@ -20,10 +20,13 @@
 <UpdateBanner />
 
 <div class="min-h-dvh bg-surface text-text">
-  <TopBar app="Kalender" user={data.user} currentAppId="calendar" host={data.host} />
+  <TopBar app="Kalender" user={data.user} currentAppId="calendar" host={data.host}>
+    {#snippet actions()}
+      {#if data.user}<CommandPalette commands={buildAppCommands('calendar', data.host)} />{/if}
+    {/snippet}
+  </TopBar>
   <!-- `kalender` ist die Manifest-Id unter /downloads, nicht die currentAppId `calendar`. -->
   <AppHinweis app="kalender" name="Kalender" zeigen={!!data.user} />
-  {#if data.user}<CommandPalette commands={buildAppCommands('calendar', data.host)} />{/if}
   <PageContainer breite="breit">
     {@render children()}
   </PageContainer>

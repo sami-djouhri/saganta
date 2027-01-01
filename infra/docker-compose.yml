@@ -528,12 +528,20 @@ services:
     container_name: saganta-notizen-api
     mem_limit: 384m
     memswap_limit: 384m
-    env_file: ../services/notizen-api/.env
+    env_file:
+      - ../services/notizen-api/.env
+      # ES256 je Aussteller (732cecc5): AUSSTELLER_KID und AUSSTELLER_SCHLUESSEL_DATEI,
+      # angelegt allein von der Freigabe saganta-aussteller-notizen-api; fehlt sie,
+      # stempelt der Dienst wie bisher HS256. Begruendung beim aufgaben-api.
+      - path: /etc/saganta-aussteller/env/notizen-api.env
+        required: false
     volumes:
       # Datenbank UND Anhaenge liegen hier. Der Ordner ist der einzige
       # beschreibbare Ort, der Container laeuft sonst read_only.
       - notizen-data:/data
       - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
+      # Nur der eigene private Ordner (uid 10001, 0400), nie ganz privat/.
+      - /etc/saganta-aussteller/privat/notizen-api:/aussteller-privat:ro
     environment:
       TAGEBUCH_API_URL: ""
       # ES256 je Aussteller (732cecc5): oeffentliche Schluessel und Kanten.
@@ -647,8 +655,12 @@ services:
     env_file:
       - path: ../services/tresor-api/.env
         required: false
+    environment:
+      # Empfaenger ES256 (732cecc5, Kante notizen-api), Begruendung beim notizen-api.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     volumes:
       - tresor-data:/data
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
     networks: [tresor-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
@@ -668,8 +680,12 @@ services:
     mem_limit: 256m
     memswap_limit: 256m
     env_file: ../services/tagebuch-api/.env
+    environment:
+      # Empfaenger ES256 (732cecc5, Kante notizen-api), Begruendung beim notizen-api.
+      AUSSTELLER_DATEI: /aussteller/aussteller.json
     volumes:
       - tagebuch-data:/data
+      - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
     networks: [tagebuch-net]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).read()\" || exit 1"]
@@ -728,10 +744,17 @@ services:
     env_file:
       - path: ../services/kontakte-api/.env
         required: false
+      # ES256 je Aussteller (732cecc5): AUSSTELLER_KID und AUSSTELLER_SCHLUESSEL_DATEI,
+      # angelegt allein von der Freigabe saganta-aussteller-kontakte-api; fehlt sie,
+      # stempelt der Dienst wie bisher HS256. Begruendung beim aufgaben-api.
+      - path: /etc/saganta-aussteller/env/kontakte-api.env
+        required: false
     volumes:
       - kontakte-data:/data
       # Empfaenger ES256 (732cecc5, Kante kalender-bff), Begruendung beim notizen-api.
       - /etc/saganta-aussteller/oeffentlich:/aussteller:ro
+      # Nur der eigene private Ordner (uid 10001, 0400), nie ganz privat/.
+      - /etc/saganta-aussteller/privat/kontakte-api:/aussteller-privat:ro
     environment:
       TAGEBUCH_API_URL: ""
       AUSSTELLER_DATEI: /aussteller/aussteller.json

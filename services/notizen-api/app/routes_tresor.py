@@ -93,6 +93,7 @@ def tagebuch_pakete(sub: str) -> tuple[str, dict | None]:
         ],
         settings.jwt_secret,
         settings.jwt_algorithm,
+        einstellungen=settings,
     )
 
 
@@ -180,6 +181,7 @@ def passphrase_wechseln(daten: PassphraseAn, me: Me = Depends(verify_jwt)) -> di
         daten.model_dump(),
         settings.jwt_secret,
         settings.jwt_algorithm,
+        einstellungen=settings,
     )
     if zustand == tresor_wurzel.FEHLT:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Noch kein Tresor eingerichtet.")
@@ -211,6 +213,7 @@ def wurzel_anlegen(daten: WurzelAn, me: Me = Depends(verify_jwt)) -> dict:
         daten.model_dump(),
         settings.jwt_secret,
         settings.jwt_algorithm,
+        einstellungen=settings,
     )
     if zustand == tresor_wurzel.SCHON_DA:
         raise HTTPException(status.HTTP_409_CONFLICT, "Es gibt bereits einen Tresor.")

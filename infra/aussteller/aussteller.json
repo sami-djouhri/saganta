@@ -77,7 +77,7 @@
       "gesperrt": false
     },
     "kontakte-api": {
-      "oeffentlich": "",
+      "oeffentlich": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdnvoI/gqsxNjrjzPyp2KdS2m8F2o\nOIQuBODCJVNMIrqRlov3fagrBx31CIqYtUsluLAzMPWKg0IjXHjlSKwmJA==\n-----END PUBLIC KEY-----\n",
       "zielgruppen": [
         "kalender-bff",
         "tagebuch-api",
@@ -104,7 +104,7 @@
       "gesperrt": false
     },
     "notizen-api": {
-      "oeffentlich": "",
+      "oeffentlich": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoTjU2Yl2QeNRGfwifcsv4UGxM2Nf\n2P5aeZVPi9hEE2p24yHY+itQrvXY6V0P9UWbrY40BXQBKOzt0iXxJBeUKw==\n-----END PUBLIC KEY-----\n",
       "zielgruppen": [
         "aufgaben-api",
         "tagebuch-api",
@@ -128,7 +128,7 @@
       "gesperrt": false
     },
     "projectdeck-api": {
-      "oeffentlich": "",
+      "oeffentlich": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQrBszgeUluTm62WKtCpJNfaYtxTM\nhy0HS9qbTJt3E+8AcNGZxgZtYk+THWNYYimpLU+bPiIJzFgldY9M6Zt3ig==\n-----END PUBLIC KEY-----\n",
       "zielgruppen": [
         "aufgaben-api",
         "kalender-bff",
